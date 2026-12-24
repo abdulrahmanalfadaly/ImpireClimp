@@ -197,7 +197,7 @@ export class City {
   positions() { const list = []; for (const [id, o] of this.on) if (o.moved) { o.moved = false; const p = o.pos; list.push([id, p.x, p.z, p.f, p.v, p.m]); } return list; }
   move(id, p) {
     const o = this.on.get(id); if (!o || !Array.isArray(p)) return; const n = p.map(Number); const from = o.pos; if (n.length < 5 || n.some((v) => !Number.isFinite(v))) return; const r2 = (v) => Math.round(v * 100) / 100;
-    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(110, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true;
+    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(175, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true;
     // Walking your pet counts once a day, after about a block and a half. Jumps such as the bus do not count.
     const r = this.people[id]; const pal = r.s.pal && r.s.pals.find((x) => x.uid === r.s.pal); if (pal && pal.did.walk !== this.day) { const step = Math.hypot(o.pos.x - from.x, o.pos.z - from.z); if (step < 3) o.far = (o.far || 0) + step; if (o.far > 120) { o.far = 0; r.link(); const x = r.care(pal.uid, 'walk'); if (x) { this.send(id, { t: 'fx', type: 'walked', data: { name: pal.name } }); this.grew(r, pal, x); this.push(r); this.dirty = true; } } }
   }
@@ -298,8 +298,8 @@ const ACTIONS = {
   haggle(c, r, uid) { const it = item(r, uid); const b = r.tmp.buyer; if (!it || b?.uid !== uid || b.buyer.haggled) return no('They will not go any higher.'); const was = b.buyer.name; if (r.haggle(it, b.buyer)) return { ok: true, buyer: b.buyer }; const buyer = r.buyer(it); r.tmp.buyer = { uid, buyer, next: c.now() + 4000 }; return { ok: false, was, buyer }; },
   sell(c, r, uid) { const b = r.tmp.buyer; if (b?.uid !== uid || !item(r, uid)) return no('They have gone.'); r.tmp.buyer = null; const x = r.sell(uid, b.buyer.offer); return { ...x, price: b.buyer.offer }; },
   order(c, r, uid) { const x = r.fillOrder(uid); return x ? { ...x, price: x.order.pay } : no('Nothing on your shelf matches that order.'); },
-  buyRide(c, r, id) { return has(RIDES, id) && !RIDES[id].tix && !r.s.rides.includes(id) && r.buyRide(id) ? {} : no('Not enough cash yet.'); },
-  ride(c, r, id) { r.s.ride = id && r.s.rides.includes(id) ? id : null; },
+  buyRide(c, r, id) { return has(RIDES, id) && !RIDES[id].tix && !RIDES[id].sea && !r.s.rides.includes(id) && r.buyRide(id) ? {} : no('Not enough cash yet.'); },
+  ride(c, r, id) { r.s.ride = id && r.s.rides.includes(id) && !RIDES[id].sea ? id : null; },
   // bank
   deposit(c, r, n) { return { got: r.deposit(amt(n)) }; },
   withdraw(c, r, n) { return { got: r.withdraw(amt(n)) }; },
@@ -352,7 +352,7 @@ const ACTIONS = {
     if (!has(PROJECTS, id)) return no('No such project.'); const p = c.projects[id]; if (p.built) return no('It is already built.'); n = Math.min(amt(n), cents(PROJECTS[id].cost - p.raised), r.spare()); if (n < 1) return no('Not enough cash of your own.'); r.spend(n, 'city'); p.raised = cents(p.raised + n); p.by[r.id] = cents((p.by[r.id] || 0) + n); r.s.given += n; r.gainXp(Math.min(60, 5 + Math.round((n / PROJECTS[id].cost) * 80))); r.learn('city'); c.checkProjects(); c.fresh.city = true; return { n, built: p.built };
   },
   // looks, pets, home
-  buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough cash yet.'); },
+  buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough cash yet.'); },
   wear(c, r, id) { if (!has(STYLE, id) || !r.s.style.includes(id)) return no('You do not own that.'); const { slot } = STYLE[id]; if (r.s.wear[slot] === id) delete r.s.wear[slot]; else r.s.wear[slot] = id; },
   // the admin's own actions, see ADMIN_ONLY
   values(c, r, raw) {
@@ -375,7 +375,7 @@ const ACTIONS = {
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
   namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p || isEgg(p.kind)) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
-  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
+  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
   visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },

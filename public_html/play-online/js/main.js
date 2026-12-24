@@ -83,7 +83,7 @@ async function boot() {
     placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z),
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('goals'); },
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen) { going = null; world.walkTo(o.x, o.z); } },
-    where: () => world.player.root.position, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
+    where: () => world.player.root.position, face: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
     settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
@@ -237,7 +237,7 @@ async function boot() {
     me.advance(dt); tell(dt); live.update(dt);
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) others.update(dt, false); return; }
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) { others.update(dt, false); areas.update(dt); } return; }
     if (ui.perkDue && playing && !ui.open && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
     world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t); areas.update(dt);

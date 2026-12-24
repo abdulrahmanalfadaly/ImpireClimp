@@ -85,7 +85,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, ...pickKeys(save, ['house', 'tickets', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, ...pickKeys(save, ['house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;

@@ -286,10 +286,10 @@ export class World {
   // A block is [x0, z1, x1, z0], a wall is [x0, height, z0, x1, z1], and a pad is a place with its own ground: { x0, z0, x1, z1, y(t) }.
   solid(area, { blocks = [], walls = [], rounds = [], pads = [] }) { this.solids[area] = { blocks, walls, rounds, pads }; const all = Object.values(this.solids); this.more = { blocks: all.flatMap((a) => a.blocks), walls: all.flatMap((a) => a.walls), rounds: all.flatMap((a) => a.rounds) }; this.pads = all.flatMap((a) => a.pads); this.paths = null; }
   // How high the ground is.
-  groundY(x, z) { for (const p of this.pads) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y(this.t); return onRoad(x, z) ? 0 : 0.14; }
+  groundY(x, z) { if (this.isSea?.(x, z)) return -0.62 + Math.sin(this.t * 1.7 + x * 0.3) * 0.06; for (const p of this.pads) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y(this.t); return onRoad(x, z) ? 0 : 0.14; }
   // Corner points for walking somewhere without bumping into anything.
   route(x, z, from = this.player.root.position) {
-    const out = []; let { x: cx, z: cz } = from; const pier = (v) => v > 33; if (pier(cz) && pier(z)) return [V3(x, 0, z)]; if (pier(cz)) { out.push(V3(0, 0, 31)); cx = 0; cz = 31; } const [tx, tz] = pier(z) ? [0, 31] : [x, z];
+    const out = []; let { x: cx, z: cz } = from; const isle = (a, b) => Math.hypot(a + 52, b - 100) < 24; if (isle(cx, cz)) return isle(x, z) ? [V3(x, 0, z)] : []; const dock = (a, b) => b > 33 && Math.abs(a - 94) < 8; if (dock(cx, cz) || dock(x, z)) { const to = V3(Math.max(92.6, Math.min(95.4, x)), 0, z); if (dock(cx, cz) && dock(x, z)) return [to]; if (dock(cx, cz)) return [V3(94, 0, 30.4), ...this.route.call(this, x, z, { x: 94, z: 30.4 })]; return [...this.route(94, 30.4, from), to]; } if (isle(x, z)) return this.route(94, 30.4, from); const pier = (v) => v > 33; if (pier(cz) && pier(z)) return [V3(x, 0, z)]; if (pier(cz)) { out.push(V3(0, 0, 31)); cx = 0; cz = 31; } const [tx, tz] = pier(z) ? [0, 31] : [x, z];
     this.paths ||= new Paths([...this.blocks, ...(this.more?.blocks || [])], [...this.rounds, ...(this.more?.rounds || [])]); for (const [a, b] of this.paths.find(cx, cz, tx, tz)) out.push(V3(a, 0, b)); if (pier(z)) out.push(V3(0, 0, 32), V3(x, 0, z)); return out;
   }
   walkTo(x, z) { const p = this.player; p.path = this.route(x, z); p.target = p.path.shift() || null; }
@@ -299,7 +299,7 @@ export class World {
     if (!p || p.rideId === id) return;
     if (p.ride) free(p.ride);
     p.rideId = id; p.ride = id ? makeRide(id) : null; p.person.position.set(0, 0, 0);
-    if (p.ride) { p.root.add(p.ride); if (id === 'board') p.person.position.y = 0.17; if (id === 'scooter') p.person.position.set(0, 0.22, -0.1); if (id === 'car') p.person.position.set(0, 0.1, -0.45); if (id === 'hover') p.person.position.y = 0.39; if (id === 'kart') p.person.position.set(0, 0, -0.3); }
+    if (p.ride) { p.root.add(p.ride); if (id === 'board') p.person.position.y = 0.17; if (id === 'scooter') p.person.position.set(0, 0.22, -0.1); if (id === 'car') p.person.position.set(0, 0.1, -0.45); if (id === 'hover') p.person.position.y = 0.39; if (id === 'kart') p.person.position.set(0, 0, -0.3); if (RIDES[id].sea) { const [y, x, z] = RIDES[id].sits[0]; p.person.position.set(x, y, z); } }
   }
 
   // Rebuilds only the places whose look has changed.
@@ -337,6 +337,7 @@ export class World {
   }
 
   collide(p, r = 0.45) {
+    if (this.afloat) { this.afloat(p); return; }
     for (const list of [this.blocks, this.more?.blocks || []]) for (const [x0, z0, x1, z1] of list) {
       if (p.x > x0 - r && p.x < x1 + r && p.z < z0 + r && p.z > z1 - r) {
         const d = [p.x - (x0 - r), x1 + r - p.x, z0 + r - p.z, p.z - (z1 - r)]; const m = Math.min(...d);
@@ -346,7 +347,7 @@ export class World {
     for (const list of [this.rounds, this.more?.rounds || []]) for (const [x, z, rr] of list) { const dx = p.x - x; const dz = p.z - z; const d = Math.hypot(dx, dz); if (d < rr + r && d > 0.001) { p.x = x + (dx / d) * (rr + r); p.z = z + (dz / d) * (rr + r); } }
     p.x = Math.min(BOUNDS.x1, Math.max(BOUNDS.x0, p.x)); p.z = Math.max(BOUNDS.z0, p.z);
     // The pier is the only way past the beach.
-    if (p.z > BOUNDS.z1) { if (p.z > 33.6 || Math.abs(p.x) < 1.6) { p.x = Math.max(-1.6, Math.min(1.6, p.x)); p.z = Math.min(48.8, p.z); } else p.z = BOUNDS.z1; }
+    if (p.z > BOUNDS.z1 && !this.shore?.(p)) { if (p.z > 33.6 || Math.abs(p.x) < 1.6) { p.x = Math.max(-1.6, Math.min(1.6, p.x)); p.z = Math.min(48.8, p.z); } else p.z = BOUNDS.z1; }
   }
 
   light(hour, dt) {
@@ -412,7 +413,7 @@ export class World {
       if (d < (p.path.length ? 1 : 0.35)) { p.target = p.path.shift() || null; if (!p.target) dx = dz = 0; } else { const q = p.path.length ? 1 : Math.min(1, d / 1.2); dx = (dx / d) * q; dz = (dz / d) * q; }
     }
     const len = Math.hypot(dx, dz); if (len > 1) { dx /= len; dz /= len; }
-    const seat = p.rideId === 'car' || p.rideId === 'kart'; const acc = Math.min(1, dt * (seat && !p.target ? 4 : 11));
+    const seat = p.rideId === 'car' || p.rideId === 'kart' || !!this.sitting; const acc = Math.min(1, dt * (seat && !p.target ? 4 : 11));
     p.v.x += (dx * max - p.v.x) * acc; p.v.z += (dz * max - p.v.z) * acc;
     const bx = pos.x; const bz = pos.z;
     pos.x += p.v.x * dt; pos.z += p.v.z * dt; this.collide(pos, p.rideId === 'car' ? 1.1 : seat ? 0.8 : 0.45);

@@ -17,7 +17,7 @@ export const GROUND = [[[-163, -125, -79, 23], '#93d877'], [[79, -125, 163, 23],
 export const SQUARE = PLAZA;
 export const BOUNDS = { x0: -162, x1: 160.5, z0: -124, z1: 33 };
 // How the phone's map cuts the city up. Each one is what the map shows: x, z, width, height.
-export const VIEWS = { city: ['Downtown', [-78, -56, 154, 108]], square: ['Market Square', [-42, -124, 84, 62]], homes: ['Homes', [-163, -97, 90, 130]], park: ['Fun Park', [105, -60, 60, 96]], work: ['Work Town', [42, -112, 122, 54]] };
+export const VIEWS = { city: ['Downtown', [-78, -56, 154, 108]], square: ['Market Square', [-42, -124, 84, 62]], homes: ['Homes', [-163, -97, 90, 130]], park: ['Fun Park', [105, -60, 60, 96]], work: ['Work Town', [42, -112, 122, 54]], sea: ['Harbor', [-125, 20, 270, 130]] };
 
 // Finds a way on foot. The city is cut into squares, and pavements are liked better than roads.
 export class Paths {

@@ -11,5 +11,6 @@ import square from './square.js';
 import pets from './pets.js';
 import park from './park.js';
 import work from './work.js';
+import sea from './sea.js';
 
-export const PARTS = [homes, square, pets, park, work];
+export const PARTS = [homes, square, pets, park, work, sea];

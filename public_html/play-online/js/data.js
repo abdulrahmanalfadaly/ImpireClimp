@@ -94,6 +94,12 @@ export const RIDES = {
   // Prizes from the Fun Park, never sold in a shop.
   hover: { name: 'Hoverboard', cost: 4500, speed: 2, tix: 380, note: 'Floats a hand above the ground.' },
   kart: { name: 'Go-kart', cost: 11000, speed: 2.3, tix: 900, note: 'Low, loud and very quick.' },
+  // Boats. `sits` holds where everybody sits: up, right, forward. The captain is first.
+  row: { name: 'Rowing boat', cost: 300, speed: 1.25, sea: true, seats: 2, wide: 1.1, sits: [[0.2, 0, -0.55], [0.2, 0, 0.75]], note: 'Old and slow, but anyone may borrow it.' },
+  sail: { name: 'Sailing boat', cost: 2600, speed: 1.75, sea: true, seats: 3, wide: 1.3, sits: [[0.35, 0, -1.3], [0.35, -0.45, 0.2], [0.35, 0.45, 0.2]], note: 'Quiet and quick.' },
+  fisher: { name: 'Fishing boat', cost: 9500, speed: 1.9, sea: true, seats: 4, wide: 1.6, luck: 0.12, sits: [[0.55, 0, -1.9], [0.55, -0.6, 1], [0.55, 0.6, 1], [0.55, 0, 2]], note: 'Finds rarer fish.' },
+  speeder: { name: 'Speedboat', cost: 28000, speed: 3, sea: true, seats: 4, wide: 1.4, sits: [[0.4, 0, 0.1], [0.4, -0.45, -1], [0.4, 0.45, -1], [0.4, 0, -1.9]], note: 'The fastest thing on the water.' },
+  pirate: { name: 'Pirate ship', cost: 90000, speed: 2.3, sea: true, chest: true, seats: 6, wide: 2.1, luck: 0.15, sits: [[1.75, 0, -2.9], [1.05, -0.8, -1.4], [1.05, 0.8, -1.4], [1.05, -0.8, 0.6], [1.05, 0.8, 0.6], [1.05, 0, 2.7]], note: 'Sleeps at the bottom of a chest.' },
 };
 
 export const WEATHER = {

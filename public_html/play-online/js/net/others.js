@@ -4,7 +4,7 @@ import { makePerson, posePerson, makeRide, makeItem } from '../models.js';
 import { makePet, posePet } from '../pets.js';
 import { Kit, free, sign } from '../kit.js';
 import { renderThumbs } from '../fix.js';
-import { ITEMS, PAINTS } from '../data.js';
+import { ITEMS, PAINTS, RIDES } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
 import { FURNITURE } from '../content.js';
@@ -14,8 +14,8 @@ const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
 const NEAR = 32; // beyond this, movement is updated less often and shadows and pets are left out
 // Where somebody stands on what they ride: up, sideways and back.
-const LIFT = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.1, 0, -0.45], hover: [0.39, 0, 0], kart: [0, 0, -0.3] };
-const stance = (ride) => (ride === 'car' || ride === 'kart' ? 'sit' : ride ? 'ride' : 'walk');
+const LIFT = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.1, 0, -0.45], hover: [0.39, 0, 0], kart: [0, 0, -0.3], ...Object.fromEntries(Object.entries(RIDES).filter(([, r]) => r.sea).map(([id, r]) => [id, r.sits[0]])) };
+const stance = (ride) => (ride === 'car' || ride === 'kart' || RIDES[ride]?.sea ? 'sit' : ride ? 'ride' : 'walk');
 function finished(type, finish) { const o = makeItem(type, FINISH[finish].hex); const m = o.userData.paint.material; m.roughness = finish === 'gold' ? 0.22 : 0.08; m.metalness = finish === 'gold' ? 0.75 : 0.2; m.emissive = new THREE.Color(finish === 'gold' ? '#a35c00' : finish === 'crystal' ? '#1a8fb0' : '#4a1fb8'); m.emissiveIntensity = finish === 'galaxy' ? 0.7 : 0.45; if (finish === 'crystal') { m.transparent = true; m.opacity = 0.72; } return o; }
 
 // The movement for each emote is added on top of the normal walk, by moving the whole person.
@@ -86,12 +86,14 @@ export class Others {
       if (i >= this.most || (!o.root && built)) { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; return; } if (!o.root) { this.build(o); built++; }
       const close = o.d < NEAR; o.root.visible = true; if (o.shade !== close) { o.shade = close; o.root.traverse((q) => { if (q.isMesh) q.castShadow = close; }); }
       
-      o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const { ride } = o.p;
+      o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
       if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
-      if (o.pet) { o.pet.visible = close && ride !== 'kart'; if (close) this.walkPet(o, dt); }
+      if (o.pet) { o.pet.visible = close && ride !== 'kart' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && o.d < (o.bubble ? 40 : 24));
     });
   }
+  // Somebody on another person's boat sits exactly in their seat.
+  seat(o) { const c = o.p.aboard === this.me ? this.w.player && { ...this.w.player.root.position, f: this.w.player.face, kind: this.w.player.rideId } : (() => { const q = this.who.get(o.p.aboard); return q && { x: q.x, y: q.y ?? 0, z: q.z, f: q.f, kind: q.p.ride }; })(); const s = c && RIDES[c.kind]?.sits?.[o.p.seat]; if (!s) return; o.root.position.set(c.x + Math.cos(c.f) * s[1] + Math.sin(c.f) * s[2], c.y + s[0], c.z - Math.sin(c.f) * s[1] + Math.cos(c.f) * s[2]); o.root.rotation.y = c.f; o.person.position.set(0, 0, 0); }
   walkPet(o, dt) { const m = o.pet.position; const gx = o.x - Math.sin(o.f) * 1.5 + Math.cos(o.f) * 0.7; const gz = o.z - Math.cos(o.f) * 1.5 - Math.sin(o.f) * 0.7; const dx = gx - m.x; const dz = gz - m.z; const d = Math.hypot(dx, dz); const go = d > 0.4 ? Math.min(20, d * 4) : 0; if (go) { m.x += (dx / d) * Math.min(d, go * dt); m.z += (dz / d) * Math.min(d, go * dt); o.pet.rotation.y = Math.atan2(dx, dz); } m.y = o.y; posePet(o.pet, this.t, go); }
   drawTag(o, show) {
     const s = show && this.project(this.v.set(o.x, 2.55 + (LIFT[o.p.ride]?.[0] || 0), o.z)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
