@@ -12,5 +12,6 @@ import pets from './pets.js';
 import park from './park.js';
 import work from './work.js';
 import sea from './sea.js';
+import together from './together.js';
 
-export const PARTS = [homes, square, pets, park, work, sea];
+export const PARTS = [homes, square, pets, park, work, sea, together];

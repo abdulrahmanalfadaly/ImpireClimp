@@ -10,15 +10,16 @@ import { Pals } from './pals.js';
 import { Park } from './park.js';
 import { Work } from './work.js';
 import { Harbor } from './harbor.js';
+import { Together } from './together.js';
 
 export class Areas {
   constructor(ctx) {
     // One bar at the bottom for whatever you are playing or doing. Its button belongs to whoever shows it.
     const el = document.querySelector('#game'); let owner = null; let last = ''; let leave = null; ctx.bar = (who, html, quit) => { if (!html && owner !== who) return; owner = html ? who : null; leave = quit; if (html === last) return; last = html; el.hidden = !html; el.innerHTML = html; }; el.onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) { ctx.snd.play('tap'); leave?.(b.dataset.g); } };
-    this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx), new Park(ctx), new Work(ctx), new Harbor(ctx)]; ctx.ui.addApp('play', ['Play', 'flag', '#e0559b'], () => this.play(ctx));
+    this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx), new Park(ctx), new Work(ctx), new Harbor(ctx), new Together(ctx)]; ctx.ui.addApp('play', ['Play', 'flag', '#e0559b'], () => this.play(ctx));
   }
   // One page with everything there is to do right now. What is waiting for you comes first.
-  play({ ui, hooks }) { const l = this.all.flatMap((a) => a.games?.() || []).sort((a, b) => b.hot - a.hot); const row = (g, i) => `<li class="${g.hot ? 'hot' : ''}">${ui.img(g.pic)}<div class="grow"><b>${g.name}</b><small>${g.note}</small></div><button class="btn small ${g.hot ? 'gold' : 'ghost'}" data-a="go" data-v="${i}">Go there</button></li>`; const by = [...new Set(l.map((g) => g.where))]; return { html: by.map((w) => `<h3>${w}</h3><ul class="list box">${l.map((g, i) => (g.where === w ? row(g, i) : '')).join('')}</ul>`).join(''), more: { go: (i) => { ui.close(); hooks.busTo(...l[i].at); } } }; }
+  play({ ui, hooks }) { const l = this.all.flatMap((a) => a.games?.() || []).sort((a, b) => (b.where === 'Right now') - (a.where === 'Right now') || b.hot - a.hot); const row = (g, i) => `<li class="${g.hot ? 'hot' : ''}">${ui.img(g.pic)}<div class="grow"><b>${g.name}</b><small>${g.note}</small></div><button class="btn small ${g.hot ? 'gold' : 'ghost'}" data-a="go" data-v="${i}">Go there</button></li>`; const by = [...new Set(l.map((g) => g.where))]; return { html: by.map((w) => `<h3>${w}</h3><ul class="list box">${l.map((g, i) => (g.where === w ? row(g, i) : '')).join('')}</ul>`).join(''), more: { go: (i) => { ui.close(); hooks.busTo(...l[i].at); } } }; }
   get(name) { return this.all.find((a) => a.name === name); }
   part(name, data) { for (const a of this.all) if (a.name === name) a.set(data); }
   // The shared city changed: shops, prices and what is for sale.

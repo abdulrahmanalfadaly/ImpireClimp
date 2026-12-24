@@ -27,7 +27,7 @@ const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22
 
 export class City {
   constructor(data, { send = () => {}, drop = () => {}, now = Date.now, events = false } = {}) {
-    this.send = send; this.drop = drop; this.now = now; this.events = events; // coin rain, races and auctions stay off unless asked for
+    this.send = send; this.drop = drop; this.now = now; this.events = events; // coin rain, street races and busy hours
     this.people = {}; this.on = new Map(); this.trades = new Map(); this.moves = new Map(); this.chat = [];
     this.dirty = false; this.fresh = { city: true, people: true }; this.sales = {}; this.beat = 0; this.nextLive = 60; this.liveCount = 0; this.live = null;
     const c = data?.city || {};
@@ -51,7 +51,7 @@ export class City {
   add(r, rec) {
     r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.tmp = {}; this.people[r.id] = r;
     for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data }));
-    const earn = r.earn.bind(r); r.earn = (n, cat) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat); };
+    const earn = r.earn.bind(r); r.earn = (n, cat) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat); }; const count = r.count.bind(r); r.count = (k, n = 1, quiet) => { count(k, n, quiet); const key = { flips: 'sold', fish: 'fish' }[k]; if (key) this.did?.(r, key, n); };
     return r;
   }
   pack() {
@@ -204,7 +204,7 @@ export class City {
 
   // ---- things happening for everyone at once ----
   startLive(kind) {
-    const list = ['rain', 'auction', 'race']; kind ||= list[this.liveCount++ % 3]; const t = this.now(); const on = [...this.on.keys()].map((id) => this.people[id]); if (!on.length) return;
+    const list = ['rain', 'race']; kind ||= list[this.liveCount++ % 2]; const t = this.now(); const on = [...this.on.keys()].map((id) => this.people[id]); if (!on.length) return;
     if (kind === 'rain') {
       const zone = [[-55, 60, -4.2, 4.2], [-55, 60, 6, 8], [-9, 9, 22.5, 27]]; const share = Object.values(this.projects).every((p) => p.built) ? Math.floor(this.fund / 40) : 0; if (share) this.fund = cents(this.fund - share * 40);
       const coins = Array.from({ length: 40 }, (_, i) => { const z = zone[i % 4 === 3 ? 2 : i % 2]; return [Math.round(rand(z[0], z[1]) * 10) / 10, Math.round(rand(z[2], z[3]) * 10) / 10, i % 10 === 0 ? 1 : 0]; });
@@ -232,7 +232,7 @@ export class City {
   }
   refund() { const l = this.live; const r = l.top && this.people[l.top]; if (r) { r.s.cash = cents(r.s.cash + l.bid); r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); this.push(r); } }
   endLive(quiet) {
-    const l = this.live; this.live = null; this.nextLive = rand(140, 200); this.dirty = true; const name = (id) => this.people[id]?.s.player.name; let win = null;
+    const l = this.live; this.live = null; this.nextLive = rand(280, 400); this.dirty = true; const name = (id) => this.people[id]?.s.player.name; let win = null;
     if (l.kind === 'auction') {
       const r = l.top && this.people[l.top];
       if (r) { r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); r.book('out', 'stall', l.bid); const it = this.rare(l.lot.type, l.lot.finish, l.bid); this.hand(r, { ...emptyOffer(), items: [it] }, 'The auction house', 'Your shelf was full, so we kept it safe for you.', l.bid); r.learn('limit'); r.changed(); this.push(r); win = r.id; this.news('star', `${name(r.id)} won a ${itemName(it).toLowerCase()} for ${fmt(l.bid)}`, r.id); } else if (l.top === 'npc' && !quiet) this.news('star', `Ms. Okoye took the ${FINISH[l.lot.finish].name.toLowerCase()} ${ITEMS[l.lot.type].name.toLowerCase()} for ${fmt(l.bid)}`);
@@ -396,7 +396,7 @@ const ACTIONS = {
   gift(c, r, id, raw, note) {
     const o = c.folkById(id); if (!o || o === r) return no('Pick someone to give it to.'); const offer = cleanOffer(r, raw); offer.slices = {}; if (!offerCount(offer)) return no('Put something in the box first.'); if (c.gifts.filter((g) => g.to === id).length >= 20) return no(`${o.s.player.name} has a pile of presents to open first.`);
     const value = offerValue(r, offer); const goods = c.take(r, offer, 'given'); delete goods.slices; c.gifts.push({ id: `g${c.nextId++}`, to: id, from: r.id, name: r.s.player.name, note: saneText(note, 80), goods, value, at: c.now() }); r.s.given += value; r.changed(); c.note({ kind: 'gift', from: r.id, to: id, value, cash: goods.cash, items: goods.items.map(itemName), style: goods.style, fur: goods.fur, rides: goods.rides, pets: goods.pets.map((p) => `${p.name} (${p.kind})`) });
-    c.send(id, { t: 'fx', type: 'gift', data: { name: r.s.player.name } }); c.push(o); c.news('gift', `${r.s.player.name} sent ${o.s.player.name} a present`, r.id); return { value };
+    c.send(id, { t: 'fx', type: 'gift', data: { name: r.s.player.name } }); c.push(o); c.did(r, 'gift'); c.news('gift', `${r.s.player.name} sent ${o.s.player.name} a present`, r.id); return { value };
   },
   openGift(c, r, id) {
     const i = c.gifts.findIndex((g) => g.id === id && g.to === r.id); const g = c.gifts[i]; if (!g) return no('That present is gone.'); if (r.s.shelf.length + g.goods.items.length > r.shelfMax()) return no('Make some room on your shelf first.'); if (r.s.pals.length + (g.goods.pets || []).length > PET_MAX) return no(`There is a pet inside, and you already look after ${PET_MAX}.`);
@@ -415,7 +415,7 @@ const ACTIONS = {
     for (const x of [A, B]) { const now = cleanOffer(x, t.offer[x.id]); if (JSON.stringify(now) !== JSON.stringify(t.offer[x.id])) { t.offer[x.id] = now; t.ok = {}; t.ver++; t.lock = c.now() + 2000; c.sendTrade(t); return no(`${x.s.player.name} no longer has everything on the table.`); } }
     const a = t.offer[t.a]; const b = t.offer[t.b]; if (!offerCount(a) && !offerCount(b)) return no('Put something on the table first.'); const why = cannotTake(A, a, b) || cannotTake(B, b, a); if (why) return no(`${why}.`); t.ok[r.id] = true; if (!t.ok[t.a] || !t.ok[t.b]) { c.sendTrade(t); return {}; }
     const va = offerValue(A, a); const vb = offerValue(B, b); const ga = c.take(A, a, 'trades'); const gb = c.take(B, b, 'trades'); c.give(A, gb, 'trades', false); c.give(B, ga, 'trades', false); for (const x of [A, B]) { x.gainXp(10); x.changed(); } for (const s of BIZ_ORDER) c.boss(s);
-    const brief = (g) => ({ cash: g.cash, items: g.items.map(itemName), slices: g.slices, style: g.style, fur: g.fur, rides: g.rides, pets: g.pets.map((p) => `${p.name} (${p.kind})`) }); c.note({ kind: 'trade', a: A.id, b: B.id, va, vb, gave: brief(ga), got: brief(gb) }); c.endTrade(t, 'Deal!', true); c.push(A); c.push(B); c.fresh.city = c.fresh.people = true; c.news('swap', `${A.s.player.name} and ${B.s.player.name} made a trade`, A.id); return { done: true };
+    const brief = (g) => ({ cash: g.cash, items: g.items.map(itemName), slices: g.slices, style: g.style, fur: g.fur, rides: g.rides, pets: g.pets.map((p) => `${p.name} (${p.kind})`) }); c.note({ kind: 'trade', a: A.id, b: B.id, va, vb, gave: brief(ga), got: brief(gb) }); c.endTrade(t, 'Deal!', true); c.did(A, 'trade'); c.did(B, 'trade'); c.push(A); c.push(B); c.fresh.city = c.fresh.people = true; c.news('swap', `${A.s.player.name} and ${B.s.player.name} made a trade`, A.id); return { done: true };
   },
   tradeCancel(c, r, id) { const t = c.trades.get(id); if (t && (t.a === r.id || t.b === r.id)) c.endTrade(t, `${r.s.player.name} stopped the trade`); },
   // talking

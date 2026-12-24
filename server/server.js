@@ -1,7 +1,7 @@
 // Starts the shared city: serves the game's files and keeps everyone connected.
 //   node server/server.js            only this computer can join
 //   node server/server.js --lan      everyone on the same home network can join too
-//   node server/server.js --events   also turns on coin rain, street races and live auctions
+//   node server/server.js --calm     without coin rain, street races and busy hours
 //   node server/server.js --admin NAME  makes that player the admin, who gets the Admin page on the phone
 //   node server/server.js --backups  also keeps a copy of the city from each of the last 14 days
 import http from 'node:http';
@@ -35,7 +35,7 @@ function save() {
 
 const peers = new Map(); // person id -> connection
 const send = (id, msg) => peers.get(id)?.send(JSON.stringify(msg));
-const city = new City(read(), { send, drop: (id) => { const p = peers.get(id); peers.delete(id); p?.close(4003, 'removed'); }, events: process.argv.includes('--events') });
+const city = new City(read(), { send, drop: (id) => { const p = peers.get(id); peers.delete(id); p?.close(4003, 'removed'); }, events: !process.argv.includes('--calm') });
 const wanted = process.argv.indexOf('--admin') + 1; if (wanted) console.log(city.adminByName(process.argv[wanted] || '') ? `${process.argv[wanted]} is the admin now.` : 'Nobody here has that name, so the admin stays the same.');
 save();
 

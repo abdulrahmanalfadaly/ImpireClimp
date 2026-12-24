@@ -76,6 +76,9 @@ export const STEPS = [
   { title: 'Put something on your stand', hint: 'Keep your best work and show it off on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
   { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses, and pick a place that is free.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
   { title: 'Open your own stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
+  { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
+  { title: 'Catch a fish', hint: 'Borrow a boat at the harbor and look for jumping fish. Friends can come along.', spot: 'sea', test: (r) => (r.s.did.fish || 0) > 0, reward: 40 },
+  { title: 'Find a hidden star', hint: 'Ten gold stars are hidden in the city every day. Your phone keeps count, under Today.', test: (r) => (r.s.did.star || 0) > 0, reward: 40 },
 ];
 
 const count = (list) => list.reduce((o, id) => { o[id] = (o[id] || 0) + 1; return o; }, {});
@@ -85,7 +88,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, ...pickKeys(save, ['house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], ...pickKeys(save, ['did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -109,7 +112,7 @@ export class Resident extends Game {
   net() {
     const s = this.s;
     if (!this.city) return super.net();
-    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + this.slicesValue() + this.stocksValue());
+    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + this.slicesValue() + this.stocksValue());
   }
   // A bigger house has a bigger room in it, on top of what the tower gives.
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
@@ -125,7 +128,7 @@ export class Resident extends Game {
   // Each kind of care counts once a day. Returns the new stage when the pet grew, true when it only got closer.
   care(uid, what) { const s = this.s; const p = s.pals.find((x) => x.uid === uid); if (!p || !PET_CARE[what] || p.did[what] === s.day) return false; const cost = what === 'feed' ? PETS[p.kind].food : 0; if (cost && !this.spend(cost, 'pet')) return false; const was = petStage(p); p.did[what] = s.day; p.xp++; this.changed(); if (isEgg(p.kind)) { if (p.xp < HATCH) return true; const from = p.kind; const kind = hatch(from); Object.assign(p, { kind, name: PETS[kind].name, xp: 0, did: {} }); this.syncPets(); return { hatched: true, from }; } return petStage(p) > was ? { stage: petStage(p) } : true; }
   // What you could give away today. Borrowed money is not yours to give.
-  spare() { return Math.max(0, Math.floor(this.s.cash - this.s.loan)); }
+  spare() { return Math.max(0, Math.floor(this.s.cash - this.s.loan - (this.s.owe || 0))); }
   step() { return STEPS[this.s.step] || null; }
   checkSteps() {
     const done = [];
