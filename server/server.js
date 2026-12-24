@@ -95,10 +95,12 @@ setInterval(() => { const list = city.positions(); if (list.length) { const text
 setInterval(() => { for (const p of live) p.ping(); }, 20000);
 setInterval(() => { if (city.dirty) try { save(); } catch (e) { console.error('Could not save the city', e); } }, 10000);
 let closing = false; const bye = () => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, 'restart'); setTimeout(() => process.exit(0), 300); };
-process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGBREAK', bye);
+process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGBREAK', bye); process.on('SIGHUP', bye); // the last one is closing the window
+if (process.stdin.isTTY || process.argv.includes('--enter')) { process.stdin.once('data', () => { console.log('Saving and closing the city...'); bye(); }); process.stdin.unref?.(); }
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the city already running?` : e); process.exit(1); });
 server.listen(PORT, HOST, () => {
-  console.log(`The city is open: http://localhost:${PORT}/?city=${city.code}`);
-  if (lan) for (const a of homes()) console.log(`On your home network: http://${a}:${PORT}/?city=${city.code}`); else console.log('Only this computer can join. Start it with --lan to let people on your home network in.');
+  console.log(`The city is open.\n\nYour link, on this computer:\n  http://localhost:${PORT}/?city=${city.code}`);
+  if (lan) console.log(`\nLink for people on your home Wi-Fi:\n${homes().map((a) => `  http://${a}:${PORT}/?city=${city.code}`).join('\n') || '  This computer is not on a home network right now.'}`); else console.log('\nOnly this computer can join. Start it with --lan to let people on your home network in.');
+  console.log('\nTo stop it, press Enter in this window. Everything is saved.');
 });
