@@ -1,4 +1,3 @@
-
 <?php
 declare(strict_types=1);
 
@@ -17,7 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = $e->getMessage();
     }
 
-    if ($lockedUntil > $now) {
+    if (!empty($errors)) {
+        // Failed the CSRF check: do not process the login.
+    } elseif ($lockedUntil > $now) {
         $errors[] = 'Too many failed attempts. Please wait a few minutes before trying again.';
     } else {
         $username = trim($_POST['identifier'] ?? '');

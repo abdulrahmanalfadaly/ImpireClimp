@@ -1,0 +1,5 @@
+# Private settings and secrets: never commit these
+config.local.php
+.env
+.env.*
+!.env.example

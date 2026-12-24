@@ -281,7 +281,10 @@ $csrfToken = csrf_token();
         line.type = 'button';
         line.className = 'admin-result';
         const displayName = item.name || '—';
-        line.innerHTML = `<span class="admin-result-line">${item.username} | ${displayName}</span>`;
+        const lineText = document.createElement('span');
+        lineText.className = 'admin-result-line';
+        lineText.textContent = `${item.username} | ${displayName}`;
+        line.appendChild(lineText);
         line.addEventListener('click', () => {
             selectedUserId = item.id;
             fetchUser(item.id);

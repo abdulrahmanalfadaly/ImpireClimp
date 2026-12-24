@@ -29,7 +29,7 @@ function verify_csrf(): void
     $sessionToken = $_SESSION['csrf_token'] ?? '';
     $postedToken = $_POST['csrf_token'] ?? '';
 
-    if (!hash_equals($sessionToken, $postedToken)) {
+    if ($sessionToken === '' || !is_string($postedToken) || !hash_equals($sessionToken, $postedToken)) {
         throw new RuntimeException('Invalid CSRF token');
     }
 }
