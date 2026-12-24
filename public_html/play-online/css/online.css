@@ -43,3 +43,5 @@
   .scale svg { width: 104px; } .scale { gap: 10px; padding: 9px 11px; } .scale b { font-size: 1.08rem; }
   .touch #prompt { right: 16px; bottom: calc(98px + var(--safe-b)); } .deal2 { gap: 8px; } .deal2 section { padding: 9px; } .goodies { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); } .gives { grid-template-columns: repeat(3, 1fr); } #live img { width: 46px; height: 46px; } #hud > #live { gap: 9px; padding: 8px 11px 9px; } .touch #hud > #log { width: 62vw; bottom: calc(172px + var(--safe-b)); } .pie i { height: 18px; }
 }
+/* the admin's page */
+.worth label { min-width: 0; cursor: text; } .worth label b, .worth label small { display: block; } .worth .num { display: flex; align-items: center; gap: 5px; font-weight: 700; } .worth .field { width: 128px; text-align: right; padding: 8px 10px; }

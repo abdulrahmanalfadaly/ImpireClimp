@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { City } from '../city.js';
-import { BIZ, BIZ_ORDER, sold, slicePrice, MAX_SLICES } from '../../public_html/play-online/js/net/rules.js';
+import { BIZ, BIZ_ORDER, sold, slicePrice, MAX_SLICES, thingValue } from '../../public_html/play-online/js/net/rules.js';
 
 function setup(names = ['Omar', 'Zaid']) {
   let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t });
@@ -83,9 +83,22 @@ test('time passes: a long week with everyone online stays healthy', () => {
   const { c, r, wait } = setup(['Omar', 'Zaid', 'Lina']); for (let i = 0; i < 480 * 12; i++) { wait(1000); c.tick(1); } assert.equal(c.day, 13); for (const x of r) { assert.ok(Number.isFinite(x.net())); assert.equal(x.s.offers.length, 3); assert.ok(x.s.history.length <= 30); } for (const id in c.market.p) assert.ok(c.market.p[id].every((v) => v > 0 && v < 500));
 });
 
-test('only the admin changes the look, for everybody, and it is remembered', () => {
-  const { c, people: [A], ids: [a, b], sent, last } = setup(); assert.equal(c.look, 'old'); assert.ok(c.act(a, 'look', ['new']).err, 'nobody is the admin yet'); assert.equal(c.adminByName('nobody'), null); assert.equal(c.adminByName(' OMAR '), A.r);
-  assert.ok(c.act(b, 'look', ['new']).err); for (const bad of ['pink', null, '__proto__', ['new']]) assert.ok(c.act(a, 'look', [bad]).err); assert.equal(c.look, 'old'); assert.equal(last(b, 'look'), undefined);
-  assert.deepEqual(c.act(a, 'look', ['new']), { look: 'new' }); assert.equal(last(a, 'look').look, 'new'); assert.equal(last(b, 'look').look, 'new'); const n = sent.length; c.act(a, 'look', ['new']); assert.equal(sent.slice(n).filter(([, m]) => m.t === 'look').length, 0, 'no change, no message');
-  const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.look, 'new'); assert.equal(again.admin, a);
+test('the admin is picked by name, and is remembered', () => {
+  const { c, people: [A], ids: [a] } = setup(); assert.equal(c.admin, null); assert.ok(c.act(a, 'removed', []).err, 'nobody is the admin yet'); assert.equal(c.adminByName('nobody'), null); assert.equal(c.adminByName(' OMAR '), A.r); assert.deepEqual(c.act(a, 'removed', []).list, []); assert.equal(new City(JSON.parse(JSON.stringify(c.pack()))).admin, a);
+});
+
+test('only the admin changes values, for everybody, and an open trade has to be looked at again', () => {
+  const { c, ids: [a, b], people: [A, B], last } = setup(); c.setAdmin(A.r); const box = { uid: 5, type: 'boombox', cond: 'solid', paid: 0, stars: 2, paint: 'mint' }; A.r.s.shelf.push(box); assert.equal(thingValue(box), 60);
+  assert.ok(c.act(b, 'values', [{ items: { boombox: 1 } }]).err); assert.equal(thingValue(box), 60); c.act(a, 'tradeAsk', [b]); const id = last(b, 'trade').trade.id; c.act(b, 'tradeAnswer', [id, true]); c.act(a, 'tradeSet', [id, { cash: 0, items: [5] }]); const { ver } = last(b, 'trade').trade;
+  assert.deepEqual(c.act(a, 'values', [{ items: { boombox: 80.4, nothing: 5, drone: 490 }, finishes: { gold: 2.54 }, pets: { pup: 'x', cat: -5, duck: NaN }, junk: { a: 1 }, style: null }]).values, { items: { boombox: 80 }, finishes: { gold: 2.5 }, pets: { cat: 1 } });
+  assert.equal(thingValue(box), 80); assert.equal(thingValue({ ...box, finish: 'gold' }), 200); assert.equal(last(b, 'values').values.items.boombox, 80); assert.ok(last(b, 'trade').trade.ver > ver); assert.equal(last(b, 'trade').trade.theirs.value, 80);
+  for (const bad of [null, 'x', [], 5]) c.act(a, 'values', [bad]); assert.equal(thingValue(box), 60, 'nothing set means the normal values'); c.act(a, 'values', [{ rides: { car: 5 } }]); const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.deepEqual(again.values, { rides: { car: 5 } }); new City(null); assert.ok(B);
+});
+
+test('a removed player keeps everything, is out of sight, and cannot act or come back until let in', () => {
+  const dropped = []; const { c, ids: [a, b], people: [A, B], last } = setup(); c.drop = (id) => dropped.push(id); c.setAdmin(A.r); const it = { uid: 7, type: 'bike', cond: 'solid', paid: 0, stars: 3, paint: 'mint' }; B.r.s.shelf.push(it); const { cash } = B.r.s; c.act(b, 'list', [7, 50]); assert.equal(c.stall.length, 1); c.shops.lemon.slices = { [b]: 3, [a]: 1 }; assert.equal(c.boss('lemon').id, b);
+  assert.ok(c.act(b, 'remove', [a]).err); assert.ok(c.act(a, 'remove', [a]).err, 'not yourself'); for (const bad of ['p99', '__proto__', null, {}]) assert.ok(c.act(a, 'remove', [bad]).err); c.act(a, 'tradeAsk', [b]); const move = c.act(b, 'moveCode', []).code; const old = c.code;
+  assert.equal(c.act(a, 'remove', [b]).name, B.r.s.player.name); assert.deepEqual(dropped, [b]); assert.equal(last(b, 'removed').t, 'removed'); assert.ok(!c.on.has(b)); assert.equal(c.trades.size, 0); assert.equal(c.stall.length, 0); assert.ok(B.r.s.shelf.some((x) => x.uid === 7)); assert.equal(B.r.s.cash, cash); assert.equal(c.shops.lemon.slices[b], 3); assert.equal(c.boss('lemon').id, a);
+  assert.notEqual(c.code, old); assert.equal(last(a, 'invite').code, c.code); assert.equal(c.enter({ key: B.key }).need, 'out'); assert.ok(c.enter({ move }).err); assert.ok(c.act(b, 'say', ['hi']).err); for (const what of ['visit', 'heart', 'gift', 'tradeAsk']) assert.ok(c.act(a, what, [b, { cash: 1 }]).err, what); assert.ok(!c.folk().includes(B.r));
+  const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.enter({ key: B.key }).need, 'out'); assert.deepEqual(c.act(a, 'removed', []).list.map((x) => x.id), [b]); c.act(a, 'letBack', [b]); assert.ok(c.enter({ key: B.key }).r); assert.equal(c.boss('lemon').id, b); assert.ok(c.act(a, 'letBack', [b]).err);
 });

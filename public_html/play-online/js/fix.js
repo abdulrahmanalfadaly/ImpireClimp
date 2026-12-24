@@ -184,12 +184,12 @@ export class FixGame {
 }
 
 // Small pictures of every model, rendered once at startup and used in the menus.
-export function renderThumbs(list) {
+export function renderThumbs(list, type = 'image/png') {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 400); const l = new THREE.DirectionalLight('#fff4e0', 3); l.position.set(3, 5, 6); scene.add(l, new THREE.HemisphereLight('#eaf3ff', '#a08a70', 1.6)); const out = {};
   for (const [id, make, ry = -0.5, rx = 0.32, fit = 1] of list) {
     const o = make(); const p = new THREE.Group(); p.add(o); p.rotation.set(0, ry, 0); scene.add(p); const s = new THREE.Box3().setFromObject(p).getBoundingSphere(new THREE.Sphere()); const d = (s.radius * fit) / Math.sin((13 * Math.PI) / 180);
-    cam.position.set(s.center.x, s.center.y + Math.sin(rx) * d, s.center.z + Math.cos(rx) * d); cam.lookAt(s.center); r.render(scene, cam); out[id] = r.domElement.toDataURL('image/png'); free(p);
+    cam.position.set(s.center.x, s.center.y + Math.sin(rx) * d, s.center.z + Math.cos(rx) * d); cam.lookAt(s.center); r.render(scene, cam); out[id] = r.domElement.toDataURL(type, 0.9); free(p);
   }
   r.dispose(); r.forceContextLoss(); return out;
 }

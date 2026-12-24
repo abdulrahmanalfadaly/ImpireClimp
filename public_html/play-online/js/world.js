@@ -62,6 +62,11 @@ export class World {
     this.refresh(true);
   }
 
+  setQuality(quality) {
+    const size = quality === 'low' ? 1024 : 2048; const s = this.sun.shadow; if (s.mapSize.x === size) return;
+    s.mapSize.set(size, size); s.map?.dispose(); s.map = null;
+  }
+
   lights(quality) {
     this.sun = new THREE.DirectionalLight('#fff', 3);
     this.sun.castShadow = true;

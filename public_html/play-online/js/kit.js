@@ -1,8 +1,8 @@
 // A tiny model builder. Everything in the city is made of simple shapes merged into one mesh per object,
 // which keeps the art style consistent and the number of draw calls low enough for phones.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
+import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from './../vendor/RoundedBoxGeometry.js';
 
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();

@@ -51,9 +51,9 @@ export class Net {
   open(hello) {
     this.hello = hello; this.state = 'opening'; const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/city`);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', ...this.hello }));
-    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'done') { const w = this.waits.get(m.n); if (w) { this.waits.delete(m.n); clearTimeout(w.timer); w.ok(m.r || {}); } return; } if (m.t === 'welcome') { this.state = 'on'; this.tries = 0; this.hello = { key: m.key }; local.set({ key: m.key, name: m.people.find((p) => p.id === m.id)?.name }); } if (m.t === 'nope') this.state = 'refused'; if (m.t === 'moved') this.state = 'moved'; this.emit(m.t, m); };
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'done') { const w = this.waits.get(m.n); if (w) { this.waits.delete(m.n); clearTimeout(w.timer); w.ok(m.r || {}); } return; } if (m.t === 'welcome') { this.state = 'on'; this.tries = 0; this.hello = { key: m.key }; local.set({ key: m.key, name: m.people.find((p) => p.id === m.id)?.name }); } if (m.t === 'nope') this.state = 'refused'; if (m.t === 'moved' || m.t === 'removed') this.state = m.t; this.emit(m.t, m); };
     ws.onclose = () => {
-      if (this.ws !== ws) return; for (const w of this.waits.values()) { clearTimeout(w.timer); w.ok({ err: 'The city did not answer. Check your connection.' }); } this.waits.clear(); const was = this.state; if (was === 'refused' || was === 'moved') return;
+      if (this.ws !== ws) return; for (const w of this.waits.values()) { clearTimeout(w.timer); w.ok({ err: 'The city did not answer. Check your connection.' }); } this.waits.clear(); const was = this.state; if (was === 'refused' || was === 'moved' || was === 'removed') return;
       // Before you are in, a failed connection is shown on the title screen. After that it keeps trying quietly.
       if (!this.hello.key || (was === 'opening' && !this.tries)) { this.state = 'off'; this.emit('offline', {}); if (!this.hello.key) return; } this.state = 'lost'; this.emit('lost', {}); this.tries++; clearTimeout(this.again); this.again = setTimeout(() => this.open(this.hello), Math.min(8000, 700 * 1.6 ** this.tries));
     };

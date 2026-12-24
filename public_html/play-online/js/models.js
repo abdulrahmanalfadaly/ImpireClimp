@@ -361,3 +361,6 @@ export function makeTower(floors) {
   g.userData.top = y + 2;
   return g;
 }
+
+// Head and shoulders, for the small pictures.
+export const bust = (look) => { const p = makePerson(look); const { legL, legR } = p.userData; legL.removeFromParent(); legR.removeFromParent(); return p; };

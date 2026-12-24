@@ -4,24 +4,21 @@ import { fmt } from './state.js';
 import { World, STAND, LOTS } from './world.js';
 import { CityUI } from './net/cityui.js';
 import { Me, Net, local } from './net/net.js';
-import { Others, Avenue, addMarket, makeThing, makePal, growPal, poseEmote } from './net/others.js';
+import { Others, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
-import { FINISH, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
+import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
 import { Sound } from './audio.js';
-import { FixGame, renderThumbs, makePart } from './fix.js';
-import { makePerson, posePerson, makePlace, makeItem, makeRide, makeTower, LOOKS } from './models.js';
-import { makePlace2, makeProject, PLACES2 } from './places2.js';
-import * as Pets from './pets.js';
-import { makeFurniture } from './furniture.js';
-import { WashJob, CraneJob, RushJob, AuctionJob, makeIngredient } from './jobs.js';
+import { FixGame, renderThumbs } from './fix.js';
+import { loadThumbs } from './thumbs.js';
+import { makePerson, bust } from './models.js';
+import { free } from './kit.js';
+import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Home } from './home.js';
 import { Tour } from './net/tour.js';
 import { esc } from './ui.js';
-import { fullLook } from './net/others.js';
-import { free } from './kit.js';
-import { JOBS, JOB_ORDER, RUSH, INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.js';
-import { BIZ, BIZ_ORDER, BREAKS, ITEMS, PART_NAMES, RIDES, PAINTS } from './data.js';
+import { JOBS, JOB_ORDER, RUSH, PROJECTS } from './content.js';
+import { BIZ, BREAKS, RIDES } from './data.js';
 
 const $ = (s) => document.querySelector(s);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -29,29 +26,9 @@ document.body.classList.toggle('touch', touch);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 async function boot() {
-  const { makePet, makeFish } = Pets; await Pets.loadPets?.();
   await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 16px "Rubik"')]).catch(() => {});
   await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); });
-
-  const bossLook = { lemon: 0, coffee: 4, bikes: 3, arcade: 5, flats: 1, studio: 7 };
-  const bust = (look) => () => { const p = makePerson(look); const { legL, legR } = p.userData; legL.removeFromParent(); legR.removeFromParent(); return p; };
-  const thumbs = renderThumbs([
-    ...Object.keys(ITEMS).map((t, i) => [`item-${t}`, () => makeItem(t, PAINTS[i % 5].hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]),
-    ...Object.keys(ITEMS).flatMap((t) => PAINTS.map((c) => [`item-${t}-${c.id}`, () => makeItem(t, c.hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
-    ...Object.keys(ITEMS).flatMap((t) => Object.keys(FINISH).map((f) => [`item-${t}-${f}`, () => makeThing({ type: t, finish: f }), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
-    ...Object.keys(PART_NAMES).map((t) => [`part-${t}`, () => makePart(t), -0.5, 0.25, 0.85]),
-    ...Object.keys(RIDES).map((r) => [`ride-${r}`, () => makeRide(r), -0.8, 0.35, 0.82]),
-    ...BIZ_ORDER.flatMap((id) => [1, 2, 3].map((l) => [`place-${id}-${l}`, () => makePlace(id, { level: l }), -0.45, 0.32, 0.9])),
-    ['place-bank', () => makePlace('bank'), -0.45, 0.3, 0.9], ['place-tower', () => makeTower(6), -0.5, 0.25],
-    ...LOOKS.map((l, i) => [`face-${i}`, bust(l), 0.25, 0.08, 0.92]), ...BIZ_ORDER.map((id) => [`boss-${id}`, bust(LOOKS[bossLook[id]]), -0.25, 0.08, 0.92]),
-    ['place-garage', () => makePlace('garage'), -0.45, 0.32, 0.9], ['place-scrap', () => makePlace('scrap'), -0.45, 0.32, 0.9],
-    ['place-market', () => { const g = {}; addMarket({ scene: { add: (o) => { g.o = o; } }, lots: {}, blocks: [] }); g.o.position.set(0, 0, 0); return g.o; }, -0.45, 0.32, 0.9],
-    ...Object.keys(PLACES2).map((id) => [`place-${id}`, () => makePlace2(id), id === 'pier' ? -0.9 : -0.45, 0.34, id === 'site' ? 0.95 : 0.9]), ...Object.keys(PROJECTS).map((id) => [`place-${id}`, () => makeProject(id), -0.45, 0.34, 0.9]),
-    ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
-    ...Object.keys(STYLE).map((id, i) => [`style-${id}`, () => { const p = bust({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i]], hair: ['beanie', 'flower', 'helmet', 'crown', 'phones'].includes(id) ? 'short' : LOOKS[i % 8].hair, extras: [id] })(); return p; }, STYLE[id].slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, 0.95]),
-    ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]),
-  ]);
-  BIZ_ORDER.forEach((id) => { thumbs[`place-${id}`] = thumbs[`place-${id}-1`]; });
+  const thumbs = cityThumbs(await loadThumbs());
 
   // `me` is your own game, `net` is the line to the city. The 3D street only gets to see `stage`: your things, mixed with what everyone shares.
   const me = new Me(); const net = new Net(); me.wire = net; const game = me; let online = [];
@@ -59,12 +36,15 @@ async function boot() {
   const low = touch && (navigator.hardwareConcurrency || 4) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.18; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  let ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 2);
+  // Graphics: the player's choice wins. Without one the game starts on medium and steps down by itself on a weaker device.
+  const RATIO = { low: 0.8, medium: 1.25, high: 2 }; const MOST = { low: 10, medium: 24, high: 24 }; const FOLK = { low: 9, medium: 16, high: 16 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]);
   const sound = new Sound(game.s.settings);
-  const world = new World(stage, low ? 'low' : 'high'); addMarket(world); const avenue = new Avenue(world);
+  const world = new World(stage, quality); world.setQuality(quality, renderer); addMarket(world); const avenue = new Avenue(world);
   const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace());
+  // Changing the graphics redraws the made-up people, so all of them go back on the street first.
+  const setGraphics = (q) => { while (spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } quality = q; ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); others.most = MOST[q]; thinOut(); resize(); };
   const fix = new FixGame(sound, $('#fix'), thumbs);
-  let playing = false; let busy = false;
+  let playing = false; let busy = false; const spareFolk = [];
 
   const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); world.camera.aspect = innerWidth / innerHeight; world.camera.fov = innerWidth < innerHeight ? 54 : 42; world.camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
@@ -88,22 +68,23 @@ async function boot() {
   // ---- game flow ----
   const at = (id, y = 3) => V(LOTS[id].x, y, LOTS[id].z + LOTS[id].d / 2 + 0.5);
   const portraits = {}; const portrait = (look) => (portraits[JSON.stringify(look)] ||= renderThumbs([['p', () => makePerson(look), 0.35, 0.1, 0.98]]).p);
-  // Many faces at once share one drawing surface, because making one for each is slow.
-  const faces = (list) => { const need = list.map((p) => fullLook(p)).filter((l) => !portraits[JSON.stringify(l)]); if (!need.length) return; const made2 = renderThumbs(need.map((l, i) => [`p${i}`, () => makePerson(l), 0.35, 0.1, 0.98])); need.forEach((l, i) => { portraits[JSON.stringify(l)] = made2[`p${i}`]; }); };
+  // Small pictures of people for the lists. Many at once share one drawing surface, because making one for each is slow.
+  const heads = {}; const faces = (list) => { const need = list.map(fullLook).filter((l) => !heads[JSON.stringify(l)]); if (!need.length) return; const drawnNow = renderThumbs(need.map((l, i) => [`p${i}`, () => bust(l), 0.3, 0.08, 0.96])); need.forEach((l, i) => { heads[JSON.stringify(l)] = drawnNow[`p${i}`]; }); };
+  const face = (p) => { faces([p]); return heads[JSON.stringify(fullLook(p))]; };
   // Your pet on the street is drawn at the size it has grown to.
   world.setPet = () => { const q = me.s.pals?.find((p) => p.uid === me.s.pal); const key = q ? `${q.uid}/${petStage(q)}` : null; if ((world.pet?.id || null) === key) return; if (world.pet) free(world.pet.m); world.pet = null; if (!q || !world.player) return; const m = makePal(q.kind, petStage(q)); const p = world.player.root.position; m.position.set(p.x - 1.2, 0.14, p.z + 0.8); world.scene.add(m); world.pet = { id: key, m, v: 0 }; };
-  const others = new Others(world, tags, project); if (low) others.most = 10; const invite = { code: '', lan: [] };
+  const others = new Others(world, tags, project); others.most = MOST[quality]; const invite = { code: '', lan: [] };
   const jumpTo = (x, z) => { const p = world.player; p.path = []; p.target = null; p.root.position.set(x, 0.14, z); world.focus.set(x, 1.6, z); world.snap = true; if (world.pet) world.pet.m.position.set(x - 1, 0.14, z + 0.5); };
   const ui = new CityUI(game, sound, thumbs, {
     fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
-    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, faces, cheer: () => cheer(), invite,
-    placed: (id) => { if (scene === home) home.h_place(id); },
+    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, faces, cheer: () => cheer(), invite,
+    placed: (id) => { if (home && scene === home) home.h_place(id); },
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('goals'); },
     walk(id) { const [x, z] = STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen) { going = null; world.walkTo(o.x, o.z); } },
     bus(id) { if (live.racing) { ui.no('No buses during a race.'); return; } const [x, z] = STAND[id]; busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { jumpTo(x, z); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); },
     where: () => world.player.root.position, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
-    settings: () => local.set({ settings: me.s.settings }), canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
+    settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
   const cheer = () => { const p = world.player?.root.position; if (p) world.confetti(V(p.x, 4, p.z)); };
   const lookKey = () => JSON.stringify([me.s.player.look, me.s.wear]); let worn = null;
@@ -136,15 +117,15 @@ async function boot() {
   world.onVisit = (id, pos) => { const b = me.biz[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
 
   // ---- what the city tells us ----
-  const spareFolk = [];
+  // Real people take the place of the made-up ones, so a full city is no slower than a quiet one.
+  const thinOut = () => { const want = Math.max(4, FOLK[quality] - online.length); while (world.people.length > want) { const p = world.people.pop(); p.m.visible = false; spareFolk.push(p); } while (world.people.length < want && spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } };
   const setPeople = (list) => {
     ui.people = list; online = list.filter((p) => p.online && p.id !== me.id); others.setPeople(list); avenue.set(list, me.id);
-    // Real people take the place of the made-up ones, so a full city is no slower than a quiet one.
-    const want = Math.max(4, (low ? 9 : 16) - online.length); while (world.people.length > want) { const p = world.people.pop(); p.m.visible = false; spareFolk.push(p); } while (world.people.length < want && spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } ui.refresh();
+    thinOut(); ui.refresh();
   };
   const setCity = (city) => { me.setCity(city); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
   net.on('welcome', (m) => {
-    const again = playing; joining = false; me.id = m.id; me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
+    const again = playing; joining = false; me.id = m.id; me.admin = m.admin; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
   let pending = null; let wait = null;
   net.on('me', (m) => {
@@ -155,10 +136,12 @@ async function boot() {
     if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (m.isNew || m.back) ui.welcome(m); } else dress();
     world.refresh(); setPeople(m.people); others.at(m.at); ui.clockKey = null; ui.hud();
   }
-  net.on('nope', (m) => { joining = false; if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
+  net.on('nope', (m) => { joining = false; if (m.need === 'out') { if (playing) { location.reload(); return; } title(m.err); return; } if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
   net.on('offline', () => { joining = false; title('The city is not answering. Is the city server running?'); });
   net.on('lost', () => { ui.deal = null; if (ui.trading) { ui.trading = false; ui.close(); } $('#lost').hidden = !playing; });
   net.on('moved', () => { ui.show('<header><div><h2>You are playing somewhere else</h2><p>Your character moved to another tab or device.</p></div></header><button class="btn gold wide" data-a="here">Play here instead</button>', { here: () => location.reload() }, { closable: false }); busy = true; });
+  net.on('removed', () => { playing = false; busy = true; ui.show('<header><div><h2>You were removed from this city</h2><p>The admin of this city removed you. Everything you own is kept, in case they let you back in.</p></div></header>', {}, { closable: false }); });
+  net.on('invite', (m) => { invite.code = m.code; }); net.on('values', (m) => { me.values = useValues(m.values); ui.refresh(); dirty = true; });
   net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -39)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
   net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
@@ -170,9 +153,9 @@ async function boot() {
   net.on('opened', (m) => { world.confetti(at(m.id, 5)); setTimeout(() => world.confetti(at(m.id, 4)), 350); sound.play('big'); }); net.on('built', (m) => { const l = LOTS[m.id]; world.confetti(V(l.x, 4, l.z)); sound.play('big'); });
 
   // ---- your own speech bubble, emotes, and telling the city where you are ----
-  const mine = { text: '', till: 0, emote: null, el: null }; const LIFT = { board: 0.17, scooter: 0.22, car: 0.1 }; let sent = null; let sendT = 0;
+  const mine = { text: '', till: 0, emote: null, el: null }; let sent = null; let sendT = 0;
   function drawMe() {
-    const p = world.player; const e = mine.emote; if (e) { p.person.rotation.set(0, 0, 0); p.person.position.y = LIFT[p.rideId] || 0; if (world.t < e.until) { if (e.e === 'wave') posePerson(p.person, world.t * 0.55, 0, 'work'); poseEmote(p.person, e, world.t); } else mine.emote = null; }
+    const p = world.player; const e = mine.emote; if (e) { restEmote(p.person, p.rideId); if (world.t < e.until) poseEmote(p.person, e, world.t, p.rideId); else mine.emote = null; }
     const talk = world.t < mine.till ? mine.text : ''; const s = talk && project(V(p.root.position.x, 2.6, p.root.position.z)); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div><p></p></div>'; tags.append(mine.el); } mine.el.hidden = false; const q = mine.el.querySelector('p'); if (q.textContent !== talk) q.textContent = talk; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
   }
   function tell(dt) {
@@ -238,16 +221,19 @@ async function boot() {
   function frame(now) {
     requestAnimationFrame(frame); const real = now - last; last = now;
     // If the device struggles, lower the resolution before the game feels slow. This clears the picture, so it comes before drawing.
-    if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 27 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } frames = slow = 0; } }
+    if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 24) { if (ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } else if (!game.s.settings.graphics && quality !== 'low') setGraphics(quality === 'high' ? 'medium' : 'low'); } frames = slow = 0; } }
     step(Math.min(0.05, real / 1000));
   }
   const moves = () => { const mv = { x: stick.x, y: stick.y }; if (keys.has('KeyW') || keys.has('ArrowUp')) mv.y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mv.y -= 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mv.x += 1; return mv; };
+  // Shadows are the slowest part of a frame, so they are redrawn every second or third frame. Nobody can see the difference.
+  renderer.shadowMap.autoUpdate = false; let shot = 0; let drawn = null;
+  const paint = (sc, cam) => { const every = { low: 3, medium: 2, high: 2 }[quality]; if (drawn !== sc || ++shot % every === 0) renderer.shadowMap.needsUpdate = true; drawn = sc; renderer.render(sc, cam); };
   function step(dt, draw = true) {
     if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
     me.advance(dt); tell(dt); live.update(dt);
-    if (fix.active) { fix.update(dt); if (fix.active && draw) renderer.render(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
+    if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) renderer.render(now.scene, now.camera); tags.hidden = true; if (now.inWorld) others.update(dt, false); return; }
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) others.update(dt, false); return; }
     if (ui.perkDue && playing && !ui.open && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
     world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t);
@@ -263,12 +249,12 @@ async function boot() {
       } else if (holdT > 0 && near) { holdT = Math.max(0, holdT - dt * 2); const pr = pb.querySelector('.prog'); if (pr) pr.style.transform = `scaleX(${holdT})`; }
     }
     for (let i = pops.length - 1; i >= 0; i--) { const o = pops[i]; o.t -= dt; const q = project(o.pos); if (o.t <= 0 || !q) { o.el.remove(); pops.splice(i, 1); } else o.el.style.transform = `translate(${q[0]}px,${q[1]}px)`; }
-    if (draw) { drawTags(); renderer.render(world.scene, world.camera); }
+    if (draw) { drawTags(); paint(world.scene, world.camera); }
     hudT -= dt; if (playing && hudT <= 0) { ui.clock(); if (dirty) { ui.hud(); dirty = false; } hudT = 0.15; }
   }
   requestAnimationFrame(frame);
   addEventListener('pagehide', () => { if (me.homeT) me.sendHome(); });
   // For testing: add ?dev to the address to reach the game from the browser console.
-  if (new URLSearchParams(location.search).has('dev')) window.dev = { me, net, live, others, avenue, world, ui, fix, step, renderer, target, play, goHome, jumpTo, scene: () => scene, stats: () => renderer.info.render };
+  if (new URLSearchParams(location.search).has('dev')) window.dev = { setGraphics, info: () => ({ quality, ratio }), me, net, live, others, avenue, world, ui, fix, step, renderer, target, play, goHome, jumpTo, scene: () => scene, stats: () => renderer.info.render };
 }
 boot().catch((e) => { console.error(e); $('#boot').innerHTML = '<p>The game could not start. Please refresh, or try another browser.</p>'; });

@@ -168,13 +168,24 @@ export const PET_MAX = 5;
 export const PET_CARE = { feed: 'Feed', play: 'Play', walk: 'Walk' };
 // name, care needed to get there, size
 export const PET_STAGES = [['Baby', 0, 0.62], ['Young', 5, 0.8], ['Grown', 14, 1], ['Star', 28, 1.12]];
+// The admin's own values, kept as { kind: { id: value } }. Anything not in there has its normal value.
+let changed = {};
+export const VALUE_KINDS = { items: ITEMS, finishes: VALUES.finishes, pets: PETS, style: STYLE, rides: RIDES, furniture: FURNITURE };
+export const normalValue = (kind, id) => VALUES[kind][id] ?? VALUE_KINDS[kind][id]?.value ?? VALUE_KINDS[kind][id]?.cost;
+export const valueOf = (kind, id) => changed[kind]?.[id] ?? normalValue(kind, id);
+// Keeps only real things with sensible numbers, and only where they differ from normal.
+export function saneValues(raw) {
+  const out = {}; for (const kind in VALUE_KINDS) for (const id in VALUE_KINDS[kind]) { const v = raw?.[kind]; if (!v || typeof v !== 'object' || !Object.hasOwn(v, id) || typeof v[id] !== 'number' || !Number.isFinite(v[id])) continue; const n = kind === 'finishes' ? Math.max(1, Math.min(100, Math.round(v[id] * 10) / 10)) : Math.max(1, Math.min(1e7, Math.round(v[id]))); if (n !== normalValue(kind, id)) (out[kind] ||= {})[id] = n; }
+  return out;
+}
+export const useValues = (v) => { changed = saneValues(v); return changed; };
 export const petStage = (p) => PET_STAGES.reduce((a, [, need], i) => (p.xp >= need ? i : a), 0);
-export const petValue = (p, stage = petStage(p)) => Math.round((VALUES.pets[p.kind] ?? PETS[p.kind].cost) * VALUES.petStages[stage]);
+export const petValue = (p, stage = petStage(p)) => Math.round(valueOf('pets', p.kind) * VALUES.petStages[stage]);
 // ---- what things are worth when people swap them ----
-export const thingValue = (it) => Math.round((VALUES.items[it.type] ?? ITEMS[it.type].value) * (it.stars ? [0, 0.8, 1, 1.2][it.stars] * (it.finish ? VALUES.finishes[it.finish] : 1) : 0.4));
-export const styleValue = (id) => VALUES.style[id] ?? STYLE[id].cost;
-export const furValue = (id) => VALUES.furniture[id] ?? FURNITURE[id].cost;
-export const rideValue = (id) => VALUES.rides[id] ?? RIDES[id].cost;
+export const thingValue = (it) => Math.round(valueOf('items', it.type) * (it.stars ? [0, 0.8, 1, 1.2][it.stars] * (it.finish ? valueOf('finishes', it.finish) : 1) : 0.4));
+export const styleValue = (id) => valueOf('style', id);
+export const furValue = (id) => valueOf('furniture', id);
+export const rideValue = (id) => valueOf('rides', id);
 // How a trade leans. `side` is 1 when you give more, -1 when you get more and 0 when it is fair; `tilt` runs from -1 to 1.
 export function balance(give, get) { const all = give + get; if (!all) return { side: 0, tilt: 0, gap: 0 }; const tilt = (give - get) / all; return { tilt, gap: Math.abs(give - get), side: Math.abs(tilt) < 0.1 ? 0 : Math.sign(tilt) }; }
 export const emptyOffer = () => ({ cash: 0, items: [], slices: {}, style: [], fur: [], pets: [], rides: [] });
