@@ -9,5 +9,6 @@
 import homes from './homes.js';
 import square from './square.js';
 import pets from './pets.js';
+import park from './park.js';
 
-export const PARTS = [homes, square, pets];
+export const PARTS = [homes, square, pets, park];

@@ -293,13 +293,13 @@ export class World {
     this.paths ||= new Paths([...this.blocks, ...(this.more?.blocks || [])], [...this.rounds, ...(this.more?.rounds || [])]); for (const [a, b] of this.paths.find(cx, cz, tx, tz)) out.push(V3(a, 0, b)); if (pier(z)) out.push(V3(0, 0, 32), V3(x, 0, z)); return out;
   }
   walkTo(x, z) { const p = this.player; p.path = this.route(x, z); p.target = p.path.shift() || null; }
-  pace() { const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
+  pace() { if (typeof this.loan === 'string') return RIDES[this.loan].speed * (this.boostT > 0 ? 1.5 : 1); const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
   setRide() {
-    const p = this.player; const id = this.g.s.ride || (this.loan ? 'board' : null);
+    const p = this.player; const id = typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
     if (!p || p.rideId === id) return;
     if (p.ride) free(p.ride);
     p.rideId = id; p.ride = id ? makeRide(id) : null; p.person.position.set(0, 0, 0);
-    if (p.ride) { p.root.add(p.ride); if (id === 'board') p.person.position.y = 0.17; if (id === 'scooter') p.person.position.set(0, 0.22, -0.1); if (id === 'car') p.person.position.set(0, 0.1, -0.45); }
+    if (p.ride) { p.root.add(p.ride); if (id === 'board') p.person.position.y = 0.17; if (id === 'scooter') p.person.position.set(0, 0.22, -0.1); if (id === 'car') p.person.position.set(0, 0.1, -0.45); if (id === 'hover') p.person.position.y = 0.39; if (id === 'kart') p.person.position.set(0, 0, -0.3); }
   }
 
   // Rebuilds only the places whose look has changed.
@@ -412,17 +412,17 @@ export class World {
       if (d < (p.path.length ? 1 : 0.35)) { p.target = p.path.shift() || null; if (!p.target) dx = dz = 0; } else { const q = p.path.length ? 1 : Math.min(1, d / 1.2); dx = (dx / d) * q; dz = (dz / d) * q; }
     }
     const len = Math.hypot(dx, dz); if (len > 1) { dx /= len; dz /= len; }
-    const acc = Math.min(1, dt * (this.g.s.ride === 'car' && !p.target ? 4 : 11));
+    const seat = p.rideId === 'car' || p.rideId === 'kart'; const acc = Math.min(1, dt * (seat && !p.target ? 4 : 11));
     p.v.x += (dx * max - p.v.x) * acc; p.v.z += (dz * max - p.v.z) * acc;
     const bx = pos.x; const bz = pos.z;
-    pos.x += p.v.x * dt; pos.z += p.v.z * dt; this.collide(pos, this.g.s.ride === 'car' ? 1.1 : 0.45);
+    pos.x += p.v.x * dt; pos.z += p.v.z * dt; this.collide(pos, p.rideId === 'car' ? 1.1 : seat ? 0.8 : 0.45);
     const moved = Math.hypot(pos.x - bx, pos.z - bz) / Math.max(dt, 0.001);
     if (p.target && !frozen && moved < 0.4) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > 0.35) { p.target = p.path.shift() || null; p.stuck = 0; } } else p.stuck = 0;
     const speed = Math.hypot(p.v.x, p.v.z);
     if (speed > 0.4) { const want = Math.atan2(p.v.x, p.v.z); let d = want - p.face; while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; p.face += d * Math.min(1, dt * 12); }
     p.root.rotation.y = p.face; p.speed = speed;
     pos.y += (this.groundY(pos.x, pos.z) - pos.y) * Math.min(1, dt * 14);
-    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : p.rideId === 'car' ? 'sit' : p.rideId ? 'ride' : 'walk');
+    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : seat ? 'sit' : p.rideId ? 'ride' : 'walk');
     p.work = Math.max(0, p.work - dt);
     this.dest.visible = !!p.target; if (p.target) this.dest.position.set(p.target.x, 0.2, p.target.z);
   }
@@ -436,7 +436,7 @@ export class World {
     let want = this.pitch; let open = this.clearView(spot(want)); while (open < 1 && want < 1.25) { want = Math.min(1.25, want + 0.08); open = this.clearView(spot(want)); }
     const ease = (from, to, k) => (from === undefined || this.snap ? to : from + (to - from) * Math.min(1, dt * k)); this.tilt = ease(this.tilt, want, 7); this.near = ease(this.near, open, 5);
     const goal = spot(this.tilt); const reach = Math.min(this.near, this.tilt > want - 0.04 ? this.clearView(goal) : 1); goal.sub(this.focus).multiplyScalar(reach).add(this.focus);
-    c.position.lerp(goal, this.snap ? 1 : Math.min(1, dt * 9)); this.snap = false; const lift = 2.4 * reach * Math.max(0.2, Math.min(1, 1.6 - this.tilt)); c.lookAt(this.focus.x, this.focus.y + lift, this.focus.z);
+    c.position.lerp(goal, this.snap ? 1 : Math.min(1, dt * 9)); this.snap = false; const lift = (this.lift ?? 2.4) * reach * Math.max(0.2, Math.min(1, 1.6 - this.tilt)); c.lookAt(this.focus.x, this.focus.y + lift, this.focus.z);
   }
 
   // How far towards `goal` the view stays open, from 0.16 to 1.

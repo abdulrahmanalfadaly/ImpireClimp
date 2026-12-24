@@ -14,8 +14,8 @@ const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
 const NEAR = 32; // beyond this, movement is updated less often and shadows and pets are left out
 // Where somebody stands on what they ride: up, sideways and back.
-const LIFT = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.1, 0, -0.45] };
-const stance = (ride) => (ride === 'car' ? 'sit' : ride ? 'ride' : 'walk');
+const LIFT = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.1, 0, -0.45], hover: [0.39, 0, 0], kart: [0, 0, -0.3] };
+const stance = (ride) => (ride === 'car' || ride === 'kart' ? 'sit' : ride ? 'ride' : 'walk');
 function finished(type, finish) { const o = makeItem(type, FINISH[finish].hex); const m = o.userData.paint.material; m.roughness = finish === 'gold' ? 0.22 : 0.08; m.metalness = finish === 'gold' ? 0.75 : 0.2; m.emissive = new THREE.Color(finish === 'gold' ? '#a35c00' : finish === 'crystal' ? '#1a8fb0' : '#4a1fb8'); m.emissiveIntensity = finish === 'galaxy' ? 0.7 : 0.45; if (finish === 'crystal') { m.transparent = true; m.opacity = 0.72; } return o; }
 
 // The movement for each emote is added on top of the normal walk, by moving the whole person.
@@ -88,7 +88,7 @@ export class Others {
       
       o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const { ride } = o.p;
       if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
-      if (o.pet) { o.pet.visible = close; if (close) this.walkPet(o, dt); }
+      if (o.pet) { o.pet.visible = close && ride !== 'kart'; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && o.d < (o.bubble ? 40 : 24));
     });
   }

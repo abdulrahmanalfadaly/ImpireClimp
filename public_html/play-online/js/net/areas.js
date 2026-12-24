@@ -7,9 +7,12 @@
 import { Homes } from './homes.js';
 import { Square } from './square.js';
 import { Pals } from './pals.js';
+import { Park } from './park.js';
 
 export class Areas {
-  constructor(ctx) { this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx)]; }
+  constructor(ctx) { this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx), new Park(ctx)]; ctx.ui.addApp('play', ['Play', 'flag', '#e0559b'], () => this.play(ctx)); }
+  // One page with everything there is to do right now. What is waiting for you comes first.
+  play({ ui, hooks }) { const l = this.all.flatMap((a) => a.games?.() || []).sort((a, b) => b.hot - a.hot); const row = (g, i) => `<li class="${g.hot ? 'hot' : ''}">${ui.img(g.pic)}<div class="grow"><b>${g.name}</b><small>${g.note}</small></div><button class="btn small ${g.hot ? 'gold' : 'ghost'}" data-a="go" data-v="${i}">Go there</button></li>`; const by = [...new Set(l.map((g) => g.where))]; return { html: by.map((w) => `<h3>${w}</h3><ul class="list box">${l.map((g, i) => (g.where === w ? row(g, i) : '')).join('')}</ul>`).join(''), more: { go: (i) => { ui.close(); hooks.busTo(...l[i].at); } } }; }
   get(name) { return this.all.find((a) => a.name === name); }
   part(name, data) { for (const a of this.all) if (a.name === name) a.set(data); }
   // The shared city changed: shops, prices and what is for sale.

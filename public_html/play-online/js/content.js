@@ -134,6 +134,8 @@ export const FURNITURE = {
   friendcup: { name: 'Best friend cup', cost: 500, size: [1, 1], comfort: 6, gift: true },
   musicbox: { name: 'Music box', cost: 1200, size: [1, 1], comfort: 7, gift: true },
   bigheart: { name: 'Glowing heart', cost: 3500, size: [1, 1], comfort: 9, gift: true },
+  // Prizes from the Fun Park, for tickets.
+  dino: { name: 'Plush dinosaur', cost: 500, size: [1, 1], comfort: 5, tix: 40 }, lava: { name: 'Lava lamp', cost: 900, size: [1, 1], comfort: 6, tix: 75 }, gumball: { name: 'Gumball machine', cost: 1800, size: [1, 1], comfort: 8, tix: 150 }, minwheel: { name: 'Tiny big wheel', cost: 3400, size: [1, 1], comfort: 10, tix: 280 }, pinball: { name: 'Pinball table', cost: 7000, size: [1, 2], comfort: 14, tix: 550 },
   // Things for the garden. `out` means they only go outside.
   tulips: { name: 'Tulips', cost: 6, size: [1, 1], comfort: 1, out: true },
   bush: { name: 'Round bush', cost: 12, size: [1, 1], comfort: 1, out: true },
@@ -160,6 +162,7 @@ export const roomSize = (floors) => (floors >= 9 ? 12 : floors >= 6 ? 10 : floor
 export const STYLE = {
   beanie: { name: 'Beanie', cost: 20, slot: 'hat' }, shades: { name: 'Shades', cost: 35, slot: 'face' }, flower: { name: 'Flower crown', cost: 40, slot: 'hat' }, pack: { name: 'Backpack', cost: 60, slot: 'back' },
   phones: { name: 'Headphones', cost: 120, slot: 'hat' }, round: { name: 'Round glasses', cost: 50, slot: 'face' }, cape: { name: 'Hero cape', cost: 450, slot: 'back' }, helmet: { name: 'Space helmet', cost: 2500, slot: 'hat' }, wings: { name: 'Gold wings', cost: 12000, slot: 'back' }, crown: { name: 'Crown', cost: 40000, slot: 'hat' },
+  party: { name: 'Party hat', cost: 400, slot: 'hat', tix: 35 }, spinner: { name: 'Propeller cap', cost: 1300, slot: 'hat', tix: 110 }, stars: { name: 'Star glasses', cost: 2200, slot: 'face', tix: 180 }, jet: { name: 'Jetpack', cost: 9000, slot: 'back', tix: 700 },
 };
 export const PETS = {
   // `only` pets come out of eggs, `home` is the season of the egg they live in, and `egg` says how likely each rarity is.
