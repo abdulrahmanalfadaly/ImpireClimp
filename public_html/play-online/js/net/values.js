@@ -1,0 +1,70 @@
+// What everything is worth when people trade. This is the one place to change a value.
+// Change a number, save the file, and start the city again. The shop prices do not change.
+export const VALUES = {
+  // Things from the garage, for a two star repair. One star is worth 0.8 of this, three stars 1.2, not fixed yet 0.4.
+  items: {
+    skateboard: 38,    // Skateboard
+    boombox: 60,       // Boombox
+    bike: 118,         // Bike
+    console: 225,      // Game console
+    drone: 490,        // Drone
+    moped: 1380,       // Moped
+  },
+  // Rare finishes: how many times the normal value.
+  finishes: { gold: 2, crystal: 3, galaxy: 5 },
+  // Baby pets.
+  pets: {
+    pup: 90,           // Biscuit
+    cat: 90,           // Mochi
+    duck: 240,         // Captain
+    fox: 1800,         // Ember
+    robo: 12000,       // Bolt
+  },
+  // How many times the baby value a Baby, Young, Grown and Star pet is worth.
+  petStages: [1, 1.5, 2.4, 4],
+  // Outfits.
+  style: {
+    beanie: 20,        // Beanie
+    shades: 35,        // Shades
+    flower: 40,        // Flower crown
+    pack: 60,          // Backpack
+    phones: 120,       // Headphones
+    round: 50,         // Round glasses
+    cape: 450,         // Hero cape
+    helmet: 2500,      // Space helmet
+    wings: 12000,      // Gold wings
+    crown: 40000,      // Crown
+  },
+  // Things to ride.
+  rides: {
+    board: 60,         // Skateboard
+    scooter: 400,      // E-scooter
+    car: 9000,         // Sports car
+  },
+  // Furniture.
+  furniture: {
+    crate: 8,          // Fruit crate table
+    plant: 15,         // Leafy plant
+    rug: 25,           // Round rug
+    lamp: 30,          // Floor lamp
+    beanbag: 45,       // Beanbag
+    easel: 60,         // Mural print
+    shelf: 80,         // Bookshelf
+    desk: 110,         // Desk and chair
+    bed: 180,          // Proper bed
+    sofa: 260,         // Big sofa
+    tank: 350,         // Fish tank
+    tv: 600,           // Giant TV
+    setup: 900,        // Gaming setup
+    drums: 1200,       // Drum kit
+    neon: 1500,        // Neon climb sign
+    cabinet: 2400,     // Arcade cabinet
+    scope: 3200,       // Telescope
+    jukebox: 4500,     // Jukebox
+    piano: 9000,       // Grand piano
+    hottub: 16000,     // Hot tub
+    robot: 30000,      // Robot butler
+    statue: 75000,     // Golden you
+  },
+  // Slices of shops are worth what the city sells them for, so they are not in this list.
+};

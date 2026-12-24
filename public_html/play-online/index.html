@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b2747">
+<title>Empire Climb</title>
+<meta name="description" content="Fix it. Sell it. Save it. Build your empire.">
+<meta property="og:title" content="Empire Climb">
+<meta property="og:description" content="Fix it. Sell it. Save it. Build your empire.">
+<!-- When the game is online, put the full address of cover.jpg here. Share previews need it. -->
+<meta property="og:image" content="cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b2747'/%3E%3Cpath d='M6 19 16 10l10 9v5l-10-8-10 8z' fill='%23ffc83d'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/online.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="Climb Street, the 3D city"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div id="wallet"></div>
+  <button id="mission" type="button"></button>
+  <div id="clock"></div>
+  <button id="phone" type="button" aria-label="Open your phone"></button>
+  <button id="talk" type="button" aria-label="Talk"></button>
+  <div id="live" hidden></div>
+  <div id="log" aria-live="polite"></div>
+  <div id="prompt" hidden><button type="button"></button></div>
+</div>
+<div id="job" hidden></div>
+<div id="stick" hidden><i></i></div>
+<div id="fix" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="lost" role="status" hidden>Connection lost. Trying again.</div>
+<div id="sheet" hidden></div>
+<div id="fade"></div>
+<div id="boot"><svg viewBox="0 0 64 40"><path d="M4 26 32 4l28 22v11L32 16 4 37z"/></svg><p>Opening Climb Street</p></div>
+<noscript>Empire Climb needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

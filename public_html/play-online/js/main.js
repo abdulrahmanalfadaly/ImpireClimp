@@ -1,0 +1,274 @@
+// Starts everything up, reads the controls and runs the loop.
+import * as THREE from 'three';
+import { fmt } from './state.js';
+import { World, STAND, LOTS } from './world.js';
+import { CityUI } from './net/cityui.js';
+import { Me, Net, local } from './net/net.js';
+import { Others, Avenue, addMarket, makeThing, makePal, growPal, poseEmote } from './net/others.js';
+import { Live } from './net/live.js';
+import { FINISH, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
+import { Sound } from './audio.js';
+import { FixGame, renderThumbs, makePart } from './fix.js';
+import { makePerson, posePerson, makePlace, makeItem, makeRide, makeTower, LOOKS } from './models.js';
+import { makePlace2, makeProject, PLACES2 } from './places2.js';
+import * as Pets from './pets.js';
+import { makeFurniture } from './furniture.js';
+import { WashJob, CraneJob, RushJob, AuctionJob, makeIngredient } from './jobs.js';
+import { DeliveryJob, FishingJob } from './jobs-street.js';
+import { Home } from './home.js';
+import { Tour } from './net/tour.js';
+import { esc } from './ui.js';
+import { fullLook } from './net/others.js';
+import { free } from './kit.js';
+import { JOBS, JOB_ORDER, RUSH, INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.js';
+import { BIZ, BIZ_ORDER, BREAKS, ITEMS, PART_NAMES, RIDES, PAINTS } from './data.js';
+
+const $ = (s) => document.querySelector(s);
+const touch = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touch);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+async function boot() {
+  const { makePet, makeFish } = Pets; await Pets.loadPets?.();
+  await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 16px "Rubik"')]).catch(() => {});
+  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); });
+
+  const bossLook = { lemon: 0, coffee: 4, bikes: 3, arcade: 5, flats: 1, studio: 7 };
+  const bust = (look) => () => { const p = makePerson(look); const { legL, legR } = p.userData; legL.removeFromParent(); legR.removeFromParent(); return p; };
+  const thumbs = renderThumbs([
+    ...Object.keys(ITEMS).map((t, i) => [`item-${t}`, () => makeItem(t, PAINTS[i % 5].hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]),
+    ...Object.keys(ITEMS).flatMap((t) => PAINTS.map((c) => [`item-${t}-${c.id}`, () => makeItem(t, c.hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
+    ...Object.keys(ITEMS).flatMap((t) => Object.keys(FINISH).map((f) => [`item-${t}-${f}`, () => makeThing({ type: t, finish: f }), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
+    ...Object.keys(PART_NAMES).map((t) => [`part-${t}`, () => makePart(t), -0.5, 0.25, 0.85]),
+    ...Object.keys(RIDES).map((r) => [`ride-${r}`, () => makeRide(r), -0.8, 0.35, 0.82]),
+    ...BIZ_ORDER.flatMap((id) => [1, 2, 3].map((l) => [`place-${id}-${l}`, () => makePlace(id, { level: l }), -0.45, 0.32, 0.9])),
+    ['place-bank', () => makePlace('bank'), -0.45, 0.3, 0.9], ['place-tower', () => makeTower(6), -0.5, 0.25],
+    ...LOOKS.map((l, i) => [`face-${i}`, bust(l), 0.25, 0.08, 0.92]), ...BIZ_ORDER.map((id) => [`boss-${id}`, bust(LOOKS[bossLook[id]]), -0.25, 0.08, 0.92]),
+    ['place-garage', () => makePlace('garage'), -0.45, 0.32, 0.9], ['place-scrap', () => makePlace('scrap'), -0.45, 0.32, 0.9],
+    ['place-market', () => { const g = {}; addMarket({ scene: { add: (o) => { g.o = o; } }, lots: {}, blocks: [] }); g.o.position.set(0, 0, 0); return g.o; }, -0.45, 0.32, 0.9],
+    ...Object.keys(PLACES2).map((id) => [`place-${id}`, () => makePlace2(id), id === 'pier' ? -0.9 : -0.45, 0.34, id === 'site' ? 0.95 : 0.9]), ...Object.keys(PROJECTS).map((id) => [`place-${id}`, () => makeProject(id), -0.45, 0.34, 0.9]),
+    ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
+    ...Object.keys(STYLE).map((id, i) => [`style-${id}`, () => { const p = bust({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i]], hair: ['beanie', 'flower', 'helmet', 'crown', 'phones'].includes(id) ? 'short' : LOOKS[i % 8].hair, extras: [id] })(); return p; }, STYLE[id].slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, 0.95]),
+    ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]),
+  ]);
+  BIZ_ORDER.forEach((id) => { thumbs[`place-${id}`] = thumbs[`place-${id}-1`]; });
+
+  // `me` is your own game, `net` is the line to the city. The 3D street only gets to see `stage`: your things, mixed with what everyone shares.
+  const me = new Me(); const net = new Net(); me.wire = net; const game = me; let online = [];
+  const stage = { s: { get ride() { return me.s.ride; }, get wear() { return me.s.wear; }, get pet() { return me.s.pet; }, get gold() { return false; }, get biz() { return me.biz; }, get projects() { return me.s.projects; }, get floors() { return me.city?.tower.floors || 6; }, get weather() { return me.s.weather; }, get minute() { return me.s.minute; } }, has: (id) => me.has(id), projectsOpen: () => true };
+  const low = touch && (navigator.hardwareConcurrency || 4) <= 4;
+  const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.18; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  let ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 2);
+  const sound = new Sound(game.s.settings);
+  const world = new World(stage, low ? 'low' : 'high'); addMarket(world); const avenue = new Avenue(world);
+  const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace());
+  const fix = new FixGame(sound, $('#fix'), thumbs);
+  let playing = false; let busy = false;
+
+  const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); world.camera.aspect = innerWidth / innerHeight; world.camera.fov = innerWidth < innerHeight ? 54 : 42; world.camera.updateProjectionMatrix(); };
+  addEventListener('resize', resize);
+
+  // ---- floating text and signs ----
+  const tags = $('#tags'); const tagEls = {}; const pops = [];
+  const project = (p) => { const v = p.clone().project(world.camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };
+  const pop = (pos, text, cls = '') => { if (pops.length > 12) return; const el = document.createElement('div'); el.className = `pop ${cls}`; el.innerHTML = `<span>${text}</span>`; tags.append(el); pops.push({ el, pos: pos.clone(), t: 1.25 }); };
+  const TAG_H = { garage: 7.4, scrap: 6.2, bank: 9.6, lemon: 5.6, coffee: 5.8, bikes: 9.6, arcade: 11.6, flats: 14.8, studio: 14, tower: 9, depot: 5, wash: 5, auction: 5, site: 5, pier: 4.6, style: 5, market: 4.4, skate: 3.4, stage: 3.4, garden: 3.4, light: 3.4 };
+  const jobAt = Object.fromEntries(JOB_ORDER.map((j) => [JOBS[j].place, j]));
+  const drawTags = () => {
+    const pp = world.player?.root.position; const c = me.city; if (!c) return;
+    for (const id in TAG_H) {
+      const l = LOTS[id]; const d = pp ? Math.hypot(pp.x - l.x, pp.z - l.z) : 99; let html = ''; let cls = '';
+      if (BIZ[id]) { const b = c.shops[id]; const n = me.slices(id); if (!b.open) { if (sold(b) < NEED_SLICES) { cls = 'sale'; html = `${BIZ[id].name}<small>${n ? `You own ${n}. ` : ''}${fmt(slicePrice(id, b))} a slice</small>`; } else { cls = 'alert'; html = `Fix it up together<small>${b.fixed} of 4 done</small>`; } } else if (b.broken) { cls = 'alert'; html = BREAKS[id]; } else if (d < 20) html = `${BIZ[id].name}<small>${n ? `You own ${n} of ${SLICES}` : b.boss ? `Run by ${esc(ui.name(b.boss))}` : ''}</small>${b.help?.left && !me.isBoss(id) ? `<small class="hire">Help wanted, ${fmt(b.help.wage)} a shift</small>` : ''}`; } else if (PROJECTS[id]) { const p = c.projects[id]; if (!p.built) { cls = 'sale'; html = `${PROJECTS[id].name}<small>${fmt(p.raised)} of ${fmt(PROJECTS[id].cost)}</small>`; } } else if (jobAt[id]) { const j = jobAt[id]; if (d < 18) { const n = me.jobLeft(j); html = me.jobOpen(j) ? `${JOBS[j].name}<small>${n ? `${n} booking${n === 1 ? '' : 's'} left today` : 'Fully booked today'}</small>` : `${JOBS[j].name}<small>${JOBS[j].unlock}</small>`; } } else if (id === 'garage' && me.s.shelf.length) html = `${me.s.shelf.length} to ${me.s.shelf.some((x) => !x.stars) ? 'fix' : 'sell'}`; else if (id === 'market' && c.stall.length) html = `${c.stall.length} for sale`;
+      const urgent = cls === 'alert'; const shown = playing && !scene && html && !fix.active && d < (urgent ? 60 : 26); const p = shown && project(V(l.x, Math.min(TAG_H[id], urgent || d < 16 ? 7 : 9), l.z + l.d / 2)); let el = tagEls[id];
+      if (!p) { if (el) el.hidden = true; continue; } if (!el) { el = tagEls[id] = document.createElement('div'); el.innerHTML = '<div></div>'; tags.append(el); } el.hidden = false; const k = `tag ${cls}`; if (el.className !== k) el.className = k; if (el.dataset.h !== html) { el.dataset.h = html; el.firstChild.innerHTML = html; } el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
+    }
+  };
+
+  // ---- game flow ----
+  const at = (id, y = 3) => V(LOTS[id].x, y, LOTS[id].z + LOTS[id].d / 2 + 0.5);
+  const portraits = {}; const portrait = (look) => (portraits[JSON.stringify(look)] ||= renderThumbs([['p', () => makePerson(look), 0.35, 0.1, 0.98]]).p);
+  // Many faces at once share one drawing surface, because making one for each is slow.
+  const faces = (list) => { const need = list.map((p) => fullLook(p)).filter((l) => !portraits[JSON.stringify(l)]); if (!need.length) return; const made2 = renderThumbs(need.map((l, i) => [`p${i}`, () => makePerson(l), 0.35, 0.1, 0.98])); need.forEach((l, i) => { portraits[JSON.stringify(l)] = made2[`p${i}`]; }); };
+  // Your pet on the street is drawn at the size it has grown to.
+  world.setPet = () => { const q = me.s.pals?.find((p) => p.uid === me.s.pal); const key = q ? `${q.uid}/${petStage(q)}` : null; if ((world.pet?.id || null) === key) return; if (world.pet) free(world.pet.m); world.pet = null; if (!q || !world.player) return; const m = makePal(q.kind, petStage(q)); const p = world.player.root.position; m.position.set(p.x - 1.2, 0.14, p.z + 0.8); world.scene.add(m); world.pet = { id: key, m, v: 0 }; };
+  const others = new Others(world, tags, project); if (low) others.most = 10; const invite = { code: '', lan: [] };
+  const jumpTo = (x, z) => { const p = world.player; p.path = []; p.target = null; p.root.position.set(x, 0.14, z); world.focus.set(x, 1.6, z); world.snap = true; if (world.pet) world.pet.m.position.set(x - 1, 0.14, z + 0.5); };
+  const ui = new CityUI(game, sound, thumbs, {
+    fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
+    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, faces, cheer: () => cheer(), invite,
+    placed: (id) => { if (scene === home) home.h_place(id); },
+    lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('goals'); },
+    walk(id) { const [x, z] = STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen) { going = null; world.walkTo(o.x, o.z); } },
+    bus(id) { if (live.racing) { ui.no('No buses during a race.'); return; } const [x, z] = STAND[id]; busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { jumpTo(x, z); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); },
+    where: () => world.player.root.position, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
+    love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
+    settings: () => local.set({ settings: me.s.settings }), canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
+  });
+  const cheer = () => { const p = world.player?.root.position; if (p) world.confetti(V(p.x, 4, p.z)); };
+  const lookKey = () => JSON.stringify([me.s.player.look, me.s.wear]); let worn = null;
+  const dress = () => { const k = lookKey(); if (k === worn && world.player) return; worn = k; world.setPlayer(me.s.player.look, true); };
+  const live = new Live({ world, g: me, ui, snd: sound, thumbs, pop, nameOf: (id) => ui.name(id), canRun: () => playing && !scene && !fix.active && !ui.open && !busy });
+
+  // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
+  let scene = null; let home = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
+  const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob }[k](ctx)); };
+  const enter = (s) => { scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); };
+  const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home'); nearKey = null; };
+  function play(id, practice) {
+    if (scene) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
+    const done = async (res) => {
+      leave(); const log = me.jobLog; me.practice = false; me.jobLog = null; let r = null; busy = true;
+      if (!practice) { ui.quiet = true; r = await me.act('finishJob', id, { q: res.q, money: res.money ?? null, bonus: res.bonus || 0, score: res.score || 0, log }); ui.quiet = false; if (r.err) { busy = false; ui.no(r.err); return; } }
+      busy = false; ui.hud(); ui.jobDone(id, res, r);
+    };
+    if (RUSH[id]) j.start(id, done); else j.start(done);
+  }
+  function goHome() { if (scene) return; home ||= new Home(ctx); me.homeOpen = true; enter(home); const q = me.s.pals.find((p) => p.uid === me.s.pal); home.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (home.pet && q) growPal(home.pet, petStage(q)); }
+  me.on('homebad', () => { if (scene === home) { home.pick(null); home.build(); home.fill(); home.stand(); ui.toast('home', '', 'That could not be saved, so the room went back to how it was.'); } });
+  let tour = null; function goVisit(who) { if (scene) return; tour ||= new Tour(ctx); tour.show(who); enter(tour); tour.start(leave); if (tour.pet) growPal(tour.pet, who.petStage || 0); }
+
+  let dirty = true;
+  me.on('change', () => { dirty = true; }); me.on('tickchange', () => { dirty = true; });
+  me.on('grown', (d) => { sound.play('big'); cheer(); ui.toast('paw', `${d.name} grew up`, `${d.name} is now a ${PET_STAGES[d.stage][0].toLowerCase()} pet, worth about ${fmt(d.value)}.`); });
+  me.on('walked', (d) => { sound.play('perfect'); ui.toast('paw', '', `${d.name} enjoyed the walk.`); });
+  me.on('floor', (n) => { sound.play('big'); ui.toast('home', 'You are climbing', `Your place is now ${n} floor${n === 1 ? '' : 's'} up, so there is more room.`); });
+  world.onVisit = (id, pos) => { const b = me.biz[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
+
+  // ---- what the city tells us ----
+  const spareFolk = [];
+  const setPeople = (list) => {
+    ui.people = list; online = list.filter((p) => p.online && p.id !== me.id); others.setPeople(list); avenue.set(list, me.id);
+    // Real people take the place of the made-up ones, so a full city is no slower than a quiet one.
+    const want = Math.max(4, (low ? 9 : 16) - online.length); while (world.people.length > want) { const p = world.people.pop(); p.m.visible = false; spareFolk.push(p); } while (world.people.length < want && spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } ui.refresh();
+  };
+  const setCity = (city) => { me.setCity(city); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
+  net.on('welcome', (m) => {
+    const again = playing; joining = false; me.id = m.id; me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
+  });
+  let pending = null; let wait = null;
+  net.on('me', (m) => {
+    const old = me.s; me.apply(m.s, m.gifts, m.shifts); if (wait) { const w = wait; const p = pending; wait = pending = null; begin(w, p); return; }
+    if (world.player) { if (old.ride !== me.s.ride) world.setRide(); world.setPet(); dress(); } ui.refresh();
+  });
+  function begin(how, m) {
+    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (m.isNew || m.back) ui.welcome(m); } else dress();
+    world.refresh(); setPeople(m.people); others.at(m.at); ui.clockKey = null; ui.hud();
+  }
+  net.on('nope', (m) => { joining = false; if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
+  net.on('offline', () => { joining = false; title('The city is not answering. Is the city server running?'); });
+  net.on('lost', () => { ui.deal = null; if (ui.trading) { ui.trading = false; ui.close(); } $('#lost').hidden = !playing; });
+  net.on('moved', () => { ui.show('<header><div><h2>You are playing somewhere else</h2><p>Your character moved to another tab or device.</p></div></header><button class="btn gold wide" data-a="here">Play here instead</button>', { here: () => location.reload() }, { closable: false }); busy = true; });
+  net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -39)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
+  net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));
+  net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
+  net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
+  net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active) ui.toast(m.icon, '', m.text); });
+  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) { mine.text = m.text; mine.till = world.t + 3 + Math.min(4, m.text.length * 0.05); } else { others.say(m.id, m.text); if (!scene) sound.play('tap'); } });
+  net.on('emote', (m) => { if (m.id === me.id) mine.emote = { e: m.e, until: world.t + 2.6 }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
+  net.on('trade', (m) => ui.trade(m)); net.on('live', (m) => live.set(m.live, m.was)); net.on('coin', (m) => live.coin(m)); net.on('gate', (m) => live.gate(m));
+  net.on('opened', (m) => { world.confetti(at(m.id, 5)); setTimeout(() => world.confetti(at(m.id, 4)), 350); sound.play('big'); }); net.on('built', (m) => { const l = LOTS[m.id]; world.confetti(V(l.x, 4, l.z)); sound.play('big'); });
+
+  // ---- your own speech bubble, emotes, and telling the city where you are ----
+  const mine = { text: '', till: 0, emote: null, el: null }; const LIFT = { board: 0.17, scooter: 0.22, car: 0.1 }; let sent = null; let sendT = 0;
+  function drawMe() {
+    const p = world.player; const e = mine.emote; if (e) { p.person.rotation.set(0, 0, 0); p.person.position.y = LIFT[p.rideId] || 0; if (world.t < e.until) { if (e.e === 'wave') posePerson(p.person, world.t * 0.55, 0, 'work'); poseEmote(p.person, e, world.t); } else mine.emote = null; }
+    const talk = world.t < mine.till ? mine.text : ''; const s = talk && project(V(p.root.position.x, 2.6, p.root.position.z)); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div><p></p></div>'; tags.append(mine.el); } mine.el.hidden = false; const q = mine.el.querySelector('p'); if (q.textContent !== talk) q.textContent = talk; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
+  }
+  function tell(dt) {
+    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
+  }
+
+  // ---- where to go and what you can do ----
+  function target() {
+    if (!me.city) return null; const race = live.target(); if (race) return race; const st = me.step(); if (!st) return null; let id = st.spot; if (id === 'scrap' && me.s.shelf.length) id = 'garage'; const [x, z] = STAND[id]; return { x, z, h: 3.6, id };
+  }
+  function nearby() {
+    const p = world.player.root.position; const f = world.fixSpots().map((x) => ({ ...x, d: Math.hypot(x.x - p.x, x.z - p.z) })).filter((x) => x.d < 1.9).sort((a, b) => a.d - b.d)[0];
+    if (f) return { key: `fix-${f.id}-${f.x}`, hold: true, label: f.kind === 'broken' ? 'Hold to repair' : 'Hold to fix', id: f.id, spot: f };
+    let best = null; for (const id in STAND) { if (id === 'avenue' || (PROJECTS[id] && !world.lots[id])) continue; const [x, z] = STAND[id]; const d = Math.hypot(x - p.x, z - p.z); if (d < 3.6 && (!best || d < best.d)) best = { id, d }; }
+    if (!best || best.d > 2.2) { const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; } if (!best) return null;
+    const { id } = best; const b = me.biz[id]; if (b && !b.open) return null; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (me.slices(id) ? `Check the ${BIZ[id].name}` : `See the ${BIZ[id].name}`); return { key: id, label, id };
+  }
+  const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => ui.market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };
+
+  // ---- controls ----
+  const keys = new Set(); const stick = { x: 0, y: 0 }; let holding = false; let holdT = 0; let near = null; let nearKey = null; let going = null;
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return; sound.wake();
+    if (scene && !ui.open) { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); scene.key?.(e, true); return; }
+    if (e.code === 'KeyM' && playing && !ui.open && !fix.active) { ui.pin = null; ui.phone('map'); return; }
+    if ((e.code === 'KeyT') && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
+    if (e.code === 'Escape') { if (ui.open && ui.closable) ui.close(); else if (!ui.open && playing && !fix.active) ui.phone(); return; }
+    if (ui.open || fix.active || !playing) return;
+    if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code);
+    if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !e.repeat && near) { if (near.hold) holding = true; else use(near); }
+  });
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (scene) scene.key?.(e, false); if (['KeyE', 'Space', 'Enter'].includes(e.code)) holding = false; });
+  addEventListener('blur', () => { keys.clear(); holding = false; });
+  const pb = $('#prompt button'); pb.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); if (near?.hold) { holding = true; pb.setPointerCapture(e.pointerId); } }); pb.addEventListener('pointerup', () => { holding = false; }); pb.addEventListener('pointercancel', () => { holding = false; }); pb.addEventListener('click', () => { if (near && !near.hold && !ui.open) use(near); });
+  const sk = $('#stick'); const knob = sk.firstElementChild; const moveStick = (e) => { const r = sk.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 48; let y = (e.clientY - r.top - r.height / 2) / 48; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = -y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
+  sk.addEventListener('pointerdown', (e) => { sk.setPointerCapture(e.pointerId); sound.wake(); moveStick(e); sk.onpointermove = moveStick; }); const dropStick = () => { stick.x = stick.y = 0; knob.style.transform = ''; sk.onpointermove = null; }; sk.addEventListener('pointerup', dropStick); sk.addEventListener('pointercancel', dropStick);
+
+  const view = $('#view'); const ptr = new Map(); let dragged = 0; let pinch = 0; const ray = new THREE.Raycaster(); const ground = new THREE.Plane(V(0, 1, 0), 0);
+  view.addEventListener('pointerdown', (e) => { sound.wake(); view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; pinch = 0; });
+  view.addEventListener('pointermove', (e) => {
+    const l = ptr.get(e.pointerId); if (!l || !playing) return; const dx = e.clientX - l[0]; const dy = e.clientY - l[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.dist = Math.max(8, Math.min(30, world.dist * (pinch / d))); pinch = d; dragged = 99; return; }
+    dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
+  });
+  const lift = (e) => {
+    const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera);
+    let id = null; let bd = 1e9; for (const k in world.lots) { const h = ray.intersectObject(world.lots[k].obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; id = k; } }
+    if (!scene) { const h = others.hit(ray); if (h && h.d < bd) { ui.meet(h.id); return; } for (const s of avenue.slots) { const q = s.group && ray.intersectObject(s.group, true)[0]; if (q && q.distance < bd) { ui.stand(s.id); return; } } }
+    const g = V(0, 0, 0); if (id) { const b = me.biz[id]; if (b && !b.open) { const f = world.fixSpots().find((x) => x.id === id); going = null; world.walkTo(f.x, f.z); return; } const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
+  };
+  view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
+  view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(8, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
+
+  // ---- title camera: a slow drift over the street at golden hour ----
+  let ct = 0; world.cine = (dt) => { ct += dt; const x = Math.sin(ct * 0.09) * 26; world.focus.set(x, 5, -14); world.camera.position.set(x + 15, 13, 33); world.camera.lookAt(world.focus); };
+  me.s.minute = 17.6 * 60; resize();
+  const urlCode = (new URLSearchParams(location.search).get('city') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); let known = local.get().key ? local.get().name || 'you' : null;
+  const title = (err) => ui.enter({ code: urlCode, known, err, join: (o) => { if (joining) return; joining = true; sound.wake(); net.join(o || { key: local.get().key }); } }); title(); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 500);
+
+  // ---- loop ----
+  let last = performance.now(); let slow = 0; let frames = 0; let hudT = 0;
+  function frame(now) {
+    requestAnimationFrame(frame); const real = now - last; last = now;
+    // If the device struggles, lower the resolution before the game feels slow. This clears the picture, so it comes before drawing.
+    if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 27 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } frames = slow = 0; } }
+    step(Math.min(0.05, real / 1000));
+  }
+  const moves = () => { const mv = { x: stick.x, y: stick.y }; if (keys.has('KeyW') || keys.has('ArrowUp')) mv.y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mv.y -= 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mv.x += 1; return mv; };
+  function step(dt, draw = true) {
+    if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
+    me.advance(dt); tell(dt); live.update(dt);
+    if (fix.active) { fix.update(dt); if (fix.active && draw) renderer.render(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
+    $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) renderer.render(now.scene, now.camera); tags.hidden = true; if (now.inWorld) others.update(dt, false); return; }
+    if (ui.perkDue && playing && !ui.open && !busy) ui.perks();
+    const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
+    world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t);
+    if (playing && world.player) {
+      drawMe();
+      const p = world.player.root.position; near = stop ? null : nearby(); const key = near ? near.key + near.label : null;
+      if (key !== nearKey) { nearKey = key; holdT = 0; const box = $('#prompt'); box.hidden = !near; if (near) pb.innerHTML = `<i class="prog"></i><kbd>E</kbd><span>${near.label}</span>`; if (!near) holding = false; }
+      if (near && !near.hold && going === near.id && !world.player.target) { going = null; use(near); }
+      if (near?.hold && holding) {
+        world.player.target = null; world.player.path = []; world.player.work = 0.12; world.player.face = Math.PI; const was = Math.floor(holdT * 5); holdT += dt / 1.15; pb.querySelector('.prog').style.transform = `scaleX(${Math.min(1, holdT)})`;
+        if (Math.floor(holdT * 5) !== was) { sound.play('hammer'); world.burst(V(near.spot.x, 1.4, near.spot.z - 0.9), ['#d9c7a8', '#ffffff', '#a7794c'], 5, { speed: 2.6, up: 3, life: 0.5, size: 0.14 }); }
+        if (holdT >= 1) { holdT = 0; const { spot, id } = near; const broke = spot.kind === 'broken'; world.burst(V(spot.x, 1.2, spot.z), ['#ffc83d', '#ffffff', '#22c58b'], 22, { up: 7 }); nearKey = null; holding = false; sound.play('perfect'); me.act('fixShop', id).then((r) => { if (r.err) { ui.no(r.err); return; } if (broke) { sound.play('win'); pop(V(spot.x, 2.6, spot.z), r.tip ? `Fixed! +${fmt(r.tip)}` : 'Fixed!', 'gold'); } }); }
+      } else if (holdT > 0 && near) { holdT = Math.max(0, holdT - dt * 2); const pr = pb.querySelector('.prog'); if (pr) pr.style.transform = `scaleX(${holdT})`; }
+    }
+    for (let i = pops.length - 1; i >= 0; i--) { const o = pops[i]; o.t -= dt; const q = project(o.pos); if (o.t <= 0 || !q) { o.el.remove(); pops.splice(i, 1); } else o.el.style.transform = `translate(${q[0]}px,${q[1]}px)`; }
+    if (draw) { drawTags(); renderer.render(world.scene, world.camera); }
+    hudT -= dt; if (playing && hudT <= 0) { ui.clock(); if (dirty) { ui.hud(); dirty = false; } hudT = 0.15; }
+  }
+  requestAnimationFrame(frame);
+  addEventListener('pagehide', () => { if (me.homeT) me.sendHome(); });
+  // For testing: add ?dev to the address to reach the game from the browser console.
+  if (new URLSearchParams(location.search).has('dev')) window.dev = { me, net, live, others, avenue, world, ui, fix, step, renderer, target, play, goHome, jumpTo, scene: () => scene, stats: () => renderer.info.render };
+}
+boot().catch((e) => { console.error(e); $('#boot').innerHTML = '<p>The game could not start. Please refresh, or try another browser.</p>'; });

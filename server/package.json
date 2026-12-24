@@ -1,0 +1,12 @@
+{
+  "name": "empire-climb-city",
+  "private": true,
+  "type": "module",
+  "description": "The shared city server for Empire Climb. It uses only what comes with Node.",
+  "engines": { "node": ">=22.7" },
+  "scripts": {
+    "start": "node server.js",
+    "lan": "node server.js --lan",
+    "test": "node --test test/"
+  }
+}
