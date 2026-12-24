@@ -73,11 +73,11 @@ export const STEPS = [
   { title: 'Sell it for a profit', hint: 'You do not have to take the first offer.', spot: 'garage', test: (r) => r.s.stats.flips > 0, reward: 10 },
   { title: 'Say hello to the city', hint: 'Press the speech button and pick a phrase or an emote.', test: (r) => r.s.said > 0, reward: 5 },
   { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
-  { title: 'Put something on your stand', hint: 'Keep your best work and show it off on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
-  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses. Buy a free place, or rent one.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
-  { title: 'Open your own stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
+  { title: 'Show off your best work', hint: 'Fix something well and put it on show, on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
   { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
   { title: 'Catch a fish', hint: 'Borrow a boat at the harbor and look for jumping fish. Friends can come along.', spot: 'sea', test: (r) => (r.s.did.fish || 0) > 0, reward: 40 },
+  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses. Buy a free place, or rent one.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
+  { title: 'Open a market stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
   { title: 'Find a hidden star', hint: 'Ten gold stars are hidden in the city every day. Your phone keeps count, under Today.', test: (r) => (r.s.did.star || 0) > 0, reward: 40 },
 ];
 
@@ -211,7 +211,7 @@ export function cleanOffer(r, raw) {
   if (Array.isArray(raw.items)) o.items = [...new Set(raw.items)].filter((u) => s.shelf.some((i) => i.uid === u)).slice(0, 12);
   if (raw.slices && typeof raw.slices === 'object') for (const id of BIZ_ORDER) { const n = Math.min(Math.floor(Number(raw.slices[id]) || 0), shops[id].slices[r.id] || 0); if (n > 0) o.slices[id] = n; }
   if (Array.isArray(raw.style)) o.style = [...new Set(raw.style)].filter((id) => s.style.includes(id));
-  if (Array.isArray(raw.fur)) { const have = count(s.home.store); for (const id of raw.fur.slice(0, 20)) if (have[id] > 0 && FURNITURE[id]?.cost) { have[id]--; o.fur.push(id); } }
+  if (Array.isArray(raw.fur)) { const have = count(s.home.store); for (const id of raw.fur.slice(0, 20)) if (have[id] > 0 && FURNITURE[id]?.cost && !FURNITURE[id].won) { have[id]--; o.fur.push(id); } }
   if (Array.isArray(raw.rides)) o.rides = [...new Set(raw.rides)].filter((id) => s.rides.includes(id));
   if (Array.isArray(raw.pets)) o.pets = [...new Set(raw.pets)].filter((u) => s.pals.some((p) => p.uid === u));
   return o;

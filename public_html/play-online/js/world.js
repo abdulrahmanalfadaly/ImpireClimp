@@ -262,7 +262,7 @@ export class World {
     if (this.player) free(this.player.root);
     const root = new THREE.Group(); const person = makePerson({ ...look, shoes: this.g.s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(this.g.s.wear) });
     root.add(person); this.scene.add(root);
-    root.position.set(-42, 0.14, -5.6);
+    root.position.set(-42 + (Math.random() - 0.5) * 7, 0.14, -5.6 + Math.random() * 0.9); // not everyone on the same spot
     if (at) root.position.copy(at);
     this.player = { root, person, v: V3(0, 0, 0), face: 0, target: null, path: [], work: 0, ride: null, rideId: null };
     this.setRide();

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { City } from '../city.js';
 import homes from '../parts/homes.js';
 import { PLOTS, plotAt, rentOf, LETS_MAX, KEEP_FREE } from '../../public_html/play-online/js/net/homes-rules.js';
+import { cleanOffer } from '../../public_html/play-online/js/net/rules.js';
 import { CUPS, STAR_CUP, seasonOf, seasonEnd } from '../../public_html/play-online/js/net/together-rules.js';
 
 const town = (...names) => { let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); e.r.s.cash = 1000; return e.r; }); return { c, r, to: (x) => { t = x; c.tick(0.1); }, now: () => t, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data) }; };
@@ -35,3 +36,4 @@ test('a season gives cups for points, a star cup for first place, and then start
   assert.equal(again(c).people[a.id].s.season.n, 440); to(seasonEnd(id) - 1000); assert.equal(c.season, id); to(seasonEnd(id) + 1000); assert.equal(c.season, id + 1); assert.ok(a.s.home.store.includes(STAR_CUP)); assert.ok(!b.s.home.store.includes(STAR_CUP)); assert.equal(c.champ.name, 'Ana'); assert.deepEqual(c.feeds().club.season.top, []); c.did(a, 'fish', 40); assert.equal(a.s.season.n, 40); assert.equal(a.s.home.store.filter((x) => x === 'cupbronze').length, 2); assert.equal(CUPS.length, 3);
 });
 test('a city saved before renting and seasons still opens', () => { const { c, r: [a] } = town('Ana'); const p = JSON.parse(JSON.stringify(c.pack())); delete p.people[a.id].s.lets; delete p.people[a.id].s.season; delete p.city.season; delete p.city.champ; const e = new City(p); const r = e.people[a.id]; e.connect(r); assert.deepEqual(r.s.lets, []); e.did(r, 'fish', 2); assert.equal(r.s.season.n, 2); e.tick(0.5); homes.day(e); });
+test('a cup you won stays yours', () => { const { r: [a] } = town('Ana'); a.s.home.store.push('cupgold', 'chestbox'); assert.deepEqual(cleanOffer(a, { fur: ['cupgold', 'chestbox'] }).fur, ['chestbox']); });

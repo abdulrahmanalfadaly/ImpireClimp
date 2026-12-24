@@ -19,7 +19,7 @@ function line(h, color, w = 120, hh = 40) {
 export class GameUI extends UI {
   constructor(game, sound, thumbs, hooks) {
     super(game, sound, thumbs, hooks);
-    game.on('level', (n) => { this.perkDue = game.s.picks > 0; this.snd.play('win'); this.toast('perk', `Level ${n}`, game.s.picks ? 'You can pick a new perk.' : ''); });
+    game.on('level', (n) => { this.snd.play('win'); this.toast('perk', `Level ${n}`, game.s.picks ? 'Pick a new perk on your phone.' : ''); });
     game.on('goal', ({ text, pay, all }) => { this.snd.play('perfect'); this.toast('target', all ? 'All three goals done!' : 'Goal done', `${text}. You earned ${fmt(pay)}.`); });
     game.on('unlock', (id) => { this.snd.play('message'); this.toast('job', `New job: ${JOBS[id].name}`, 'Find it on your phone map.'); });
   }
