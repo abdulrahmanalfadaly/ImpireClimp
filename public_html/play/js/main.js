@@ -4,15 +4,15 @@ import { Game, fmt } from './state.js';
 import { World, STAND, LOTS } from './world.js';
 import { GameUI } from './screens.js';
 import { Sound } from './audio.js';
-import { FixGame, renderThumbs, makePart } from './fix.js';
-import { makePerson, makePlace, makeItem, makeRide, makeTower, LOOKS } from './models.js';
-import { makePlace2, makeProject, PLACES2 } from './places2.js';
-import { makePet, makeFish } from './pets.js';
-import { makeFurniture } from './furniture.js';
-import { WashJob, CraneJob, RushJob, AuctionJob, makeIngredient } from './jobs.js';
+import { FixGame, renderThumbs } from './fix.js';
+import { loadThumbs } from './thumbs.js';
+import { makePerson, SHIRTS } from './models.js';
+import { LOOK } from './look.js';
+import { shirtFor } from './shirts.js';
+import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Home } from './home.js';
-import { JOBS, JOB_ORDER, RUSH, INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.js';
+import { JOBS, JOB_ORDER, RUSH, PROJECTS } from './content.js';
 import { BIZ, BIZ_ORDER, BREAKS, ITEMS, PART_NAMES, RIDES, PAINTS, DAY_END, MINUTES_PER_SECOND } from './data.js';
 
 const $ = (s) => document.querySelector(s);
@@ -20,36 +20,26 @@ const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// The look is chosen while the page loads, so changing it opens the page again and carries straight on.
+const chooseLook = (id) => { try { localStorage.setItem('empire-climb-look', id); sessionStorage.setItem('empire-climb-carry-on', '1'); } catch { /* private mode: stays in this look */ } location.reload(); };
+const carryOn = () => { try { const on = sessionStorage.getItem('empire-climb-carry-on'); sessionStorage.removeItem('empire-climb-carry-on'); return !!on; } catch { return false; } };
+
 async function boot() {
-  await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 16px "Rubik"')]).catch(() => {});
+  await Promise.all(LOOK.fonts.map((f) => document.fonts.load(f))).catch(() => {});
+  await LOOK.load();
   await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); });
 
-  const bossLook = { lemon: 0, coffee: 4, bikes: 3, arcade: 5, flats: 1, studio: 7 };
-  const bust = (look) => () => { const p = makePerson(look); const { legL, legR } = p.userData; legL.removeFromParent(); legR.removeFromParent(); return p; };
-  const thumbs = renderThumbs([
-    ...Object.keys(ITEMS).map((t, i) => [`item-${t}`, () => makeItem(t, PAINTS[i % 5].hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]),
-    ...Object.keys(ITEMS).flatMap((t) => PAINTS.map((c) => [`item-${t}-${c.id}`, () => makeItem(t, c.hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
-    ...Object.keys(PART_NAMES).map((t) => [`part-${t}`, () => makePart(t), -0.5, 0.25, 0.85]),
-    ...Object.keys(RIDES).map((r) => [`ride-${r}`, () => makeRide(r), -0.8, 0.35, 0.82]),
-    ...BIZ_ORDER.flatMap((id) => [1, 2, 3].map((l) => [`place-${id}-${l}`, () => makePlace(id, { level: l }), -0.45, 0.32, 0.9])),
-    ['place-bank', () => makePlace('bank'), -0.45, 0.3, 0.9], ['place-tower', () => makeTower(6), -0.5, 0.25],
-    ...LOOKS.map((l, i) => [`face-${i}`, bust(l), 0.25, 0.08, 0.92]), ...BIZ_ORDER.map((id) => [`boss-${id}`, bust(LOOKS[bossLook[id]]), -0.25, 0.08, 0.92]),
-    ['place-garage', () => makePlace('garage'), -0.45, 0.32, 0.9], ['place-scrap', () => makePlace('scrap'), -0.45, 0.32, 0.9],
-    ...Object.keys(PLACES2).map((id) => [`place-${id}`, () => makePlace2(id), id === 'pier' ? -0.9 : -0.45, 0.34, id === 'site' ? 0.95 : 0.9]), ...Object.keys(PROJECTS).map((id) => [`place-${id}`, () => makeProject(id), -0.45, 0.34, 0.9]),
-    ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
-    ...Object.keys(STYLE).map((id, i) => [`style-${id}`, () => { const p = bust({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i]], hair: ['beanie', 'flower', 'helmet', 'crown', 'phones'].includes(id) ? 'short' : LOOKS[i % 8].hair, extras: [id] })(); return p; }, STYLE[id].slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, 0.95]),
-    ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]),
-  ]);
-  BIZ_ORDER.forEach((id) => { thumbs[`place-${id}`] = thumbs[`place-${id}-1`]; });
-
+  const thumbs = await loadThumbs();
   const saved = Game.load();
-  let game = new Game(saved);
+  let game = new Game(saved); if (saved?.player) { const l = game.s.player.look; l.shirt = shirtFor(l.shirt, SHIRTS); }
   const low = touch && (navigator.hardwareConcurrency || 4) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.18; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  let ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 2);
+  LOOK.tune(renderer); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Graphics: the player's choice wins. Without one the game starts on medium and steps down by itself on a weaker device.
+  const RATIO = { low: 0.8, medium: 1.25, high: 2 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]);
   const sound = new Sound(game.s.settings);
-  let world = new World(game, low ? 'low' : 'high');
+  let world = new World(game, quality); world.setQuality(quality, renderer);
+  const setGraphics = (q) => { quality = q; ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); resize(); };
   const fix = new FixGame(sound, $('#fix'), thumbs);
   let playing = false; let busy = false;
 
@@ -85,7 +75,7 @@ async function boot() {
     ride: () => { world.setRide(); game.save(); },
     endDay: () => night(), lookAtTarget() { const t = target(); if (t && world.player) { going = null; world.walkTo(t.x, t.z); } },
     bought(id) { world.refresh(); world.confetti(at(id, 5)); game.save(); },
-    play, home: goHome, portrait, placed: (id) => { if (scene === home) home.h_place(id); },
+    play, home: goHome, portrait, quality: () => quality, look: (id) => { game.save(); chooseLook(id); }, graphics: (q) => { game.s.settings.graphics = q; setGraphics(q); }, placed: (id) => { if (scene === home) home.h_place(id); },
     walk(id) { const [x, z] = STAND[id]; going = id; world.walkTo(x, z); },
     bus(id) { if (!game.spend(1, 'treats')) return; const [x, z] = STAND[id]; busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { game.pass(15); const p = world.player; p.path = []; p.target = null; p.root.position.set(x, 0.14, z); world.focus.set(x, 1.6, z); world.snap = true; if (world.pet) world.pet.m.position.set(x - 1, 0.14, z + 0.5); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); },
     where: () => world.player.root.position, goal: () => target()?.id,
@@ -107,7 +97,7 @@ async function boot() {
   let hush = false;
   function night() {
     if (busy) return; busy = true; sound.play('night'); const r = game.endDay();
-    ui.receipt(r, () => { $('#fade').classList.add('on'); setTimeout(() => { ui.close(); newDay(); setTimeout(() => $('#fade').classList.remove('on'), 200); }, 480); });
+    let slept = false; ui.receipt(r, () => { if (slept) return; slept = true; $('#fade').classList.add('on'); setTimeout(() => { ui.close(); newDay(); setTimeout(() => $('#fade').classList.remove('on'), 200); }, 480); });
   }
   function newDay() { busy = true; const m = game.startDay(); world.refresh(); ui.clockKey = null; ui.hud(); ui.morning(m, () => { busy = false; ui.hud(); if (game.s.day % 3 === 0) ui.toast('up', '', `${PAINTS.find((p) => p.id === game.s.trend).name} is the new hot colour.`); }); }
 
@@ -123,7 +113,7 @@ async function boot() {
     world.cine = (dt) => { t += dt; const y = up * 0.55 + 2; const d = 24 + up * 0.75; world.focus.set(0, 1.6, -30); world.camera.position.set(Math.sin(t * 0.35 - 0.5) * d * 0.5, y + 5, -45 + d); world.camera.lookAt(0, y, -45); };
   }
   game.on('opened', (id) => { sound.play('big'); world.confetti(at(id, 5)); setTimeout(() => world.confetti(at(id, 4)), 350); ui.toast('flag', `${BIZ[id].name} is open!`, 'Set your price and see who comes.'); game.save(); });
-  game.on('won', () => setTimeout(() => ui.won(), 1500));
+  let wonIn = 0; game.on('won', () => { wonIn = 1.5; });
   const visit = (id, pos) => { const b = game.s.biz[id]; if (!b?.open || !playing) return; const over = b.price / game.topPrice(id); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
   world.onVisit = visit;
 
@@ -161,8 +151,8 @@ async function boot() {
   view.addEventListener('pointerdown', (e) => { sound.wake(); view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; pinch = 0; });
   view.addEventListener('pointermove', (e) => {
     const l = ptr.get(e.pointerId); if (!l || !playing) return; const dx = e.clientX - l[0]; const dy = e.clientY - l[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.dist = Math.max(8, Math.min(30, world.dist * (pinch / d))); pinch = d; dragged = 99; return; }
-    dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.yaw = Math.max(-1.25, Math.min(1.25, world.yaw)); world.pitch = Math.max(0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.dist = Math.max(LOOK.near, Math.min(30, world.dist * (pinch / d))); pinch = d; dragged = 99; return; }
+    dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(LOOK.flat, Math.min(1.15, world.pitch + dy * 0.004)); }
   });
   const lift = (e) => {
     const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
@@ -171,26 +161,32 @@ async function boot() {
     const g = V(0, 0, 0); if (id) { const b = game.s.biz[id]; if (b && !b.open) { const f = world.fixSpots().find((x) => x.id === id); going = null; world.walkTo(f.x, f.z); return; } const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
   };
   view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
-  view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(8, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
+  view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(LOOK.near, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---- title camera: a slow drift over the street at golden hour ----
   let ct = 0; world.cine = (dt) => { ct += dt; const x = Math.sin(ct * 0.09) * 26; world.focus.set(x, 5, -14); world.camera.position.set(x + 15, 13, 33); world.camera.lookAt(world.focus); };
   if (!saved) game.s.minute = 17.6 * 60;
-  resize(); ui.title(saved, portrait); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 500);
+  resize(); ui.title(saved, portrait); if (saved && carryOn()) { ui.acts.resume(); const q = world.player.root.position; world.focus.set(q.x, 1.6, q.z); world.snap = true; } $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 500);
 
   // ---- loop ----
   let last = performance.now(); let slow = 0; let frames = 0; let hudT = 0;
   function frame(now) {
-    requestAnimationFrame(frame); step(Math.min(0.05, (now - last) / 1000)); const real = now - last; last = now;
-    // If the device struggles, lower the resolution before the game feels slow.
-    if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 27 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } frames = slow = 0; } }
+    requestAnimationFrame(frame); const real = now - last; last = now;
+    // If the device struggles, lower the resolution before the game feels slow. This clears the picture, so it comes before drawing.
+    if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 24) { if (ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } else if (!game.s.settings.graphics && quality !== 'low') setGraphics(quality === 'high' ? 'medium' : 'low'); } frames = slow = 0; } }
+    step(Math.min(0.05, real / 1000));
   }
   const moves = () => { const mv = { x: stick.x, y: stick.y }; if (keys.has('KeyW') || keys.has('ArrowUp')) mv.y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mv.y -= 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mv.x += 1; return mv; };
+  // Shadows are the slowest part of a frame, so they are redrawn every second or third frame. Nobody can see the difference.
+  renderer.shadowMap.autoUpdate = false; let shot = 0; let drawn = null;
+  const paint = (sc, cam) => { const every = { low: 3, medium: 2, high: 2 }[quality]; if (drawn !== sc || ++shot % every === 0) renderer.shadowMap.needsUpdate = true; drawn = sc; renderer.render(sc, cam); };
   function step(dt, draw = true) {
-    if (fix.active) { game.tick(dt * MINUTES_PER_SECOND * 0.6); fix.update(dt); if (fix.active && draw) renderer.render(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
+    if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
+    if (fix.active) { game.tick(dt * MINUTES_PER_SECOND * 0.6); fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) renderer.render(now.scene, now.camera); if (now.inWorld) { tags.hidden = true; } return; }
+    if (scene) { tags.hidden = true; const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); return; }
     if (show > 0) { show -= dt; if (show <= 0) { world.cine = null; const q = world.player.root.position; world.focus.set(q.x, 1.6, q.z); world.snap = true; } } else if (grown && playing && !ui.open && !busy) showTower(); else if (ui.perkDue && playing && !ui.open && !busy) ui.perks();
+    if (wonIn > 0 && playing && !ui.open && !busy && show <= 0) { wonIn -= dt; if (wonIn <= 0) ui.won(); }
     const stop = ui.open || busy || !playing || show > 0; const mv = moves(); if (mv.x || mv.y) going = null;
     if (!stop) game.tick(dt * MINUTES_PER_SECOND);
     world.update(dt, mv, stop || holding, playing && show <= 0 ? target() : null);
@@ -208,12 +204,12 @@ async function boot() {
       if (!stop && game.s.minute >= DAY_END) night();
     }
     for (let i = pops.length - 1; i >= 0; i--) { const o = pops[i]; o.t -= dt; const q = project(o.pos); if (o.t <= 0 || !q) { o.el.remove(); pops.splice(i, 1); } else o.el.style.transform = `translate(${q[0]}px,${q[1]}px)`; }
-    if (draw) { drawTags(); renderer.render(world.scene, world.camera); }
+    if (draw) { drawTags(); paint(world.scene, world.camera); }
     hudT -= dt; if (playing && hudT <= 0) { ui.clock(); if (dirty) { ui.hud(); dirty = false; } hudT = 0.15; }
   }
   requestAnimationFrame(frame);
   addEventListener('visibilitychange', () => { if (document.hidden && playing && !busy) game.save(); });
   // For testing: add ?dev to the address to reach the game from the browser console.
-  if (new URLSearchParams(location.search).has('dev')) window.dev = { game, world, ui, fix, step, renderer, target, play, goHome, scene: () => scene, stats: () => renderer.info.render };
+  if (new URLSearchParams(location.search).has('dev')) window.dev = { setGraphics, info: () => ({ quality, ratio }), game, world, ui, fix, step, renderer, target, play, goHome, scene: () => scene, stats: () => renderer.info.render };
 }
 boot().catch((e) => { console.error(e); $('#boot').innerHTML = '<p>The game could not start. Please refresh, or try another browser.</p>'; });

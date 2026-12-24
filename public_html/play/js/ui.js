@@ -1,6 +1,7 @@
 // Every screen and menu. Screens are plain HTML, and `data-a` names the action a button runs.
 import { fmt } from './state.js';
 import { ITEMS, CONDITIONS, PAINTS, BIZ, BIZ_ORDER, LEVELS, BREAKS, RIDES, WEATHER, LESSONS, DAY_START, DAY_END } from './data.js';
+import { LOOK } from './look.js';
 import { HAIRS, SHIRTS, SKINS } from './models.js';
 import { RUSH, xpFor } from './content.js';
 
@@ -132,11 +133,11 @@ export class UI {
       rush: () => this.job(id), less: () => this.setPrice(id, -1), more: () => this.setPrice(id, 1), hire: () => { g.hire(id, !b.manager); this.snd.play(b.manager ? 'win' : 'tap'); this.biz(id); }, up: () => { if (g.upgrade(id)) { this.snd.play('big'); this.hooks.bought(id); this.biz(id); } },
     });
   }
-  setPrice(id, dir) { const b = this.g.s.biz[id]; const d = BIZ[id]; b.price = Math.max(d.step, Math.min(this.g.topPrice(id), Math.round((b.price + dir * d.step) / d.step) * d.step)); if (b.last) this.g.learn('price'); this.g.changed(); this.biz(id); }
+  setPrice(id, dir) { const b = this.g.s.biz[id]; const d = BIZ[id]; b.price = Math.max(d.step, Math.min(Math.floor(this.g.topPrice(id) / d.step + 1e-9) * d.step, Math.round((b.price + dir * d.step) / d.step) * d.step)); if (b.last) this.g.learn('price'); this.g.changed(); this.biz(id); }
   // A dot for each day: the price you set, and what you made. The best price is the player's to discover.
   tries(b) {
     if (b.tries.length < 2) return ''; const t = b.tries; const ps = t.map((x) => x.p); const vs = t.map((x) => x.profit); const p0 = Math.min(...ps); const p1 = Math.max(...ps); const v0 = Math.min(0, ...vs); const v1 = Math.max(1, ...vs); const X = (p) => (p1 === p0 ? 180 : 40 + ((p - p0) / (p1 - p0)) * 280); const Y = (v) => 92 - ((v - v0) / (v1 - v0)) * 66; const best = t.reduce((a, x) => (x.profit > a.profit ? x : a));
-    return `<svg class="plot" viewBox="0 0 360 122" role="img" aria-label="Profit on each day at the price you set. Best was ${fmt(best.profit)} at ${fmt(best.p)}."><line x1="20" x2="340" y1="${Y(0)}" y2="${Y(0)}" stroke="#c3cfe6" stroke-width="2"/>${t.map((x) => `<circle cx="${X(x.p)}" cy="${Y(x.profit)}" r="${x === best ? 8 : 6}" fill="${x === best ? '#12a871' : '#8fa3cf'}" stroke="#eef3fc" stroke-width="2"/>`).join('')}<text class="v" x="${Math.min(290, Math.max(70, X(best.p)))}" y="${Y(best.profit) - 13}" text-anchor="middle">${fmt(best.profit)} profit at ${fmt(best.p)}</text><text x="20" y="116">Lower price</text><text x="340" y="116" text-anchor="end">Higher price</text></svg>`;
+    return `<svg class="plot" viewBox="0 0 360 122" role="img" aria-label="Profit on each day at the price you set. Best was ${fmt(best.profit)} at ${fmt(best.p)}."><line x1="20" x2="340" y1="${Y(0)}" y2="${Y(0)}" stroke="#c3cfe6" stroke-width="2"/>${t.map((x) => `<circle cx="${X(x.p)}" cy="${Y(x.profit)}" r="${x === best ? 8 : 6}" fill="${x === best ? LOOK.plot.best : LOOK.plot.dot}" stroke="#eef3fc" stroke-width="2"/>`).join('')}<text class="v" x="${Math.min(290, Math.max(70, X(best.p)))}" y="${Y(best.profit) - 13}" text-anchor="middle">${fmt(best.profit)} profit at ${fmt(best.p)}</text><text x="20" y="116">Lower price</text><text x="340" y="116" text-anchor="end">Higher price</text></svg>`;
   }
 
   // ---- night and morning ----

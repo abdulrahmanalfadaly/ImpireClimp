@@ -16,7 +16,7 @@ export const EVENTS = {
         from: 'Rico', look: 6, title: 'Double your money?',
         text: `Yo! I have a secret trading trick. Send me ${fmt(amt)} today and you get ${fmt(amt * 2)} tomorrow. Guaranteed. Only 2 spots left, so hurry!`,
         choices: [
-          { label: `Send ${fmt(amt)}`, do: () => { g.spend(Math.min(amt, g.s.cash), 'events'); g.later(1, 'scamGone', { amt }); return { text: 'Sent. Rico says "easy money, talk tomorrow!"' }; } },
+          { label: `Send ${fmt(amt)}`, off: !g.canPay(amt), do: () => { g.spend(amt, 'events'); g.later(1, 'scamGone', { amt }); return { text: 'Sent. Rico says "easy money, talk tomorrow!"' }; } },
           { label: 'Ask how it makes money', do: () => ({ text: 'Rico types for a while, then writes "just trust me bro" and blocks you. You kept every dollar.', lesson: 'scam', good: true }) },
           { label: 'No thanks', do: () => ({ text: 'You left it on read. Two people from school sent him money and never heard back.', lesson: 'scam', good: true }) },
         ],
@@ -41,12 +41,13 @@ export const EVENTS = {
     when: (g) => g.s.cash > 30,
     make(g) {
       const amt = g.scale(0.08, 15);
+      const gift = Math.min(nice(amt / 2), Math.floor(g.s.cash));
       return {
         from: 'Maya', look: 5, title: 'Can you help me out?',
         text: `Hey, the school trip is Friday and I am ${fmt(amt)} short. Can I borrow it? I will pay you back, promise.`,
         choices: [
           { label: `Lend ${fmt(amt)}`, off: !g.canPay(amt), do: () => { g.spend(amt, 'events'); g.later(3, 'friendBack', { amt }); return { text: 'Maya is over the moon. You wrote it down, so neither of you forgets.', lesson: 'lend' }; } },
-          { label: `Give ${fmt(nice(amt / 2))} as a gift`, do: () => { g.spend(Math.min(nice(amt / 2), g.s.cash), 'events'); g.trust(6); return { text: 'No debt between friends. Word gets around that you are kind.', lesson: 'lend', good: true }; } },
+          { label: `Give ${fmt(gift)} as a gift`, do: () => { g.spend(gift, 'events'); g.trust(6); return { text: 'No debt between friends. Word gets around that you are kind.', lesson: 'lend', good: true }; } },
           { label: 'Say you cannot right now', do: () => ({ text: 'Maya understands. An honest no is better than a yes you regret.' }) },
         ],
       };
@@ -73,7 +74,7 @@ export const EVENTS = {
         from: 'GamePass Ultra', look: -2, title: 'Free for one day!',
         text: `Play 400 games free. After today it is just ${fmt(cost)} a day. Cancel any time in your phone.`,
         choices: [
-          { label: 'Start the free trial', do: () => { g.s.subs.push({ name: 'GamePass Ultra', cost }); g.later(4, 'trialNag', { cost }); return { text: 'You had fun for an hour. Now, did you set a reminder to cancel?' }; } },
+          { label: 'Start the free trial', do: () => { g.s.subs.push({ name: 'GamePass Ultra', cost, from: g.s.day + 1 }); g.later(4, 'trialNag', { cost }); return { text: 'You had fun for an hour. Now, did you set a reminder to cancel?' }; } },
           { label: 'Skip it', do: () => ({ text: 'You have a business to run. The games will still be there later.', lesson: 'subs', good: true }) },
         ],
       };
@@ -163,7 +164,7 @@ export const EVENTS = {
         text: `Someone opened right across from your ${BIZ[id].name} and they are cheaper than you. What is the plan?`,
         choices: [
           { label: `Make ours better (${fmt(amt)})`, off: !g.canPay(amt), do: () => { g.spend(amt, 'events'); g.trust(8); g.s.effects.push({ kind: 'demand', id, x: 1.12, days: 4, name: 'Better service' }); return { text: 'Faster service and a loyalty card. People pay a bit more for a place they like.', lesson: 'rival', good: true }; } },
-          { label: 'Drop our price to the floor', do: () => { g.s.biz[id].price = Math.ceil((g.unitCost(id) * 1.25) / BIZ[id].step) * BIZ[id].step; return { text: 'You are busy again, but look at the profit on each sale. You can change the price back any time.', lesson: 'rival' }; } },
+          { label: 'Drop our price to the floor', do: () => { g.s.biz[id].price = Math.min(g.s.biz[id].price, Math.ceil((g.unitCost(id) * 1.25) / BIZ[id].step) * BIZ[id].step); return { text: 'You are busy again, but look at the profit on each sale. You can change the price back any time.', lesson: 'rival' }; } },
           { label: 'Ignore them', do: () => { g.s.effects.push({ kind: 'demand', id, x: 0.75, days: 4, name: 'New rival' }); return { text: 'Some customers drift over there for a few days.' }; } },
         ],
       };

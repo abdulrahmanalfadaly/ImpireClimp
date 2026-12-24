@@ -1,6 +1,7 @@
 // The workbench: scrub off the grime, tighten the bolts, fit the right part, pick a colour.
 import * as THREE from 'three';
 import { makeItem, makePart } from './models.js';
+import { studio, light } from './sky.js';
 import { Kit, free } from './kit.js';
 import { ITEMS, PART_NAMES, CONDITIONS, PAINTS } from './data.js';
 
@@ -44,23 +45,26 @@ export class FixGame {
     this.snd = sound; this.el = el; this.thumbs = thumbs; this.active = false;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#2a3a6b');
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
-    const key = new THREE.DirectionalLight('#fff2dc', 3); key.position.set(3, 6, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03;
-    const rim = new THREE.DirectionalLight('#7fc4ff', 1.6); rim.position.set(-5, 3, -4);
-    this.scene.add(key, rim, new THREE.HemisphereLight('#e8f1ff', '#8a6a4a', 1.5));
-    const k = new Kit();
-    k.box(16, 0.4, 7, '#c98a4e', 0, -2.3, 0, { round: 0.1 }); for (let i = 0; i < 6; i++) k.box(16, 0.02, 0.05, '#a86f3a', 0, -1.9, -3 + i * 1.15);
-    k.box(20, 9, 0.3, '#3a4d8a', 0, -2, -4.6); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) k.ball(0.06, '#2a3a6b', -5 + i * 2.5, 0.2 + j * 1.3, -4.4);
-    k.box(0.16, 1.6, 0.12, '#c8d0de', -4.6, 0.6, -4.3); k.torus(0.3, 0.11, '#c8d0de', -4.6, 2.4, -4.3, { arc: 4.7, r: [0, 0, -0.8] }); k.box(0.2, 1.5, 0.2, '#ff5d47', 4.6, 0.6, -4.3, { round: 0.06 }); k.box(0.8, 0.4, 0.3, '#c8d0de', 4.6, 2.0, -4.3, { round: 0.06 }); k.box(0.18, 1.7, 0.1, '#ffc83d', -3.4, 0.7, -4.3, { round: 0.04 }); k.box(0.12, 1.3, 0.12, '#22c58b', 3.5, 0.9, -4.3);
-    k.cyl(1.9, 2, 0.16, '#1b2747', 0, -1.9, 0, { seg: 40 }); k.cyl(1.75, 1.75, 0.05, '#ffc83d', 0, -1.74, 0, { seg: 40 }); k.cyl(1.62, 1.62, 0.06, '#25345f', 0, -1.74, 0, { seg: 40 });
+    this.scene.background = new THREE.Color('#1f2226'); light(this.scene, 0.45);
+    const key = new THREE.DirectionalLight('#fff2dc', 2.8); key.position.set(3, 6, 5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02;
+    const rim = new THREE.DirectionalLight('#c9dcec', 0.9); rim.position.set(-5, 3, -4); this.scene.add(key, rim);
+    const k = new Kit(); const o = { shade: false }; const st = { g: 'metal', shade: false }; const ch = { g: 'chrome', shade: false };
+    for (let i = 0; i < 7; i++) k.box(18, 0.4, 0.98, '#a7794c', 0, -2.3, -3.2 + i, { g: 'wood', shade: false }); k.box(22, 10, 0.3, '#a9a294', 0, -2, -4.8, { g: 'stucco', shade: false }); k.box(12.5, 4.2, 0.08, '#8a6a4a', 0, 0.0, -4.6, { g: 'wood', shade: false });
+    for (let i = 0; i < 25; i++) for (let j = 0; j < 8; j++) k.cyl(0.03, 0.03, 0.01, '#2a1f16', -6 + i * 0.5, 0.35 + j * 0.5, -4.555, { r: [Math.PI / 2, 0, 0], seg: 8, shade: false });
+    const spanner = (x, y, h) => { k.box(0.13, h, 0.05, '#b9bcc2', x, y, -4.48, ch); k.torus(0.15, 0.055, '#b9bcc2', x, y + h + 0.1, -4.48, { arc: 4.7, r: [0, 0, -0.8], ...ch }); k.torus(0.13, 0.05, '#b9bcc2', x, y - 0.1, -4.48, ch); }; for (let i = 0; i < 4; i++) spanner(-5.2 + i * 0.55, 1.5 + i * 0.16, 1.5 - i * 0.22);
+    for (let i = 0; i < 4; i++) { const x = 3.1 + i * 0.5; k.cyl(0.09, 0.075, 0.62, ['#8f2f2a', '#2f4a5c', '#b8923e', '#2f4a3c'][i], x, 2.4, -4.45, { seg: 18, ...o }); k.cyl(0.03, 0.03, 0.95 - i * 0.12, '#b9bcc2', x, 1.45 + i * 0.12, -4.45, { seg: 10, ...ch }); }
+    k.cyl(0.06, 0.075, 1.7, '#a7794c', 5.4, 0.9, -4.42, { seg: 16, g: 'wood', shade: false }); k.box(0.75, 0.28, 0.24, '#5f6468', 5.4, 2.5, -4.42, { round: 0.05, ...st });
+    k.box(1.5, 0.55, 0.8, '#8f2f2a', 4.9, -1.9, -2.9, { g: 'metal', round: 0.04, shade: false }); k.box(0.7, 0.06, 0.06, '#b9bcc2', 4.9, -1.2, -2.9, ch); k.cyl(0.32, 0.32, 0.75, '#5d7488', -5.0, -1.9, -2.7, { seg: 32, ...st }); for (let i = 0; i < 5; i++) k.cyl(0.02, 0.02, 0.9, '#c2902c', -5.0 + Math.cos(i * 1.3) * 0.16, -1.6, -2.7 + Math.sin(i * 1.3) * 0.16, { r: [Math.sin(i * 1.3) * 0.2, 0, -Math.cos(i * 1.3) * 0.2], seg: 8, ...o });
+    k.cyl(1.95, 2, 0.12, '#2a2d31', 0, -1.9, 0, { seg: 64, ...st }); k.cyl(1.85, 1.85, 0.05, '#1b1c1f', 0, -1.79, 0, { seg: 64, g: 'rubber', shade: false }); k.torus(1.88, 0.03, '#b9bcc2', 0, -1.76, 0, { r: [Math.PI / 2, 0, 0], seg: 64, rows: 8, ...ch });
     this.scene.add(k.build());
     this.bits = Array.from({ length: 50 }, () => { const m = new THREE.Mesh(this.bitGeo ||= new THREE.IcosahedronGeometry(0.09, 1), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 })); m.visible = false; m.userData = { life: 0, v: V() }; this.scene.add(m); return m; });
-    this.grimeMat = [new THREE.MeshStandardMaterial({ color: '#5a4228', roughness: 0.75 }), new THREE.MeshStandardMaterial({ color: '#7d4a22', roughness: 0.75 })];
-    this.boltMat = new THREE.MeshStandardMaterial({ color: '#ffc83d', roughness: 0.25, metalness: 0.5, emissive: '#ff9d1a', emissiveIntensity: 0.2 });
+    this.grimeMat = [new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 0.95 }), new THREE.MeshStandardMaterial({ color: '#5f3d22', roughness: 0.95 })];
+    this.boltMat = new THREE.MeshStandardMaterial({ color: '#e0ae3c', roughness: 0.28, metalness: 0.85, emissive: '#c9822a', emissiveIntensity: 0.18 });
     this.bind();
   }
 
   start(item, trend, done) {
-    this.item = item; this.done = done; this.trend = trend; this.active = true; this.step = 0; this.scores = [0, 0, 1, 1]; this.idle = 0; this.wrong = false; this.paint = null; this.hold = null; this.finished = false;
+    this.item = item; this.done = done; this.trend = trend; this.active = true; this.step = 0; this.scores = [0, 0, 1, 1]; this.idle = 0; this.wrong = false; this.paint = null; this.hold = null; this.finished = false; this.clean = this.wait = this.fitting = this.spin = 0;
     if (this.pivot) free(this.pivot);
     this.pivot = new THREE.Group(); this.model = makeItem(item.type, item.cond === 'rough' ? '#9a8f7c' : '#b9b2a2');
     const box = new THREE.Box3().setFromObject(this.model); const sph = box.getBoundingSphere(new THREE.Sphere()); const s = 1.62 / sph.radius;
@@ -96,7 +100,7 @@ export class FixGame {
       let spots = []; for (const flat of [0.13, 0.05, 0, 0]) { spots = surfacePoints(this.pivot, 3, facing, flat); if (apart(spots)) break; }
       this.bolts = spots.map(({ p, n }) => { const g = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 6).rotateX(Math.PI / 2), this.boltMat); h.position.z = 0.16; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10).rotateX(Math.PI / 2), this.boltMat); g.add(h, s); g.position.copy(p); g.quaternion.setFromUnitVectors(V(0, 0, 1), n); g.position.addScaledVector(n, 0.1); g.userData = { n, done: false, base: g.position.clone(), z0: 0.6 + Math.random() * 0.14 }; this.pivot.add(g); return g; });
       this.pivot.rotation.copy(save); this.boltScores = [];
-      if (!this.bolts.length) this.setStep(2);
+      if (!this.bolts.length) { this.scores[1] = 1; this.setStep(2); }
     }
     if (i === 2) {
       const t = ITEMS[this.item.type]; this.say('What is missing?', 'Look at the glowing shape, then pick the part that fits.');
@@ -184,12 +188,12 @@ export class FixGame {
 }
 
 // Small pictures of every model, rendered once at startup and used in the menus.
-export function renderThumbs(list) {
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping;
-  const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 400); const l = new THREE.DirectionalLight('#fff4e0', 3); l.position.set(3, 5, 6); scene.add(l, new THREE.HemisphereLight('#eaf3ff', '#a08a70', 1.6)); const out = {};
+export function renderThumbs(list, type = 'image/png') {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9;
+  const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 400); const l = new THREE.DirectionalLight('#fff4e0', 3); l.position.set(3, 5, 6); scene.add(l, new THREE.HemisphereLight('#eaf3ff', '#a08a70', 0.5)); scene.environment = studio(r); const out = {};
   for (const [id, make, ry = -0.5, rx = 0.32, fit = 1] of list) {
-    const o = make(); const p = new THREE.Group(); p.add(o); p.rotation.set(0, ry, 0); scene.add(p); const s = new THREE.Box3().setFromObject(p).getBoundingSphere(new THREE.Sphere()); const d = (s.radius * fit) / Math.sin((13 * Math.PI) / 180);
-    cam.position.set(s.center.x, s.center.y + Math.sin(rx) * d, s.center.z + Math.cos(rx) * d); cam.lookAt(s.center); r.render(scene, cam); out[id] = r.domElement.toDataURL('image/png'); free(p);
+    const o = make(); const p = new THREE.Group(); p.add(o); p.rotation.set(0, ry, 0); scene.add(p); const s = (o.userData.frame || new THREE.Box3().setFromObject(p)).getBoundingSphere(new THREE.Sphere()); const d = (s.radius * fit) / Math.sin((13 * Math.PI) / 180);
+    cam.position.set(s.center.x, s.center.y + Math.sin(rx) * d, s.center.z + Math.cos(rx) * d); cam.lookAt(s.center); r.render(scene, cam); out[id] = r.domElement.toDataURL(type, 0.9); free(p);
   }
   r.dispose(); r.forceContextLoss(); return out;
 }

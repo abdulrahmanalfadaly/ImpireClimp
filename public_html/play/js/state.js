@@ -106,6 +106,16 @@ export class Game {
     this.changed();
     return res;
   }
+  // Pays back cash that a losing sale pushed below zero: savings first, then the loan.
+  cover() {
+    const s = this.s;
+    if (s.cash >= 0) return;
+    const owed = -s.cash;
+    const saved = Math.min(s.savings, owed);
+    s.cash = 0;
+    s.savings = cents(s.savings - saved);
+    s.loan = cents(s.loan + owed - saved);
+  }
   bizValue(id) {
     const b = this.s.biz[id];
     if (!b) return 0;
@@ -331,7 +341,9 @@ export class Game {
   }
   tick(min) {
     const s = this.s;
-    s.minute = Math.min(DAY_END, s.minute + min);
+    min = Math.min(min, DAY_END - s.minute); // the shops are shut once the day is over
+    if (min <= 0) return;
+    s.minute += min;
     for (const id in s.biz) {
       const b = s.biz[id];
       if (!b.open) continue;
@@ -350,7 +362,7 @@ export class Game {
       b.supplies = cents(b.supplies + cost);
       this.book('in', 'shops', sale);
       this.book('out', 'supplies', cost);
-      if (b.manager) s.cash = cents(s.cash + sale - cost);
+      if (b.manager) { s.cash = cents(s.cash + sale - cost); this.cover(); }
       else b.till = cents(b.till + sale - cost);
       this.emit('sale', { id, n, amount: sale });
       this.changed(true);
@@ -383,7 +395,8 @@ export class Game {
   perkChoices() {
     const left = Object.keys(PERKS).filter((k) => !this.has(k));
     const at = (this.s.perks.length * 5 + this.s.player?.name.length || 0) % Math.max(1, left.length);
-    return [0, 1, 2].map((i) => left[(at + i * 4) % left.length]).filter((k, i, a) => k && a.indexOf(k) === i);
+    const gap = Math.max(1, Math.floor(left.length / 3));
+    return [0, 1, 2].map((i) => left[(at + i * gap) % left.length]).filter((k, i, a) => k && a.indexOf(k) === i);
   }
   takePerk(id) {
     if (!this.s.picks || this.has(id) || !PERKS[id]) return false;
@@ -651,6 +664,7 @@ export class Game {
     for (const id in s.biz) {
       const b = s.biz[id];
       if (b.till > 0) this.collect(id);
+      else if (b.till < 0) { s.cash = cents(s.cash + b.till); b.till = 0; this.cover(); }
       if (!b.open) continue;
       const wage = b.manager ? b.wage : 0;
       if (wage) this.bill(wage, 'wages');
@@ -664,7 +678,7 @@ export class Game {
     this.bill(this.rank().living, 'living');
     if (s.rides.includes('car')) this.bill(RIDES.car.upkeep, 'treats');
     if (s.pet && PETS[s.pet].food) this.bill(PETS[s.pet].food, 'pet');
-    for (const sub of s.subs) this.bill(sub.cost, 'subs');
+    for (const sub of s.subs) if (!(sub.from > s.day)) this.bill(sub.cost, 'subs');
     if (s.insured > 0) s.insured--;
 
     let interestPaid = 0;

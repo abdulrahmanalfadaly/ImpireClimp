@@ -1,0 +1,104 @@
+// A tiny model builder. Everything in the city is made of simple shapes merged into one mesh per object,
+// which keeps the art style consistent and the number of draw calls low enough for phones.
+import * as THREE from 'three';
+import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from '../../vendor/RoundedBoxGeometry.js';
+
+const M = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const E = new THREE.Euler();
+const V = (a) => new THREE.Vector3(...a);
+const GRIME = new THREE.Color('#8b8478');
+
+export const mats = {
+  solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02 }),
+  shiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35 }),
+  winA: new THREE.MeshStandardMaterial({ color: '#7fb4d6', roughness: 0.18, metalness: 0.3, emissive: '#ffb84d', emissiveIntensity: 0 }),
+  winB: new THREE.MeshStandardMaterial({ color: '#6b9cc0', roughness: 0.18, metalness: 0.3, emissive: '#ffd9a0', emissiveIntensity: 0 }),
+  neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
+};
+
+export class Kit {
+  constructor(grime = 0) {
+    this.parts = {};
+    this.grime = grime;
+  }
+  add(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], g = 'solid', clean = false } = {}) {
+    let geom = geo.index ? geo.toNonIndexed() : geo.clone();
+    geom.deleteAttribute('uv');
+    geom.applyMatrix4(M.compose(V(p), Q.setFromEuler(E.set(...r)), V(s)));
+    const c = new THREE.Color(color);
+    if (this.grime && !clean) {
+      const l = c.getHSL({}).l;
+      c.lerp(GRIME.clone().multiplyScalar(0.45 + l * 0.8), this.grime * 0.72);
+    }
+    const n = geom.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    (this.parts[g] ||= []).push(geom);
+    return this;
+  }
+  // Boxes are placed by the centre of their base, which makes stacking things easy.
+  box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
+    const geo = o.round ? new RoundedBoxGeometry(w, h, d, o.seg || 2, Math.min(o.round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
+    return this.add(geo, color, { ...o, p: [x, y + h / 2, z] });
+  }
+  cyl(rt, rb, h, color, x = 0, y = 0, z = 0, o = {}) {
+    return this.add(new THREE.CylinderGeometry(rt, rb, h, o.seg || 16), color, { ...o, p: [x, y + h / 2, z] });
+  }
+  ball(r, color, x = 0, y = 0, z = 0, o = {}) {
+    return this.add(new THREE.SphereGeometry(r, o.seg || 16, o.rows || 12), color, { ...o, p: [x, y, z] });
+  }
+  rock(r, color, x = 0, y = 0, z = 0, o = {}) {
+    return this.add(new THREE.IcosahedronGeometry(r, o.detail || 0), color, { ...o, p: [x, y, z] });
+  }
+  torus(r, t, color, x = 0, y = 0, z = 0, o = {}) {
+    return this.add(new THREE.TorusGeometry(r, t, o.rows || 8, o.seg || 24, o.arc || Math.PI * 2), color, { ...o, p: [x, y, z] });
+  }
+  window(w, h, x, y, z, o = {}) {
+    if (o.frame !== false) this.box(w + 0.24, h + 0.24, 0.14, o.frame || '#ffffff', x, y - 0.12, z);
+    return this.add(new THREE.BoxGeometry(w, h, 0.1), '#ffffff', { p: [x, y + h / 2, z + 0.06], g: o.g || (Math.random() < 0.65 ? 'winA' : 'winB') });
+  }
+  build({ shadow = true, materials = {} } = {}) {
+    const group = new THREE.Group();
+    for (const g in this.parts) {
+      const mesh = new THREE.Mesh(mergeGeometries(this.parts[g]), materials[g] || mats[g]);
+      this.parts[g].forEach((x) => x.dispose());
+      mesh.castShadow = shadow && g !== 'neon';
+      mesh.receiveShadow = shadow && g !== 'neon';
+      group.add(mesh);
+    }
+    return group;
+  }
+}
+
+export function free(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.userData.ownMaterial) { o.material.map?.dispose(); o.material.dispose(); }
+  });
+  obj.removeFromParent();
+}
+
+// Painted lettering on a flat board.
+export function sign(text, { w = 6, h = 1.4, bg = null, fg = '#ffffff', font = 'Lilita One', glow = false } = {}) {
+  const c = document.createElement('canvas');
+  const px = 96;
+  c.width = Math.round(w * px); c.height = Math.round(h * px);
+  const x = c.getContext('2d');
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+  let size = c.height * 0.72;
+  x.font = `${size}px "${font}"`;
+  const tw = x.measureText(text).width;
+  if (tw > c.width * 0.9) { size *= (c.width * 0.9) / tw; x.font = `${size}px "${font}"`; }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = fg;
+  x.fillText(text, c.width / 2, c.height / 2 + size * 0.04);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const Mat = glow ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new Mat({ map, transparent: !bg }));
+  mesh.userData.ownMaterial = true;
+  return mesh;
+}
