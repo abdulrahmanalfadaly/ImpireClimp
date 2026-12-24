@@ -6,6 +6,7 @@ import { makePlace2, makeProject, PLACES2 } from './places2.js';
 import { makePet, makeFish } from './pets.js';
 import { makeFurniture } from './furniture.js';
 import { makeIngredient } from './jobs.js';
+import { workThing, WORK_PICS } from './net/work-things.js';
 import { INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.js';
 import { BIZ_ORDER, ITEMS, PART_NAMES, RIDES, PAINTS } from './data.js';
 
@@ -24,6 +25,7 @@ const recipes = () => {
     ...Object.keys(PLACES2).map((id) => [`place-${id}`, () => makePlace2(id), id === 'pier' ? -0.9 : -0.45, 0.34, id === 'site' ? 0.95 : 0.9]), ...Object.keys(PROJECTS).map((id) => [`place-${id}`, () => makeProject(id), -0.45, 0.34, 0.9]),
     ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
     ...Object.keys(STYLE).map((id, i) => [`style-${id}`, () => { const p = bust({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i]], hair: ['beanie', 'flower', 'helmet', 'crown', 'phones'].includes(id) ? 'short' : LOOKS[i % 8].hair, extras: [id] })(); return p; }, STYLE[id].slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, 0.95]),
+    ...Object.keys(WORK_PICS).map((id) => [`work-${id}`, () => workThing(WORK_PICS[id]), -0.5, 0.45, 0.85]),
     ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]),
   ];
 };

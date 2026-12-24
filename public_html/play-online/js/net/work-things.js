@@ -1,0 +1,31 @@
+// Everything you carry or make in Work Town.
+import * as THREE from 'three';
+import { Kit } from '../kit.js';
+
+const PI = Math.PI; const GOLD = '#ffc83d'; const TOP = { cheese: '#ffd75e', pep: '#d6402b', mush: '#b08a63' };
+const pie = (k, top, y = 0, burnt = false) => { k.cyl(0.62, 0.58, 0.12, burnt ? '#2c2422' : '#e2a45c', 0, y, 0, { seg: 24 }); k.cyl(0.52, 0.52, 0.04, burnt ? '#1c1615' : '#ffd75e', 0, y + 0.11, 0, { seg: 24 }); if (burnt) return; if (top === 'cheese') { for (let i = 0; i < 7; i++) k.cyl(0.07, 0.07, 0.03, '#fff0ac', Math.cos(i * 2.4) * 0.09 * (i ** 0.8), y + 0.14, Math.sin(i * 2.4) * 0.09 * (i ** 0.8), { seg: 8 }); } else for (let i = 0; i < 7; i++) { const a = (i / 6) * PI * 2; const r = i === 6 ? 0 : 0.33; k.cyl(0.115, 0.115, 0.045, TOP[top], Math.cos(a) * r, y + 0.14, Math.sin(a) * r, { seg: 12 }); if (top === 'mush') k.box(0.06, 0.03, 0.17, '#f3e6d0', Math.cos(a) * r, y + 0.18, Math.sin(a) * r); } };
+const wheel = (k, x, y, z, r = 0.2) => { k.cyl(r, r, 0.16, '#20222b', x, y - 0.08 + 0.08, z, { r: [0, 0, PI / 2], seg: 16 }); k.cyl(r * 0.5, r * 0.5, 0.18, GOLD, x, y - 0.01 + 0.0, z, { r: [0, 0, PI / 2], seg: 10 }); };
+const CROP = {
+  carrot: (k, x = 0, y = 0, z = 0, s = 1) => { k.add(new THREE.ConeGeometry(0.16 * s, 0.55 * s, 10), '#ff8a2b', { p: [x, y + 0.24 * s, z], r: [PI, 0, 0] }); for (const a of [-0.3, 0, 0.3]) k.box(0.05 * s, 0.32 * s, 0.05 * s, '#3fa35b', x + a * 0.3 * s, y + 0.5 * s, z, { r: [0, 0, -a] }); },
+  pumpkin: (k, x = 0, y = 0, z = 0, s = 1) => { for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.ball(0.22 * s, i % 2 ? '#ff8f1f' : '#f27a10', x + Math.cos(a) * 0.13 * s, y + 0.22 * s, z + Math.sin(a) * 0.13 * s, { s: [1, 0.9, 1], seg: 10, rows: 8 }); } k.cyl(0.04 * s, 0.05 * s, 0.16 * s, '#3b8a4c', x, y + 0.38 * s, z, { seg: 6 }); },
+  berry: (k, x = 0, y = 0, z = 0, s = 1) => { for (const [a, b] of [[-0.14, 0], [0.14, 0.06], [0, -0.12]]) { k.ball(0.14 * s, '#ec2f4b', x + a * s, y + 0.15 * s, z + b * s, { s: [1, 1.2, 1], seg: 10, rows: 8 }); k.cyl(0.09 * s, 0.03 * s, 0.05 * s, '#3fa35b', x + a * s, y + 0.29 * s, z + b * s, { seg: 6 }); } },
+};
+const TOY = {
+  car: (k) => { k.box(0.5, 0.24, 0.95, '#ff5d47', 0, 0.12, 0, { round: 0.08, g: 'shiny' }); k.box(0.42, 0.22, 0.45, '#cfe9ff', 0, 0.34, -0.05, { round: 0.07 }); for (const x of [-0.27, 0.27]) for (const z of [-0.3, 0.3]) wheel(k, x, 0.15, z, 0.15); },
+  robot: (k) => { k.box(0.5, 0.46, 0.36, '#2e9bff', 0, 0.22, 0, { round: 0.08 }); k.box(0.42, 0.34, 0.34, '#cfd9ea', 0, 0.7, 0, { round: 0.08 }); for (const s of [-1, 1]) { k.box(0.08, 0.08, 0.04, GOLD, s * 0.1, 0.84, 0.18, { g: 'neon' }); k.box(0.12, 0.36, 0.14, '#cfd9ea', s * 0.33, 0.28, 0, { round: 0.04 }); k.box(0.16, 0.22, 0.22, '#1b2747', s * 0.13, 0, 0.03, { round: 0.04 }); } k.cyl(0.02, 0.02, 0.14, '#1b2747', 0, 1.02, 0, { seg: 6 }); k.ball(0.06, '#ff5d47', 0, 1.18, 0); },
+  train: (k) => { k.box(0.44, 0.22, 1, '#22c58b', 0, 0.18, 0, { round: 0.05 }); k.cyl(0.19, 0.19, 0.55, '#22c58b', 0, 0.3, 0.2, { r: [PI / 2, 0, 0], seg: 16 }); k.box(0.46, 0.46, 0.36, GOLD, 0, 0.38, -0.3, { round: 0.05 }); k.cyl(0.1, 0.06, 0.24, '#1b2747', 0, 0.6, 0.34, { seg: 10 }); for (const x of [-0.25, 0.25]) for (const z of [-0.32, 0, 0.32]) wheel(k, x, 0.14, z, 0.13); },
+  ufo: (k) => { k.cyl(0.58, 0.32, 0.18, '#8b5cf6', 0, 0.14, 0, { seg: 24, g: 'shiny' }); k.ball(0.28, '#9ff3ff', 0, 0.34, 0, { s: [1, 0.9, 1] }); for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; k.ball(0.06, i % 2 ? GOLD : '#ff4fa3', Math.cos(a) * 0.5, 0.26, Math.sin(a) * 0.5, { g: 'neon', seg: 6, rows: 5 }); } },
+};
+export const cropIn = (k, kind, x, y, z, s) => CROP[kind](k, x, y, z, s);
+const MAKE = {
+  dough: (k) => { k.ball(0.42, '#f3dcae', 0, 0.26, 0, { s: [1, 0.62, 1] }); }, raw: (k, a) => pie(k, a), hot: (k, a) => pie(k, a), burnt: (k) => pie(k, '', 0, true),
+  box: (k) => { k.box(0.72, 0.5, 0.5, '#59a7ff', 0, 0.05, 0, { round: 0.08 }); for (const x of [-0.18, 0.18]) k.cyl(0.11, 0.11, 0.1, '#59a7ff', x, 0.54, 0, { seg: 12 }); }, wheel: (k) => { wheel(k, -0.18, 0.3, 0, 0.3); wheel(k, 0.2, 0.3, 0, 0.3); }, paint: (k) => { k.cyl(0.28, 0.28, 0.46, '#ffffff', 0, 0, 0, { seg: 18 }); k.cyl(0.285, 0.285, 0.2, '#ff4fa3', 0, 0.12, 0, { seg: 18 }); k.cyl(0.24, 0.24, 0.04, '#ff4fa3', 0, 0.46, 0, { seg: 18 }); k.torus(0.26, 0.02, '#8b93a8', 0, 0.46, 0, { arc: PI, seg: 14 }); },
+  cell: (k) => { k.cyl(0.2, 0.2, 0.55, '#22c58b', 0, 0, 0, { seg: 16 }); k.cyl(0.205, 0.205, 0.16, '#1b2747', 0, 0.4, 0, { seg: 16 }); k.cyl(0.08, 0.08, 0.1, GOLD, 0, 0.56, 0, { seg: 10 }); }, toy: (k, a) => TOY[a](k),
+  seed: (k) => { k.box(0.5, 0.6, 0.26, '#c98a4e', 0, 0, 0, { round: 0.1, seg: 3 }); k.box(0.3, 0.26, 0.02, '#fff3df', 0, 0.16, 0.13); CROP.carrot(k, 0, 0.16, 0.16, 0.4); }, water: (k) => { k.cyl(0.34, 0.24, 0.42, '#8b93a8', 0, 0, 0, { seg: 18 }); k.cyl(0.31, 0.31, 0.04, '#38b6ff', 0, 0.38, 0, { seg: 18 }); k.torus(0.32, 0.02, '#59617c', 0, 0.42, 0, { arc: PI, seg: 16 }); },
+  crop: (k, a) => { k.cyl(0.42, 0.32, 0.3, '#c98a4e', 0, 0, 0, { seg: 16 }); ['carrot', 'pumpkin', 'berry'].slice(0, +a).forEach((c, i) => CROP[c](k, -0.18 + i * 0.18, 0.22, (i % 2) * 0.16 - 0.06, 0.75)); },
+  cat: (k) => { const c = '#ff9d4a'; k.box(0.36, 0.34, 0.56, c, 0, 0.12, 0, { round: 0.14, seg: 3 }); k.box(0.42, 0.36, 0.34, c, 0, 0.36, 0.3, { round: 0.12, seg: 3 }); for (const s of [-1, 1]) { k.add(new THREE.ConeGeometry(0.09, 0.16, 4), c, { p: [s * 0.13, 0.78, 0.3] }); k.ball(0.04, '#14121c', s * 0.1, 0.56, 0.47); for (const z of [-0.18, 0.18]) k.box(0.1, 0.16, 0.1, '#ffffff', s * 0.12, 0, z); } k.ball(0.03, '#ff7eb6', 0, 0.5, 0.48); k.box(0.08, 0.5, 0.08, c, 0, 0.3, -0.32, { r: [-0.4, 0, 0], round: 0.03 }); },
+};
+const kept = {};
+// A thing to show, by its name in the rules, such as "hot:cheese". Copies share their shapes, so they cost very little.
+export function workThing(name) { if (!kept[name]) { const [kind, a] = name.split(':'); const k = new Kit(); MAKE[kind](k, a); kept[name] = k.build(); } return kept[name].clone(); }
+export const WORK_PICS = { pizza: 'hot:pep', toys: 'toy:robot', farm: 'crop:3', fire: 'water:1', cheese: 'hot:cheese', pep: 'hot:pep', mush: 'hot:mush', box: 'box', wheel: 'wheel', paint: 'paint', cell: 'cell' };
