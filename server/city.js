@@ -12,6 +12,7 @@ import { has, pick, rand, no, amt, near } from './tools.js';
 import { PARTS } from './parts/index.js';
 import { parcel } from './parts/square.js';
 import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
+import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js';
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
@@ -243,7 +244,7 @@ export class City {
   // A shift somebody took but never finished goes back on the sign.
   dropShift(r) { const j = r.tmp.job; if (j?.hire && j.day === this.day) { const h = this.shops[j.id].help; if (h) { h.left = Math.min(h.n, h.left + 1); this.fresh.city = true; } } r.tmp.job = null; }
 
-  grew(r, p, x) { if (!x.stage) return; this.send(r.id, { t: 'fx', type: 'grown', data: { name: p.name, stage: x.stage, value: petValue(p) } }); if (x.stage === 3) this.news('paw', `${r.s.player.name} raised ${p.name} into a star pet`, r.id); this.fresh.people = true; }
+  grew(r, p, x) { if (x.hatched) { const f = PETS[p.kind]; this.send(r.id, { t: 'fx', type: 'hatched', data: { name: p.name, kind: p.kind, value: petValue(p) } }); this.news('paw', `${r.s.player.name}'s egg opened: ${f.rarity === 'uncommon' ? 'an' : 'a'} ${f.rarity} ${f.kind.toLowerCase()}!`, r.id); this.fresh.people = true; return; } if (!x.stage) return; this.send(r.id, { t: 'fx', type: 'grown', data: { name: p.name, stage: x.stage, value: petValue(p) } }); if (x.stage === 3) this.news('paw', `${r.s.player.name} raised ${p.name} into a star pet`, r.id); this.fresh.people = true; }
 
   // ---- trading ----
   tradeOf(id) { for (const t of this.trades.values()) if (t.a === id || t.b === id) return t; return null; }
@@ -370,10 +371,10 @@ const ACTIONS = {
     c.code = code(6); c.all({ t: 'invite', code: c.code }); c.note({ kind: 'removed', by: r.id, who: id }); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name };
   },
   letBack(c, r, id) { const o = has(c.people, id) && c.people[id]; if (!o?.out) return no('They are not on the list.'); o.out = null; c.note({ kind: 'let back', by: r.id, who: id }); for (const p of PARTS) p.back?.(c, o); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name }; },
-  adopt(c, r, id) { if (!has(PETS, id)) return no('No such pet.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
+  adopt(c, r, id) { if (!has(PETS, id) || !forSale(id, c.now())) return no('That pet is not for sale right now.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
-  namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
+  namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p || isEgg(p.kind)) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
   buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },

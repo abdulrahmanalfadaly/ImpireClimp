@@ -5,6 +5,8 @@ import { Home } from '../home.js';
 import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { FURNITURE } from '../content.js';
+import { posePet } from '../pets.js';
+import { makePal } from './others.js';
 import { buildHouse, buildYard, OUT, PADS, gardenSpot, HOUSE_SIZE } from '../garden.js';
 import { PLOTS, plotAt, plotName, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, GARDEN, gardenFits, charm } from './homes-rules.js';
 
@@ -56,9 +58,17 @@ export class Homes {
     g.position.set(p.x, 0.02, p.z); this.world.scene.add(g); this.built[id] = { g, p, sig: JSON.stringify([h.name, h.size, h.wall, h.roof, h.door, h.garden, h.likes]) };
   }
   balloons() { const id = this.data.open?.id; const h = id && this.data.list.find((x) => x.id === id); if (this.party && this.party.id !== h?.plot) { free(this.party.g); this.party = null; } if (!h || this.party) return; const k = new Kit(); const c = ['#ff5d47', '#ffc83d', '#22c58b', '#2e9bff', '#8b5cf6', '#ff7eb6']; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (1.6 + (i % 3) * 0.45); const y = 2.6 + (i % 2) * 0.7 + i * 0.12; k.ball(0.38, c[(i + (s > 0 ? 3 : 0)) % 6], x, y, 10.3 + (i % 2) * 0.3, { s: [1, 1.2, 1], seg: 10, rows: 8, g: 'shiny' }); k.cyl(0.015, 0.015, y - 1, '#ffffff', (x + s * 1.3) / 2, 1, 10.3, { seg: 4, r: [0, 0, -(x - s * 1.3) * 0.4] }); } const g = k.build({ shadow: false }); const p = plotAt(h.plot); g.position.set(p.x, 0, p.z); this.world.scene.add(g); this.party = { id: h.plot, g }; }
-  update() {
+  // Pets that stay at home walk around in the garden, between the things that stand there.
+  pen(b, h, f, dt) {
+    const close = Math.hypot(b.p.x - f.x, b.p.z + 6 - f.z) < 42; const sig = close && h?.pets?.length ? JSON.stringify([h.pets, h.garden]) : ''; if (b.pen !== sig) { b.pals?.forEach((q) => free(q.m)); b.pals = []; b.pen = sig; if (sig) { const boxes = h.garden.filter((it) => !(it.id in PADS)).map(gardenSpot); b.ok = (x, z) => !boxes.some((q) => Math.abs(x - q.x) < q.a / 2 + 0.35 && Math.abs(z - q.z) < q.b / 2 + 0.35); b.pals = h.pets.map(([kind, stage], i) => { const m = makePal(kind, stage); m.position.set((i % 2 ? -0.5 : 0.5), 0.1, 4.6 + i * 1.3); b.g.add(m); return { m, wait: i, to: null, v: 0 }; }); } }
+    if (!sig) return; for (const q of b.pals) {
+      const p = q.m.position; if (!q.to) { q.wait -= dt; if (q.wait < 0) { const x = -5.6 + Math.random() * 11.2; const z = 4.4 + Math.random() * 5; const n = Math.ceil(Math.hypot(x - p.x, z - p.z) / 0.4); let ok = true; for (let i = 1; i <= n && ok; i++) ok = b.ok(p.x + ((x - p.x) * i) / n, p.z + ((z - p.z) * i) / n); if (ok) q.to = [x, z]; else q.wait = 0.2; } }
+      let v = 0; if (q.to) { const dx = q.to[0] - p.x; const dz = q.to[1] - p.z; const d = Math.hypot(dx, dz); if (d < 0.1) { q.to = null; q.wait = 1 + Math.random() * 4; } else { v = 1.5; p.x += (dx / d) * Math.min(d, v * dt); p.z += (dz / d) * Math.min(d, v * dt); q.m.rotation.y = Math.atan2(dx, dz); } } posePet(q.m, this.world.t + q.m.id, v);
+    }
+  }
+  update(dt) {
     // Building a house takes a moment, so only one is built each frame, the closest first.
-    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } for (const id in this.built) { const { g, p } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
+    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } for (const id in this.built) { const { g, p } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
   }
   near(x, z) {
     let best = null; for (const p of PLOTS) { const h = this.house(p.id); const own = h?.id === this.me.id; if (h && Math.abs(x - p.x) < 1.7 && z > p.z + 3.4 && z < p.z + 9.4) return { d: 0, id: `door-${p.id}`, label: own ? 'Go inside' : `Go inside ${esc(h.name)}'s house`, go: () => (own ? this.hooks.home() : this.ui.visit(h.id)) }; const [gx, gz] = gateOf(p); const d = Math.hypot(gx - x, gz - z); if (d < 2.7 && (!best || d < best.d)) best = { d, id: `plot-${p.id}`, label: own ? 'Your house' : h ? `${esc(h.name)}'s house` : `Look at ${plotName(p)}`, go: () => this.open(p.id) }; } return best;

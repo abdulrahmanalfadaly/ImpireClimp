@@ -8,5 +8,6 @@
 //   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
 import homes from './homes.js';
 import square from './square.js';
+import pets from './pets.js';
 
-export const PARTS = [homes, square];
+export const PARTS = [homes, square, pets];

@@ -24,7 +24,7 @@ export function poseEmote(person, e, t) {
   if (e.e === 'cheer') person.position.y += Math.abs(Math.sin(t * 9)) * 0.42 * end; else if (e.e === 'dance') { person.position.y += Math.abs(Math.sin(t * 8)) * 0.14 * end; person.rotation.y = Math.sin(t * 5) * 0.8 * end; person.rotation.z = Math.sin(t * 8) * 0.13 * end; } else if (e.e === 'spin') { person.rotation.y = (t * 9 % (PI * 2)) * end; person.position.y += 0.15 * end; } else if (e.e === 'laugh') person.rotation.x = Math.sin(t * 18) * 0.06 * end - 0.08 * end; else person.rotation.z = Math.sin(t * 9) * 0.1 * end;
 }
 // Babies have big heads, and a star pet wears a gold ring of light.
-export function growPal(o, stage) { o.scale.setScalar(PET_STAGES[stage][2]); if (stage < 2) o.userData.head.scale.setScalar(stage ? 1.1 : 1.28); if (stage === 3) { const k = new Kit(); k.torus(0.2, 0.035, '#ffc83d', 0, 0, 0, { r: [PI / 2, 0, 0], g: 'neon' }); const h = k.build({ shadow: false }); h.position.set(0, 0.52, 0); o.userData.head.add(h); } return o; }
+export function growPal(o, stage) { o.scale.setScalar(PET_STAGES[stage][2]); if (stage < 2) o.userData.head.scale.setScalar(stage ? 1.1 : 1.28); if (stage >= 3) { const k = new Kit(); k.torus(0.2, 0.035, '#ffc83d', 0, 0, 0, { r: [PI / 2, 0, 0], g: 'neon' }); if (stage === 4) for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; k.rock(i % 2 ? 0.05 : 0.075, ['#ff7eb6', '#9ff3ff', '#ffe27a', '#b79bff', '#9dff7a'][i % 5], Math.cos(a) * 0.62, -0.3 + Math.sin(i * 2.4) * 0.34, Math.sin(a) * 0.62, { g: 'neon' }); } const h = k.build({ shadow: false }); h.position.set(0, 0.52, 0); o.userData.head.add(h); } return o; }
 
 // A stand, with the owner's name and hearts on the front.
 function buildStand(name, hearts) {

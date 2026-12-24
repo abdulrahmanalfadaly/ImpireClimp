@@ -6,9 +6,10 @@
 //   pins()          what it adds to the map
 import { Homes } from './homes.js';
 import { Square } from './square.js';
+import { Pals } from './pals.js';
 
 export class Areas {
-  constructor(ctx) { this.all = [new Homes(ctx), new Square(ctx)]; }
+  constructor(ctx) { this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx)]; }
   get(name) { return this.all.find((a) => a.name === name); }
   part(name, data) { for (const a of this.all) if (a.name === name) a.set(data); }
   // The shared city changed: shops, prices and what is for sale.

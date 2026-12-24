@@ -1,6 +1,7 @@
 // Pets that follow you, fish you can catch, and the things you can wear.
 import * as THREE from 'three';
 import { Kit } from './kit.js';
+import { MORE } from './pets2.js';
 
 const PI = Math.PI; const GOLD = '#ffc83d';
 export function makePet(id) {
@@ -12,6 +13,7 @@ export function makePet(id) {
   if (id === 'duck') { const c = '#ffd94a'; b.ball(0.3, c, 0, 0.36, -0.02, { s: [0.9, 0.85, 1.15] }); for (const s of [-1, 1]) b.ball(0.18, '#f5c21f', s * 0.24, 0.38, -0.05, { s: [0.4, 0.7, 1.1] }); b.add(new THREE.ConeGeometry(0.13, 0.26, 6), c, { p: [0, 0.48, -0.34], r: [-1.1, 0, 0] }); h.ball(0.21, c, 0, 0.02, 0); h.box(0.2, 0.06, 0.18, '#ff8a1f', 0, -0.04, 0.22, { round: 0.03 }); eyes(0.07, 0.17, 0.1, 0.035); h.box(0.32, 0.08, 0.3, '#ffffff', 0, 0.17, 0, { round: 0.03 }); h.box(0.26, 0.07, 0.24, '#1b2747', 0, 0.24, 0, { round: 0.03 }); legC = '#ff8a1f'; legs = 2; headAt = [0, 0.72, 0.16]; }
   if (id === 'fox') { const c = '#ff7a2e'; b.box(0.32, 0.32, 0.64, c, 0, 0.26, 0, { round: 0.14, seg: 3 }); b.box(0.2, 0.26, 0.12, '#ffffff', 0, 0.27, 0.27, { round: 0.05 }); h.box(0.44, 0.34, 0.32, c, 0, -0.12, 0, { round: 0.13, seg: 3 }); h.add(new THREE.ConeGeometry(0.13, 0.32, 8), '#ffffff', { p: [0, -0.04, 0.26], r: [PI / 2, 0, 0] }); h.ball(0.04, '#1c1a24', 0, -0.02, 0.42); for (const s of [-1, 1]) { h.add(new THREE.ConeGeometry(0.11, 0.26, 4), c, { p: [s * 0.15, 0.32, 0] }); h.add(new THREE.ConeGeometry(0.06, 0.14, 4), '#30202a', { p: [s * 0.15, 0.31, 0.05] }); } eyes(0.08, 0.16, 0.12); t.ball(0.17, c, 0, 0.24, 0, { s: [1, 1.7, 1] }); t.ball(0.12, '#ffffff', 0, 0.48, 0, { s: [1, 1.2, 1] }); tail = [0, 0.46, -0.32]; legC = '#30202a'; }
   if (id === 'robo') { const c = '#e4eaf5'; b.box(0.36, 0.32, 0.62, c, 0, 0.26, 0, { round: 0.07, g: 'shiny' }); b.box(0.38, 0.06, 0.64, '#38e8ff', 0, 0.38, 0, { g: 'neon' }); h.box(0.42, 0.34, 0.34, c, 0, -0.12, 0, { round: 0.08, g: 'shiny' }); h.box(0.34, 0.16, 0.05, '#10131f', 0, 0, 0.16, { round: 0.03 }); for (const s of [-1, 1]) { h.box(0.08, 0.08, 0.03, '#38e8ff', s * 0.08, 0.04, 0.18, { g: 'neon' }); h.box(0.07, 0.2, 0.1, '#8b98b5', s * 0.23, 0.05, 0, { round: 0.03 }); } h.cyl(0.015, 0.015, 0.2, '#8b98b5', 0, 0.2, 0); h.ball(0.05, '#ff5d47', 0, 0.43, 0, { g: 'neon' }); t.cyl(0.03, 0.03, 0.3, '#8b98b5', 0, 0, 0); t.ball(0.06, '#38e8ff', 0, 0.33, 0, { g: 'neon' }); tail = [0, 0.5, -0.3]; legC = '#8b98b5'; }
+  if (MORE[id]) ({ legC = legC, legs = legs, tail = null, headAt = headAt } = MORE[id](b, h, t, eyes));
   const body = b.build(); const head = h.build(); head.position.set(...headAt); root.add(body, head);
   const L = []; for (let i = 0; i < legs; i++) { const k = new Kit(); k.box(0.11, 0.26, 0.11, legC, 0, -0.26, 0, { round: 0.04 }); if (legs === 2) k.box(0.18, 0.04, 0.22, legC, 0, -0.27, 0.05, { round: 0.02 }); const g = k.build(); g.position.set((i % 2 ? 1 : -1) * 0.12, 0.27, legs === 2 ? 0 : i < 2 ? 0.2 : -0.2); root.add(g); L.push(g); }
   let tl = null; if (tail) { tl = t.build(); tl.position.set(...tail); tl.rotation.x = -0.6; root.add(tl); }

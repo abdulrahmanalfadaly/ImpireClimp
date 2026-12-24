@@ -3,6 +3,7 @@
 import { Game, nice, fmt } from '../state.js';
 import { RIDES, DAY_START, DAY_END, BIZ, BIZ_ORDER, LEVELS, ITEMS, CONDITIONS, FLOORS, PAINTS } from '../data.js';
 import { VALUES } from './values.js';
+import { isEgg, hatch, HATCH } from './pets-rules.js';
 import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { MISSIONS } from '../missions.js';
 import { HOUSES, charm, houseWorth } from './homes-rules.js';
@@ -84,7 +85,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], ...pickKeys(save, ['house', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, ...pickKeys(save, ['house', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -122,7 +123,7 @@ export class Resident extends Game {
   adopt(kind) { const s = this.s; if (s.pals.length >= PET_MAX || !this.spend(PETS[kind].cost, 'pet')) return null; const p = { uid: ++s.uid, kind, name: PETS[kind].name, xp: 0, did: {} }; s.pals.push(p); s.pal = p.uid; this.syncPets(); return p; }
   syncPets() { const s = this.s; if (!s.pals.some((p) => p.uid === s.pal)) s.pal = null; s.pet = s.pals.find((p) => p.uid === s.pal)?.kind || null; s.pets = [...new Set(s.pals.map((p) => p.kind))]; }
   // Each kind of care counts once a day. Returns the new stage when the pet grew, true when it only got closer.
-  care(uid, what) { const s = this.s; const p = s.pals.find((x) => x.uid === uid); if (!p || !PET_CARE[what] || p.did[what] === s.day) return false; const cost = what === 'feed' ? PETS[p.kind].food : 0; if (cost && !this.spend(cost, 'pet')) return false; const was = petStage(p); p.did[what] = s.day; p.xp++; this.changed(); return petStage(p) > was ? { stage: petStage(p) } : true; }
+  care(uid, what) { const s = this.s; const p = s.pals.find((x) => x.uid === uid); if (!p || !PET_CARE[what] || p.did[what] === s.day) return false; const cost = what === 'feed' ? PETS[p.kind].food : 0; if (cost && !this.spend(cost, 'pet')) return false; const was = petStage(p); p.did[what] = s.day; p.xp++; this.changed(); if (isEgg(p.kind)) { if (p.xp < HATCH) return true; const from = p.kind; const kind = hatch(from); Object.assign(p, { kind, name: PETS[kind].name, xp: 0, did: {} }); this.syncPets(); return { hatched: true, from }; } return petStage(p) > was ? { stage: petStage(p) } : true; }
   // What you could give away today. Borrowed money is not yours to give.
   spare() { return Math.max(0, Math.floor(this.s.cash - this.s.loan)); }
   step() { return STEPS[this.s.step] || null; }
@@ -170,10 +171,13 @@ function pickKeys(o, keys) { const out = {}; if (o) for (const k of keys) if (o[
 
 // ---- trading. An offer is { cash, items: [uid], slices: { shop: n }, style: [id], fur: [id] } ----
 // ---- raising pets ----
-export const PET_MAX = 5;
+export const PET_MAX = 8;
 export const PET_CARE = { feed: 'Feed', play: 'Play', walk: 'Walk' };
 // name, care needed to get there, size
-export const PET_STAGES = [['Baby', 0, 0.62], ['Young', 5, 0.8], ['Grown', 14, 1], ['Star', 28, 1.12]];
+export const PET_STAGES = [['Baby', 0, 0.62], ['Young', 5, 0.8], ['Grown', 14, 1], ['Star', 28, 1.12], ['Shining', Infinity, 1.22]];
+// What to call a pet or an egg: 'Star puppy', 'City egg'.
+export const petKind = (p) => (isEgg(p.kind) ? PETS[p.kind].name : `${PET_STAGES[petStage(p)][0]} ${PETS[p.kind].kind.toLowerCase()}`);
+export const petTitle = (p) => (isEgg(p.kind) ? PETS[p.kind].name : `${p.name} the ${petKind(p).toLowerCase()}`);
 // The admin's own values, kept as { kind: { id: value } }. Anything not in there has its normal value.
 let changed = {};
 export const VALUE_KINDS = { items: ITEMS, finishes: VALUES.finishes, pets: PETS, style: STYLE, rides: RIDES, furniture: FURNITURE };
@@ -185,7 +189,7 @@ export function saneValues(raw) {
   return out;
 }
 export const useValues = (v) => { changed = saneValues(v); return changed; };
-export const petStage = (p) => PET_STAGES.reduce((a, [, need], i) => (p.xp >= need ? i : a), 0);
+export const petStage = (p) => (p.glow ? 4 : isEgg(p.kind) ? 0 : PET_STAGES.reduce((a, [, need], i) => (p.xp >= need ? i : a), 0));
 export const petValue = (p, stage = petStage(p)) => Math.round(valueOf('pets', p.kind) * VALUES.petStages[stage]);
 // ---- what things are worth when people swap them ----
 export const thingValue = (it) => Math.round(valueOf('items', it.type) * (it.stars ? [0, 0.8, 1, 1.2][it.stars] * (it.finish ? valueOf('finishes', it.finish) : 1) : 0.4));
@@ -222,7 +226,7 @@ export function offerValue(r, o) {
 // Things that already changed hands, such as a market listing: { items, style, fur, pets, rides } with the real things in it.
 export const goodsCount = (g) => ['items', 'style', 'fur', 'pets', 'rides'].reduce((a, k) => a + (g[k]?.length || 0), 0);
 export function goodsValue(g) { const sum = (l, f) => (l || []).reduce((a, x) => a + f(x), 0); return Math.round(sum(g.items, thingValue) + sum(g.pets, (p) => petValue(p)) + sum(g.style, styleValue) + sum(g.fur, furValue) + sum(g.rides, rideValue)); }
-export function goodsName(g) { const n = goodsCount(g); const one = g.items?.length ? itemName(g.items[0]) : g.pets?.length ? `${g.pets[0].name} the ${PET_STAGES[petStage(g.pets[0])][0].toLowerCase()} ${PETS[g.pets[0].kind].kind.toLowerCase()}` : g.rides?.length ? RIDES[g.rides[0]].name : g.style?.length ? STYLE[g.style[0]].name : g.fur?.length ? FURNITURE[g.fur[0]].name : 'Nothing'; return n > 1 ? `${one} and ${n - 1} more` : one; }
+export function goodsName(g) { const n = goodsCount(g); const one = g.items?.length ? itemName(g.items[0]) : g.pets?.length ? petTitle(g.pets[0]) : g.rides?.length ? RIDES[g.rides[0]].name : g.style?.length ? STYLE[g.style[0]].name : g.fur?.length ? FURNITURE[g.fur[0]].name : 'Nothing'; return n > 1 ? `${one} and ${n - 1} more` : one; }
 // Why this person cannot take what is offered, or null when they can.
 export function cannotTake(to, give, get) {
   const s = to.s;

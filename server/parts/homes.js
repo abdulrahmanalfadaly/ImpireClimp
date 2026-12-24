@@ -1,5 +1,6 @@
 // Homes: houses people own, their gardens, likes and open houses.
 import { no } from '../tools.js';
+import { penOf } from './pets.js';
 import { PLOTS, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
 
 const plotOf = (id) => PLOTS.find((p) => p.id === id);
@@ -10,7 +11,7 @@ const seen = (c) => { c.fresh.homes = true; };
 export default {
   name: 'homes',
   load(c) { c.open = null; },
-  feed(c) { return { open: c.open && { id: c.open.id }, list: c.folk().filter((r) => r.s.house).map((r) => { const { notes, ...h } = r.s.house; return { id: r.id, name: r.s.player.name, ...h, notes: notes.slice(-6) }; }) }; },
+  feed(c) { return { open: c.open && { id: c.open.id }, list: c.folk().filter((r) => r.s.house).map((r) => { const { notes, ...h } = r.s.house; return { id: r.id, name: r.s.player.name, ...h, notes: notes.slice(-6), pets: penOf(r) }; }) }; },
   profile(c, r) { return { plot: r.s.house?.plot || null, likes: r.s.house?.likes || 0 }; },
   tick(c) { if (c.open && c.now() > c.open.until) { c.open = null; seen(c); } },
   leave(c, r) { if (c.open?.id === r.id) { c.open = null; seen(c); } },

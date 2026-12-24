@@ -19,9 +19,12 @@ export const VALUES = {
     duck: 240,         // Captain
     fox: 1800,         // Ember
     robo: 12000,       // Bolt
+    bunny: 110, turtle: 130, penguin: 320, panda: 450, unicorn: 2600, dragon: 15000, comet: 22000,
+    deer: 2200, bee: 2200, crab: 2200, bat: 2200, // only in one season
+    egg: 400, skyegg: 3000, winteregg: 750, springegg: 750, summeregg: 750, autumnegg: 750,
   },
-  // How many times the baby value a Baby, Young, Grown and Star pet is worth.
-  petStages: [1, 1.5, 2.4, 4],
+  // How many times the baby value a Baby, Young, Grown, Star and Shining pet is worth. A shining pet is made of four stars.
+  petStages: [1, 1.5, 2.4, 4, 18],
   // Outfits.
   style: {
     beanie: 20,        // Beanie

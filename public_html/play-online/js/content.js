@@ -162,11 +162,29 @@ export const STYLE = {
   phones: { name: 'Headphones', cost: 120, slot: 'hat' }, round: { name: 'Round glasses', cost: 50, slot: 'face' }, cape: { name: 'Hero cape', cost: 450, slot: 'back' }, helmet: { name: 'Space helmet', cost: 2500, slot: 'hat' }, wings: { name: 'Gold wings', cost: 12000, slot: 'back' }, crown: { name: 'Crown', cost: 40000, slot: 'hat' },
 };
 export const PETS = {
-  pup: { name: 'Biscuit', kind: 'Puppy', cost: 90, food: 2, note: 'Follows you everywhere. Very proud of you.' },
-  cat: { name: 'Mochi', kind: 'Cat', cost: 90, food: 2, note: 'Pretends not to care. Cares a lot.' },
-  duck: { name: 'Captain', kind: 'Duck', cost: 240, food: 3, note: 'Runs on tiny legs and never gives up.' },
-  fox: { name: 'Ember', kind: 'Fox', cost: 1800, food: 8, note: 'Quick, clever and extremely fluffy.' },
-  robo: { name: 'Bolt', kind: 'Robot dog', cost: 12000, food: 0, note: 'No food needed. Dreams of electric bones.' },
+  // `only` pets come out of eggs, `home` is the season of the egg they live in, and `egg` says how likely each rarity is.
+  pup: { name: 'Biscuit', kind: 'Puppy', rarity: 'common', cost: 90, food: 2, note: 'Follows you everywhere. Very proud of you.' },
+  cat: { name: 'Mochi', kind: 'Cat', rarity: 'common', cost: 90, food: 2, note: 'Pretends not to care. Cares a lot.' },
+  duck: { name: 'Captain', kind: 'Duck', rarity: 'uncommon', cost: 240, food: 3, note: 'Runs on tiny legs and never gives up.' },
+  fox: { name: 'Ember', kind: 'Fox', rarity: 'rare', cost: 1800, food: 8, note: 'Quick, clever and extremely fluffy.' },
+  robo: { name: 'Bolt', kind: 'Robot dog', rarity: 'legendary', cost: 12000, food: 0, note: 'No food needed. Dreams of electric bones.' },
+  bunny: { name: 'Clover', kind: 'Bunny', rarity: 'common', only: true, cost: 110, food: 2, note: 'Hops first and thinks later.' },
+  turtle: { name: 'Pebble', kind: 'Turtle', rarity: 'common', only: true, cost: 130, food: 2, note: 'Slow and steady, like good savings.' },
+  penguin: { name: 'Waddle', kind: 'Penguin', rarity: 'uncommon', only: true, cost: 320, food: 4, note: 'Always dressed for a meeting.' },
+  panda: { name: 'Bamboo', kind: 'Panda', rarity: 'uncommon', only: true, cost: 450, food: 5, note: 'Eats, naps, repeats.' },
+  unicorn: { name: 'Sparkle', kind: 'Unicorn', rarity: 'rare', only: true, cost: 2600, food: 8, note: 'Some businesses are called this too.' },
+  dragon: { name: 'Cinder', kind: 'Dragon', rarity: 'legendary', only: true, cost: 15000, food: 15, note: 'Small, but very sure of itself.' },
+  comet: { name: 'Nova', kind: 'Comet cat', rarity: 'legendary', only: true, cost: 22000, food: 10, note: 'Fell from the sky and landed on its feet.' },
+  deer: { name: 'Jingle', kind: 'Reindeer', rarity: 'rare', only: true, home: 'winter', cost: 2200, food: 6, note: 'The nose lights up the street.' },
+  bee: { name: 'Buzz', kind: 'Honey bee', rarity: 'rare', only: true, home: 'spring', cost: 2200, food: 6, note: 'The hardest worker in the city.' },
+  crab: { name: 'Pinch', kind: 'Beach crab', rarity: 'rare', only: true, home: 'summer', cost: 2200, food: 6, note: 'Walks sideways past every problem.' },
+  bat: { name: 'Echo', kind: 'Little bat', rarity: 'rare', only: true, home: 'autumn', cost: 2200, food: 6, note: 'Wide awake when the shops close.' },
+  egg: { name: 'City egg', kind: 'Egg', cost: 400, food: 0, egg: { common: 0.7, uncommon: 0.23, rare: 0.065, legendary: 0.005 }, note: 'Mostly everyday friends, sometimes a surprise.' },
+  skyegg: { name: 'Sky egg', kind: 'Egg', cost: 3000, food: 0, egg: { uncommon: 0.48, rare: 0.42, legendary: 0.1 }, note: 'No common pets in this one.' },
+  winteregg: { name: 'Winter egg', kind: 'Egg', cost: 750, food: 0, season: 'winter', egg: { common: 0.45, uncommon: 0.3, rare: 0.25 }, note: 'The only way to get a reindeer.' },
+  springegg: { name: 'Spring egg', kind: 'Egg', cost: 750, food: 0, season: 'spring', egg: { common: 0.45, uncommon: 0.3, rare: 0.25 }, note: 'The only way to get a honey bee.' },
+  summeregg: { name: 'Summer egg', kind: 'Egg', cost: 750, food: 0, season: 'summer', egg: { common: 0.45, uncommon: 0.3, rare: 0.25 }, note: 'The only way to get a beach crab.' },
+  autumnegg: { name: 'Autumn egg', kind: 'Egg', cost: 750, food: 0, season: 'autumn', egg: { common: 0.45, uncommon: 0.3, rare: 0.25 }, note: 'The only way to get a little bat.' },
 };
 
 export const FISH = {
