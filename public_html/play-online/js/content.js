@@ -136,6 +136,8 @@ export const FURNITURE = {
   bigheart: { name: 'Glowing heart', cost: 3500, size: [1, 1], comfort: 9, gift: true },
   // Prizes from the Fun Park, for tickets.
   dino: { name: 'Plush dinosaur', cost: 500, size: [1, 1], comfort: 5, tix: 40 }, lava: { name: 'Lava lamp', cost: 900, size: [1, 1], comfort: 6, tix: 75 }, gumball: { name: 'Gumball machine', cost: 1800, size: [1, 1], comfort: 8, tix: 150 }, minwheel: { name: 'Tiny big wheel', cost: 3400, size: [1, 1], comfort: 10, tix: 280 }, pinball: { name: 'Pinball table', cost: 7000, size: [1, 2], comfort: 14, tix: 550 },
+  // Cups for playing in a season. They say how far you came that month.
+  cupbronze: { name: 'Bronze cup', cost: 150, size: [1, 1], comfort: 4, chest: true }, cupsilver: { name: 'Silver cup', cost: 500, size: [1, 1], comfort: 7, chest: true }, cupgold: { name: 'Gold cup', cost: 1500, size: [1, 1], comfort: 11, chest: true }, cupstar: { name: 'Star cup', cost: 4000, size: [1, 1], comfort: 16, chest: true },
   // Only found in treasure chests.
   chestbox: { name: 'Treasure chest', cost: 1500, size: [1, 1], comfort: 7, chest: true }, anchor: { name: 'Golden anchor', cost: 2400, size: [1, 1], comfort: 8, chest: true }, shipwheel: { name: 'Ship wheel', cost: 3200, size: [1, 1], comfort: 9, chest: true }, pearl: { name: 'Giant pearl', cost: 8000, size: [1, 1], comfort: 13, chest: true },
   // Things for the garden. `out` means they only go outside.

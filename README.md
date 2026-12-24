@@ -5,12 +5,12 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 ## What there is to do
 
 - **City centre:** repair and sell things, buy slices of shops, do jobs, and win the weekly crew cup.
-- **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes.
+- **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
 - **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop.
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
 - **Work Town:** shifts as a team in a pizza kitchen, a toy factory, a farm and a fire yard.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.
-- **Everywhere:** pets to hatch and raise, trading, presents, ten hidden stars a day, a goal for the whole city, titles, crews and loans between friends.
+- **Everywhere:** pets to hatch and raise, trading, presents, ten hidden stars a day, a goal for the whole city, titles, crews, loans between friends, and a season every month with cups to win.
 
 The Play and Today pages on the phone in the game show what is going on and take you there.
 

@@ -6,7 +6,7 @@ import { VALUES } from './values.js';
 import { isEgg, hatch, HATCH } from './pets-rules.js';
 import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { MISSIONS } from '../missions.js';
-import { HOUSES, charm, houseWorth } from './homes-rules.js';
+import { HOUSES, charm, houseWorth, letsWorth } from './homes-rules.js';
 
 export const DAY_SECONDS = 480; // one city day is eight real minutes
 export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
@@ -74,7 +74,7 @@ export const STEPS = [
   { title: 'Say hello to the city', hint: 'Press the speech button and pick a phrase or an emote.', test: (r) => r.s.said > 0, reward: 5 },
   { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
   { title: 'Put something on your stand', hint: 'Keep your best work and show it off on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
-  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses, and pick a place that is free.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
+  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses. Buy a free place, or rent one.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
   { title: 'Open your own stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
   { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
   { title: 'Catch a fish', hint: 'Borrow a boat at the harbor and look for jumping fish. Friends can come along.', spot: 'sea', test: (r) => (r.s.did.fish || 0) > 0, reward: 40 },
@@ -88,7 +88,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], ...pickKeys(save, ['did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, ...pickKeys(save, ['lets', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -112,7 +112,7 @@ export class Resident extends Game {
   net() {
     const s = this.s;
     if (!this.city) return super.net();
-    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + this.slicesValue() + this.stocksValue());
+    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + letsWorth(s.lets) + this.slicesValue() + this.stocksValue());
   }
   // A bigger house has a bigger room in it, on top of what the tower gives.
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }

@@ -77,6 +77,7 @@ export class Work {
     let on = null; let d = REACH; for (const q of STATIONS[s.job]) { const e = Math.hypot(q.x - x, q.z - z); if (e < d && use(s, this.me.id, q.id, t)) { d = e; on = q; } } if (on?.id !== this.at) { this.at = on?.id; this.stay = 0; } if (!on || this.busy) return; this.stay += dt; if (this.stay < 0.24) return; this.busy = true; this.stay = 0; const water = s.hold[this.me.id] === 'water:1';
     this.me.act('workUse', on.id).then((r) => { this.busy = false; if (r.err) return; this.snd.play('snap'); if (water && s.job === 'fire') this.world.burst(new THREE.Vector3(on.x, 1.4, on.z), ['#38b6ff', '#ffffff'], 10, { speed: 2, up: 2, life: 0.6, size: 0.18 }); });
   }
+  drop() { this.bar('work', ''); this.busy = false; this.data = { ...this.data, on: {} }; }
   async leave() { await this.me.act('workLeave'); this.bar('work', ''); }
   near(x, z) { if (x < 40 || z > -60) return null; if (this.mine()) return null; let best = null; for (const job in YARDS) { const [bx, bz] = boardAt(job); const d = Math.hypot(bx - x, bz - z); if (d < 3.6 && (!best || d < best.d)) best = { d, id: `work-${job}`, label: this.data.on[job] ? 'Join the shift' : 'Start a shift', go: () => this.join(job) }; } return best; }
   hit() { return null; }

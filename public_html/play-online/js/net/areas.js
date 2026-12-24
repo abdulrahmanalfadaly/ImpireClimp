@@ -3,7 +3,7 @@
 //   set(data)       what that part says, sent again whenever something changes
 //   update(dt)      every frame       near(x, z)   what you can do where you stand: { d, id, label, go }
 //   hit(ray)        what is under a tap: { d, at, id }       spot(id)     where a first steps hint leads
-//   pins()          what it adds to the map
+//   pins()          what it adds to the map            drop()       the connection dropped, so end what you were doing
 import { Homes } from './homes.js';
 import { Square } from './square.js';
 import { Pals } from './pals.js';
@@ -25,6 +25,8 @@ export class Areas {
   // The shared city changed: shops, prices and what is for sale.
   city() { for (const a of this.all) a.city?.(); }
   update(dt) { for (const a of this.all) a.update?.(dt); }
+  // The connection dropped. The city has already taken you out of races, boats and shifts, so the screen has to follow.
+  drop() { for (const a of this.all) a.drop?.(); }
   best(list) { return list.filter(Boolean).sort((a, b) => a.d - b.d)[0] || null; }
   near(x, z) { return this.best(this.all.map((a) => a.near?.(x, z))); }
   hit(ray) { return this.best(this.all.map((a) => a.hit?.(ray))); }

@@ -18,7 +18,7 @@ class Sail {
     const w = this.w; const p = w.player; p.path = []; p.target = null; p.v.set(0, 0, 0); this.old = [w.dist, w.pitch]; w.dist = 24; w.pitch = 0.42; if (w.pet) w.pet.m.visible = false; w.sitting = true; if (this.captain) { w.afloat = () => {}; w.snap = true; w.setRide(); return; }
     w.loan = kind; w.setRide(); w.afloat = (q) => float(q, RIDES[kind].wide); const at = p.root.position; const l = onIsle(at.x, at.z, 3) ? [[ISLE.x + ((at.x - ISLE.x) / Math.hypot(at.x - ISLE.x, at.z - ISLE.z)) * (ISLE.r + 4), ISLE.z + ((at.z - ISLE.z) / Math.hypot(at.x - ISLE.x, at.z - ISLE.z)) * (ISLE.r + 4)]] : BERTHS; const used = Object.keys(this.h.data.boats).map((id) => this.h.hooks.person(id)).filter(Boolean); const [x, z] = l.find(([a, b]) => !used.some((q) => Math.hypot(q.x - a, q.z - b) < 5)) || l[l.length - 1]; p.root.position.set(x, -0.6, z); p.face = onIsle(at.x, at.z, 3) ? Math.atan2(x - ISLE.x, z - ISLE.z) : 0; w.yaw = p.face + PI; w.snap = true;
   }
-  stop(x, z) { const w = this.w; w.loan = false; w.afloat = null; w.sitting = false; w.player.rideId = undefined; w.setRide(); [w.dist, w.pitch] = this.old; if (w.pet) w.pet.m.visible = true; this.h.hooks.jump(x, z); this.h.bar('sea', ''); if (this.bob) this.bob.visible = false; }
+  stop(x, z) { const w = this.w; w.loan = false; w.afloat = null; w.sitting = false; w.player.rideId = undefined; w.setRide(); [w.dist, w.pitch] = this.old; w.yaw = 0; if (w.pet) w.pet.m.visible = true; this.h.hooks.jump(x, z); this.h.bar('sea', ''); if (this.bob) this.bob.visible = false; }
   say(text, sec = 2.4) { this.said = text; this.until = this.t + sec; }
   key(e, on) { if (on && !e.repeat && ['Space', 'KeyE', 'Enter'].includes(e.code)) { e.preventDefault?.(); this.press(this.main); } }
   press(what) {
@@ -46,7 +46,7 @@ class Sail {
 export class Harbor {
   constructor(ctx) {
     Object.assign(this, ctx); this.name = 'sea'; this.data = { boats: {}, shoals: [], bottles: [], holes: [], big: null }; this.t = 0; const { me, ui, snd } = this;
-    me.on('ashore', (d) => { const s = this.sail; if (!s) return; this.sail = null; this.hooks.leave(); s.stop(d.x, d.z); }); me.on('bite', () => { if (this.sail?.fish) { this.sail.fish = 'bite'; this.sail.bit = this.sail.t; snd.play('message'); this.world.burst(this.bob.position.clone(), ['#ffffff', '#bfeaff'], 10, { up: 5 }); } }); me.on('aboard', (d) => ui.toast('heart', d.name, 'came aboard your boat.'));
+    me.on('ashore', (d) => this.ashore(d)); me.on('bite', () => { if (this.sail?.fish) { this.sail.fish = 'bite'; this.sail.bit = this.sail.t; snd.play('message'); this.world.burst(this.bob.position.clone(), ['#ffffff', '#bfeaff'], 10, { up: 5 }); } }); me.on('aboard', (d) => ui.toast('heart', d.name, 'came aboard your boat.'));
     me.on('bigEnd', (d) => { if (d.won) { snd.play('big'); this.hooks.cheer(); this.sail?.say(`A giant tuna! You earned ${fmt(d.pay)}${d.n > 1 ? ` and so did ${plural(d.n - 1, 'friend')}` : ''}.`, 5); } else { snd.play('no'); this.sail?.say('The giant got away. Bring more friends next time.', 4); } }); me.on('chest', (d) => { this.world.confetti(V(d.x, 3, d.z)); }); me.on('chestOpen', (d) => this.chest(d)); me.on('helped', (d) => { snd.play('coins'); ui.toast('coin', 'Thanks for digging!', `${d.who} found a treasure. You earned ${fmt(d.pay)}.`); });
     this.world.shore = (p) => this.shore(p); this.world.isSea = atSea; this.scenery(); this.set(this.data);
   }
@@ -72,7 +72,7 @@ export class Harbor {
 
   set(data) {
     const was = this.data; this.data = data; this.many(this.shoals, this.shoal, data.shoals, -0.62); this.many(this.bottles, this.bottle, data.bottles, -0.6); this.many(this.holes, this.hole, data.holes, 0.3);
-    if (this.sail?.captain && !data.boats[this.sail.captain]?.crew.includes(this.me.id) && was.boats[this.sail.captain]) this.sail.gone = true; if (data.big && !was.big && this.sail) this.snd.play('message'); if (Object.keys(data.boats).join() !== this.boatKey) { this.boatKey = Object.keys(data.boats).join(); this.ui.refresh(); }
+    if (data.big && !was.big && this.sail) this.snd.play('message'); if (Object.keys(data.boats).join() !== this.boatKey) { this.boatKey = Object.keys(data.boats).join(); this.ui.refresh(); }
   }
   update(dt) {
     this.t += dt; const p = this.world.focus; this.root.visible = p.z > -30; this.arrow.visible = false; if (!this.root.visible) return; const t = this.t; this.shoals.forEach((o, i) => { o.rotation.y = -t * 0.5 - i; }); this.bottles.forEach((o, i) => { o.position.y = -0.62 + Math.sin(t * 2 + i) * 0.1; o.rotation.set(Math.sin(t * 1.4 + i) * 0.25, t * 0.4, 0.2); });
@@ -95,6 +95,8 @@ export class Harbor {
   spot(id) { return id === 'sea' ? BOATHOUSE : null; }
   async open() { const r = await this.me.act('openMap'); if (r.err) this.ui.no(r.err); else { this.snd.play('win'); this.ui.toast('map', 'The treasure is on this island!', 'The bar shows when you get closer.'); } }
   async board(id) { const r = await this.me.act('board', id); if (r.err) { this.ui.no(r.err); return; } this.go(id); }
+  ashore({ x, z }) { const s = this.sail; if (!s) return; this.sail = null; this.hooks.leave(); s.stop(x, z); }
+  drop() { this.ashore({ x: DOCK.x, z: 44 }); }
   go(captain, kind) { this.ui.close(); this.sail = new Sail(this, captain); this.hooks.enter(this.sail); this.sail.start(kind); }
   boats() {
     const { ui, me } = this; const s = me.s; const row = (id) => { const b = RIDES[id]; const own = id === 'row' || s.rides.includes(id); return `<li>${ui.img(`ride-${id}`)}<div class="grow"><b>${b.name}</b><small>${b.note} ${plural(b.seats, 'seat')}.</small></div>${own ? `<button class="btn small gold" data-a="sail" data-v="${id}">${id === 'row' ? 'Borrow' : 'Sail'}</button>` : b.chest ? '<small class="muted">In a treasure chest</small>' : `<button class="btn small" data-a="buy" data-v="${id}" ${s.cash >= b.cost ? '' : 'disabled'}>${fmt(b.cost)}</button>`}</li>`; };

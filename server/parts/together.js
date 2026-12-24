@@ -3,14 +3,25 @@ import { no, has, near, amt, pick } from '../tools.js';
 import { saneText } from '../../public_html/play-online/js/net/rules.js';
 import { nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
 import { fmt } from '../../public_html/play-online/js/state.js';
-import { STAR_SPOTS, STARS, dayOf, starsOf, streakTickets, BUSY, BUSY_TIME, GOALS_CITY, GOAL_TICKETS, hasTitle, titleName, TITLES, POINTS, CREW_MAX, CREW_COST, CREW_COLORS, CUP_TICKETS, crewPoints, LEND_EXTRA, LEND_PARTS, LEND_MIN, LEND_MOST, lendLimit } from '../../public_html/play-online/js/net/together-rules.js';
+import { STAR_SPOTS, STARS, dayOf, starsOf, streakTickets, BUSY, BUSY_TIME, GOALS_CITY, GOAL_TICKETS, hasTitle, titleName, TITLES, POINTS, CREW_MAX, CREW_COST, CREW_COLORS, CUP_TICKETS, crewPoints, seasonOf, seasonEnd, seasonName, CUPS, STAR_CUP, SEASON_TOP, LEND_EXTRA, LEND_PARTS, LEND_MIN, LEND_MOST, lendLimit } from '../../public_html/play-online/js/net/together-rules.js';
 
 const cents = (n) => Math.round(n * 100) / 100; const seen = (c) => { c.fresh.club = true; c.dirty = true; }; const name = (r) => r.s.player.name; const base = (r) => JOB_PAY[r.topRank()]; const crewOf = (c, id) => Object.values(c.crews).find((w) => w.ids.includes(id)) || null; const tell = (c, id, type, data) => c.send(id, { t: 'fx', type, data }); const show = (c) => { c.fresh.people = true; };
 function newGoal(c, last) { const l = GOALS_CITY.filter((g) => g.key !== last); const g = l[Math.floor(Math.random() * l.length)]; const here = Object.values(c.people).filter((r) => !r.out && c.now() - r.seen < 7 * 864e5).length; c.goal = { key: g.key, n: 0, max: g.each * Math.min(20, Math.max(1, here)), by: {} }; }
 // Somebody did something worth counting: for their titles, their crew and the city goal.
 function did(c, r, key, n = 1) {
   if (!r?.s || !(n > 0)) return; const d = r.s.did; const was = d[key] || 0; d[key] = was + n; for (const [id, title, k, need] of TITLES) if (k === key && was < need && d[key] >= need) { tell(c, r.id, 'title', { id, title }); if (!r.s.title) { r.s.title = id; show(c); } }
-  const w = POINTS[key] && crewOf(c, r.id); if (w) { w.pts[r.id] = (w.pts[r.id] || 0) + POINTS[key] * n; seen(c); } const g = c.goal; if (g?.key === key) { g.n += n; g.by[r.id] = (g.by[r.id] || 0) + n; seen(c); if (g.n >= g.max) goalDone(c); } r.changed();
+  if (POINTS[key]) season(c, r, POINTS[key] * n); const w = POINTS[key] && crewOf(c, r.id); if (w) { w.pts[r.id] = (w.pts[r.id] || 0) + POINTS[key] * n; seen(c); } const g = c.goal; if (g?.key === key) { g.n += n; g.by[r.id] = (g.by[r.id] || 0) + n; seen(c); if (g.n >= g.max) goalDone(c); } r.changed();
+}
+// Points for this month. Each cup is handed over the moment somebody has enough points for it.
+function season(c, r, n) {
+  const s = r.s; if (s.season?.id !== c.season) s.season = { id: c.season, n: 0, cups: 0 }; const q = s.season; q.n += n; seen(c);
+  while (q.cups < CUPS.length && q.n >= CUPS[q.cups][1]) { const [cup, , tickets, fur] = CUPS[q.cups++]; s.tickets += tickets; s.home.store.push(fur); tell(c, r.id, 'cupWon', { cup, tickets, fur, month: seasonName(c.season) }); c.push(r); if (cup === 'Gold') c.news('trophy', `${name(r)} won the gold cup of ${seasonName(c.season)}`, r.id); }
+}
+const ranking = (c) => c.folk().filter((r) => r.s.season?.id === c.season && r.s.season.n > 0).sort((a, b) => b.s.season.n - a.s.season.n);
+// A new month. Whoever is in front wins the star cup, as long as they really played.
+function newSeason(c, id) {
+  const l = ranking(c); const top = l[0]; const month = seasonName(c.season); if (top && l.length > 1 && top.s.season.n >= CUPS[0][1]) { top.s.home.store.push(STAR_CUP); did(c, top, 'season'); top.changed(); c.push(top); tell(c, top.id, 'cupWon', { cup: 'Star', tickets: 0, fur: STAR_CUP, month }); c.champ = { name: name(top), id: top.id, n: top.s.season.n, month }; c.news('trophy', `${name(top)} won the ${month} season with ${top.s.season.n} points!`); }
+  c.season = id; seen(c);
 }
 function goalDone(c) { const g = c.goal; newGoal(c, g.key); const l = Object.keys(g.by).filter((id) => c.folkById(id)); for (const id of l) { const r = c.people[id]; const pay = nice(base(r) * 1.5); r.s.tickets += GOAL_TICKETS; r.earn(pay, 'event'); did(c, r, 'goal'); r.changed(); c.push(r); tell(c, id, 'goalDone', { pay, tickets: GOAL_TICKETS, n: l.length, mine: g.by[id] }); } c.news('trophy', `The city reached its goal! ${l.length === 1 ? 'One person' : `${l.length} people`} helped and got a prize.`); seen(c); }
 function cup(c) {
@@ -27,14 +38,14 @@ function payPart(c, x, n) { const a = c.people[x.from]; const b = c.people[x.to]
 export default {
   name: 'club',
   load(c, d) {
-    c.did = (r, key, n) => did(c, r, key, n); c.boost = (id) => (c.busy?.id === id && c.now() < c.busy.until ? BUSY[id].x : 1); c.busy = null; c.nextBusy = c.now() + 180e3; c.asks = [];
+    c.did = (r, key, n) => did(c, r, key, n); c.boost = (id) => (c.busy?.id === id && c.now() < c.busy.until ? BUSY[id].x : 1); c.season = d?.season ?? seasonOf(c.now()); c.champ = d?.champ || null; c.busy = null; c.nextBusy = c.now() + 180e3; c.asks = [];
     c.crews = {}; for (const [id, w] of Object.entries(d?.crews || {})) { const ids = (w.ids || []).filter((x) => c.people[x]); if (ids.length) c.crews[id] = { id, name: w.name, color: w.color, owner: ids.includes(w.owner) ? w.owner : ids[0], ids, pts: w.pts || {}, open: !!w.open, wins: w.wins || 0, asked: w.asked || [] }; } c.crewId = d?.crewId || 0; c.cup = d?.cup || null; c.cupWeek = d?.cupWeek ?? c.week; c.loans = (d?.loans || []).filter((x) => c.people[x.from] && c.people[x.to]); if (d?.goal && GOALS_CITY.some((g) => g.key === d.goal.key)) c.goal = d.goal; else newGoal(c);
   },
-  pack(c) { return { crews: c.crews, crewId: c.crewId, cup: c.cup, cupWeek: c.cupWeek, loans: c.loans, goal: c.goal }; },
+  pack(c) { return { crews: c.crews, crewId: c.crewId, cup: c.cup, cupWeek: c.cupWeek, season: c.season, champ: c.champ, loans: c.loans, goal: c.goal }; },
   profile(c, r) { const w = crewOf(c, r.id); return { title: titleName(r.s.title), crew: w && { id: w.id, name: w.name, color: w.color } }; },
-  feed(c) { const t = c.now(); return { day: dayOf(t), busy: c.busy && { id: c.busy.id, left: (c.busy.until - t) / 1000 }, goal: c.goal, cup: c.cup, crews: Object.values(c.crews).map(({ asked, ...w }) => ({ ...w, asked, n: crewPoints(w) })) }; },
+  feed(c) { const t = c.now(); return { day: dayOf(t), busy: c.busy && { id: c.busy.id, left: (c.busy.until - t) / 1000 }, goal: c.goal, cup: c.cup, season: { id: c.season, left: (seasonEnd(c.season) - t) / 1000, n: ranking(c).length, top: ranking(c).slice(0, SEASON_TOP).map((r) => [r.id, r.s.season.n]), champ: c.champ }, crews: Object.values(c.crews).map(({ asked, ...w }) => ({ ...w, asked, n: crewPoints(w) })) }; },
   tick(c) {
-    const t = c.now(); if (c.cupWeek !== c.week) cup(c); if (c.busy && t >= c.busy.until) { c.busy = null; c.nextBusy = t + (300 + Math.random() * 180) * 1000; seen(c); } if (!c.busy && c.events && t >= c.nextBusy && c.on.size) { c.busy = { id: pick(Object.keys(BUSY).filter((k) => k !== c.lastBusy)), until: t + BUSY_TIME * 1000 }; c.lastBusy = c.busy.id; seen(c); }
+    const t = c.now(); if (c.cupWeek !== c.week) cup(c); if (c.season !== seasonOf(t)) newSeason(c, seasonOf(t)); if (c.busy && t >= c.busy.until) { c.busy = null; c.nextBusy = t + (300 + Math.random() * 180) * 1000; seen(c); } if (!c.busy && c.events && t >= c.nextBusy && c.on.size) { c.busy = { id: pick(Object.keys(BUSY).filter((k) => k !== c.lastBusy)), until: t + BUSY_TIME * 1000 }; c.lastBusy = c.busy.id; seen(c); }
     c.starDay ??= dayOf(t); if (c.starDay !== dayOf(t)) { c.starDay = dayOf(t); seen(c); } c.asks = c.asks.filter((x) => t < x.until);
   },
   day(c) { for (const x of [...c.loans]) if (c.on.has(x.to)) payPart(c, x, x.pay); },

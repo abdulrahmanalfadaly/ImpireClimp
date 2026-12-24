@@ -29,6 +29,7 @@ export const TITLES = [
   ['angler', 'Angler', 'fish', 25, 'Catch 25 fish'], ['captain', 'Sea captain', 'fish', 200, 'Catch 200 fish'], ['team', 'Team player', 'shift', 10, 'Finish 10 team shifts'], ['leader', 'Shift leader', 'shift', 60, 'Finish 60 team shifts'],
   ['fixer', 'Fixer', 'sold', 25, 'Fix and sell 25 things'], ['master', 'Master fixer', 'sold', 200, 'Fix and sell 200 things'], ['racer', 'Racer', 'race', 10, 'Finish 10 kart races'], ['fast', 'Speedster', 'win', 5, 'Beat other people 5 times in the Fun Park'],
   ['quiz', 'Money brain', 'quiz', 8, 'Score in 8 money quizzes'], ['stars', 'Star finder', 'star', 30, 'Find 30 hidden stars'], ['sky', 'Star collector', 'star', 200, 'Find 200 hidden stars'], ['treasure', 'Treasure hunter', 'chest', 5, 'Open 5 treasure chests'],
+  ['season', 'Season star', 'season', 1, 'Finish a season in first place'],
   ['giant', 'Giant catcher', 'giant', 3, 'Pull up 3 giant fish'], ['kind', 'Kind heart', 'gift', 10, 'Send 10 presents'], ['trader', 'Trader', 'trade', 10, 'Make 10 trades'], ['helper', 'City builder', 'goal', 3, 'Help with 3 city goals'], ['champ', 'Champion', 'cup', 1, 'Win the weekly cup with your crew'],
 ];
 export const hasTitle = (did, id) => { const t = TITLES.find((x) => x[0] === id); return !!t && (did?.[t[2]] || 0) >= t[3]; };
@@ -39,6 +40,14 @@ export const POINTS = { fish: 1, sold: 3, star: 3, quiz: 3, race: 4, win: 4, shi
 export const CREW_MAX = 8; export const CREW_COST = 100; export const CUP_TICKETS = 40;
 export const CREW_COLORS = ['#ff5d47', '#2e7bff', '#12a871', '#8b5cf6', '#e0559b', '#c9731f', '#0e8fa8', '#1b2747'];
 export const crewPoints = (w) => Object.values(w.pts).reduce((a, n) => a + n, 0);
+
+// ---- a season is a month. Everyone starts at zero, and the same things that help your crew count for you. ----
+export const seasonOf = (t) => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+export const seasonEnd = (id) => Date.UTC(Math.floor(id / 12), (id % 12) + 1, 1);
+export const seasonName = (id) => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][id % 12];
+// name, points, tickets, the cup for your room
+export const CUPS = [['Bronze', 40, 10, 'cupbronze'], ['Silver', 150, 25, 'cupsilver'], ['Gold', 400, 60, 'cupgold']];
+export const STAR_CUP = 'cupstar'; export const SEASON_TOP = 10;
 
 // ---- lending to a friend: they pay a tenth more, in five parts, one each city day ----
 export const LEND_EXTRA = 0.1; export const LEND_PARTS = 5; export const LEND_MIN = 10; export const LEND_MOST = 3;
