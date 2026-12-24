@@ -84,12 +84,13 @@ export class Others {
     near.forEach((o, i) => {
       // Building a person takes a moment, so at most one is built each frame.
       if (i >= this.most || (!o.root && built)) { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; return; } if (!o.root) { this.build(o); built++; }
-      const close = o.d < NEAR; o.root.visible = true; if (o.shade !== close) { o.shade = close; o.root.traverse((q) => { if (q.isMesh) q.castShadow = close; }); }
+      const close = o.d < NEAR; o.root.visible = true; // In a crowd only the nearest few get a shadow and a name, so it stays light and readable.
+      const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark; }); }
       
       o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
       if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
       if (o.pet) { o.pet.visible = close && ride !== 'kart' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
-      this.drawTag(o, tags && o.d < (o.bubble ? 40 : 24));
+      this.drawTag(o, tags && (o.bubble ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });
   }
   // Somebody on another person's boat sits exactly in their seat.
