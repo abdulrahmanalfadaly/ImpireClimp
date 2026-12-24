@@ -80,7 +80,7 @@ async function boot() {
   const ui = new CityUI(game, sound, thumbs, {
     fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
     ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, faces, cheer: () => cheer(), invite,
-    placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z),
+    placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z),
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('goals'); },
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen) { going = null; world.walkTo(o.x, o.z); } },
     where: () => world.player.root.position, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
@@ -127,7 +127,7 @@ async function boot() {
     ui.people = list; online = list.filter((p) => p.online && p.id !== me.id); others.setPeople(list); avenue.set(list, me.id);
     thinOut(); ui.refresh();
   };
-  const setCity = (city) => { me.setCity(city); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
+  const setCity = (city) => { me.setCity(city); areas.city(); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
   net.on('welcome', (m) => {
     const again = playing; joining = false; me.id = m.id; me.admin = m.admin; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
@@ -177,7 +177,7 @@ async function boot() {
     if (!best || best.d > 2.2) { const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; const a = areas.near(p.x, p.z); if (a) return { key: a.id, ...a }; } if (!best) return null;
     const { id } = best; const b = me.biz[id]; if (b && !b.open) return null; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (me.slices(id) ? `Check the ${BIZ[id].name}` : `See the ${BIZ[id].name}`); return { key: id, label, id };
   }
-  const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => ui.market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };
+  const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => areas.get('square').market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };
 
   // ---- controls ----
   const keys = new Set(); const stick = { x: 0, y: 0 }; let holding = false; let holdT = 0; let near = null; let nearKey = null; let going = null;

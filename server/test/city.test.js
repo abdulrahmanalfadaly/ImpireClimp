@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { City } from '../city.js';
+import { PARTS } from '../parts/index.js';
+import { nextBid } from '../../public_html/play-online/js/net/square-rules.js';
 import { BIZ, BIZ_ORDER, sold, slicePrice, MAX_SLICES, thingValue } from '../../public_html/play-online/js/net/rules.js';
 
 function setup(names = ['Omar', 'Zaid']) {
@@ -67,13 +69,13 @@ test('coins and race gates check where you are', () => {
 
 test('hundreds of random moves never create or lose a thing', () => {
   const { c, ids, r, wait } = setup(['Omar', 'Zaid', 'Lina', 'Sami']); const any = (l) => l[Math.floor(Math.random() * l.length)]; r.forEach((x) => { x.s.cash = 3000; x.s.style.push(any(['beanie', 'shades', 'pack'])); fixed(x); fixed(x, { finish: 'gold', no: 1 }); });
-  const things = () => { const l = []; for (const x of r) { l.push(...x.s.shelf, ...x.s.show); } l.push(...c.stall.map((s) => s.it), ...c.gifts.flatMap((g) => g.goods.items)); return l.map((i) => i.uid).sort(); }; const all = JSON.stringify(things());
+  const things = () => { const l = []; for (const x of r) { l.push(...x.s.shelf, ...x.s.show, ...x.s.lent); } l.push(...c.lots.flatMap((s) => s.goods.items), ...(c.sale?.lot.goods?.items || [])); l.push(...c.stall.flatMap((s) => s.goods.items), ...c.gifts.flatMap((g) => g.goods.items)); return l.map((i) => i.uid).sort(); }; const all = JSON.stringify(things());
   for (let n = 0; n < 6000; n++) {
     wait(700); const id = any(ids); const x = c.people[id]; const o = any(ids); const t = c.tradeOf(id); const offer = { cash: Math.floor(Math.random() * 300), items: x.s.shelf.filter(() => Math.random() < 0.4).map((i) => i.uid), slices: { lemon: Math.floor(Math.random() * 3) }, style: x.s.style.filter(() => Math.random() < 0.3) };
-    const money = cash(c); const move = any(['tradeAsk', 'tradeAnswer', 'tradeSet', 'tradeSet', 'tradeOk', 'tradeOk', 'tradeOk', 'gift', 'openGift', 'showPut', 'showTake', 'list', 'unlist', 'buyListed', 'buySlice']);
-    const args = { tradeAsk: [o], tradeAnswer: [t?.id, true], tradeSet: [t?.id, offer], tradeOk: [t?.id, t?.ver], gift: [o, offer, 'hi'], openGift: [c.gifts.find((g) => g.to === id)?.id], showPut: [x.s.shelf[0]?.uid], showTake: [x.s.show[0]?.uid], list: [x.s.shelf[0]?.uid, 50], unlist: [c.stall.find((s) => s.by === id)?.id], buyListed: [any(c.stall)?.id], buySlice: ['lemon', 1] }[move];
+    const money = cash(c); const move = any(['tradeAsk', 'tradeAnswer', 'tradeSet', 'tradeSet', 'tradeOk', 'tradeOk', 'tradeOk', 'gift', 'openGift', 'showPut', 'showTake', 'list', 'unlist', 'buyListed', 'buySlice', 'sellLot', 'bidLot', 'bidLot', 'pullLot', 'lend', 'unlend']);
+    const args = { tradeAsk: [o], tradeAnswer: [t?.id, true], tradeSet: [t?.id, offer], tradeOk: [t?.id, t?.ver], gift: [o, offer, 'hi'], openGift: [c.gifts.find((g) => g.to === id)?.id], showPut: [x.s.shelf[0]?.uid], showTake: [x.s.show[0]?.uid], list: [x.s.shelf[0]?.uid, 50], unlist: [c.stall.find((s) => s.by === id)?.id], buyListed: [any(c.stall)?.id], buySlice: ['lemon', 1], sellLot: [{ ...offer, cash: 0 }, 20], bidLot: [c.sale ? nextBid(c.sale) : 1, c.sale?.lot.id], pullLot: [c.lots.find((l) => l.by === id)?.id], lend: [x.s.shelf[0]?.uid], unlend: [x.s.lent[0]?.uid] }[move];
     const steps = () => r.reduce((a, y) => a + y.s.step, 0); const s0 = steps(); if (move === 'tradeOk') wait(2500); const res = c.act(id, move, args); if (move !== 'buySlice' && !res.twice?.length && steps() === s0) assert.ok(Math.abs(cash(c) - money) < 0.02 || r.some((y) => y.s.goals.some((g) => g.done)), `${move} changed the money in the city`);
-    if (n % 250 === 0) assert.equal(JSON.stringify(things()), all);
+    c.houseDay = c.day; for (const p of PARTS) if (p.name === 'square') p.tick(c, 0.7); if (n % 250 === 0) assert.equal(JSON.stringify(things()), all);
   }
   assert.equal(JSON.stringify(things()), all); for (const id of BIZ_ORDER) { assert.ok(sold(c.shops[id]) <= 10); for (const k in c.shops[id].slices) assert.ok(c.shops[id].slices[k] <= MAX_SLICES && c.shops[id].slices[k] > 0); } for (const x of r) { assert.ok(x.s.cash >= -0.001); assert.equal(new Set(x.s.style).size, x.s.style.length); assert.ok(x.s.shelf.length <= x.shelfMax()); }
   assert.ok(c.log.some((l) => l.kind === 'trade') && c.log.some((l) => l.kind === 'stall')); assert.ok(slicePrice('lemon', c.shops.lemon) === 15);

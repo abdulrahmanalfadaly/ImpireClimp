@@ -5,10 +5,14 @@
 //   hit(ray)        what is under a tap: { d, at, id }       spot(id)     where a first steps hint leads
 //   pins()          what it adds to the map
 import { Homes } from './homes.js';
+import { Square } from './square.js';
 
 export class Areas {
-  constructor(ctx) { this.all = [new Homes(ctx)]; }
+  constructor(ctx) { this.all = [new Homes(ctx), new Square(ctx)]; }
+  get(name) { return this.all.find((a) => a.name === name); }
   part(name, data) { for (const a of this.all) if (a.name === name) a.set(data); }
+  // The shared city changed: shops, prices and what is for sale.
+  city() { for (const a of this.all) a.city?.(); }
   update(dt) { for (const a of this.all) a.update?.(dt); }
   best(list) { return list.filter(Boolean).sort((a, b) => a.d - b.d)[0] || null; }
   near(x, z) { return this.best(this.all.map((a) => a.near?.(x, z))); }

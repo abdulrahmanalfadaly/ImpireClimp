@@ -5,7 +5,7 @@ import { RIDES, DAY_START, DAY_END, BIZ, BIZ_ORDER, LEVELS, ITEMS, CONDITIONS, F
 import { VALUES } from './values.js';
 import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { MISSIONS } from '../missions.js';
-import { HOUSES, charm } from './homes-rules.js';
+import { HOUSES, charm, houseWorth } from './homes-rules.js';
 
 export const DAY_SECONDS = 480; // one city day is eight real minutes
 export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
@@ -74,6 +74,7 @@ export const STEPS = [
   { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
   { title: 'Put something on your stand', hint: 'Keep your best work and show it off on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
   { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses, and pick a place that is free.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
+  { title: 'Open your own stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
 ];
 
 const count = (list) => list.reduce((o, id) => { o[id] = (o[id] || 0) + 1; return o; }, {});
@@ -83,7 +84,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, ...pickKeys(save, ['house', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], ...pickKeys(save, ['house', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -107,7 +108,7 @@ export class Resident extends Game {
   net() {
     const s = this.s;
     if (!this.city) return super.net();
-    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + [...s.shelf, ...s.show].reduce((a, it) => a + this.itemWorth(it), 0) + this.slicesValue() + this.stocksValue());
+    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + this.slicesValue() + this.stocksValue());
   }
   // A bigger house has a bigger room in it, on top of what the tower gives.
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
@@ -218,6 +219,10 @@ export function offerValue(r, o) {
   for (const u of o.pets) { const p = r.s.pals.find((x) => x.uid === u); if (p) v += petValue(p); }
   return Math.round(v);
 }
+// Things that already changed hands, such as a market listing: { items, style, fur, pets, rides } with the real things in it.
+export const goodsCount = (g) => ['items', 'style', 'fur', 'pets', 'rides'].reduce((a, k) => a + (g[k]?.length || 0), 0);
+export function goodsValue(g) { const sum = (l, f) => (l || []).reduce((a, x) => a + f(x), 0); return Math.round(sum(g.items, thingValue) + sum(g.pets, (p) => petValue(p)) + sum(g.style, styleValue) + sum(g.fur, furValue) + sum(g.rides, rideValue)); }
+export function goodsName(g) { const n = goodsCount(g); const one = g.items?.length ? itemName(g.items[0]) : g.pets?.length ? `${g.pets[0].name} the ${PET_STAGES[petStage(g.pets[0])][0].toLowerCase()} ${PETS[g.pets[0].kind].kind.toLowerCase()}` : g.rides?.length ? RIDES[g.rides[0]].name : g.style?.length ? STYLE[g.style[0]].name : g.fur?.length ? FURNITURE[g.fur[0]].name : 'Nothing'; return n > 1 ? `${one} and ${n - 1} more` : one; }
 // Why this person cannot take what is offered, or null when they can.
 export function cannotTake(to, give, get) {
   const s = to.s;

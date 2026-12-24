@@ -7,5 +7,6 @@
 //   tick(c, dt), day(c), join(c, r), leave(c, r), gone(c, r)   gone is for somebody the admin removed
 //   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
 import homes from './homes.js';
+import square from './square.js';
 
-export const PARTS = [homes];
+export const PARTS = [homes, square];

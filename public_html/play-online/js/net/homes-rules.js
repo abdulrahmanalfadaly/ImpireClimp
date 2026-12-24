@@ -34,3 +34,5 @@ export function saneGarden(r, raw) {
   h.garden = next; r.s.home.store = raw.store.map(String); return true;
 }
 export { nice, JOB_PAY };
+// What a house is worth: the place and everything spent on making it bigger. A house is money you still have, just not in your pocket.
+export const houseWorth = (h) => (h ? (PLOTS.find((p) => p.id === h.plot)?.price || 0) + HOUSE_ORDER.slice(0, HOUSE_ORDER.indexOf(h.size) + 1).reduce((a, k) => a + HOUSES[k].cost, 0) : 0);

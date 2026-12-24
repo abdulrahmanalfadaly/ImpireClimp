@@ -46,7 +46,7 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
   // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88])];
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88]), Object.keys(FURNITURE).filter((id) => FURNITURE[id].gift).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.4, 0.3, 0.9])];
   const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }

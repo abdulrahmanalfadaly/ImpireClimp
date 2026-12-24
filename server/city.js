@@ -4,12 +4,14 @@ import { randomBytes, createHash } from 'node:crypto';
 import {
   Resident, STEPS, MINUTE_RATE, SLICES, MAX_SLICES, NEED_SLICES, SELL_BACK, SHOW_MAX, STALL_MAX, AWAY_DAYS, PHRASES, EMOTES, FINISH,
   newShop, sold, slicePrice, upgradeCost, repairCost, topPrice, unitCost, wageOf, demand, towerFloors, towerNext,
-  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, saneValues, useValues, VALUE_KINDS, valueOf, emptyOffer, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
+  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, saneValues, useValues, VALUE_KINDS, valueOf, emptyOffer, goodsName, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
   fmt, nice, BIZ, BIZ_ORDER, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
 import { WEATHER, PAINTS, RIDES, RANKS } from '../public_html/play-online/js/data.js';
 import { has, pick, rand, no, amt, near } from './tools.js';
 import { PARTS } from './parts/index.js';
+import { parcel } from './parts/square.js';
+import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
@@ -17,7 +19,7 @@ const hash = (k) => createHash('sha256').update(String(k)).digest('hex');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const code = (n) => [...randomBytes(n)].map((b) => LETTERS[b % 32]).join('');
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
-const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event']);
+const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event', 'museum']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
 const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -18], [-6, -26], [0, -33], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
@@ -30,7 +32,7 @@ export class City {
     const c = data?.city || {};
     Object.assign(this, {
       name: c.name || 'Climb City', code: c.code || code(6), day: c.day || 1, minute: c.minute || DAY_START, weather: c.weather || 'sunny', forecast: c.forecast || 'cloudy', trend: c.trend || 'mint',
-      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: c.stall || [], gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], admin: c.admin || null, values: useValues(c.values),
+      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: (c.stall || []).map(({ it, ...x }) => (it ? { ...x, goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] } } : x)), gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], admin: c.admin || null, values: useValues(c.values),
     });
     for (const id of BIZ_ORDER) this.shops[id] = { ...newShop(), price: BIZ[id].start, ...(c.shops?.[id] || {}) };
     for (const id in PROJECTS) this.projects[id] = { raised: 0, by: {}, built: false, ...(c.projects?.[id] || {}) };
@@ -227,12 +229,12 @@ export class City {
   placeBid(id, name, bid) {
     const l = this.live; this.refund(); l.bid = bid; l.top = id; l.topName = name; l.bids++; const t = this.now(); if (l.end - t < 8000) l.end = t + 8000; if (id !== 'npc') l.rival = Math.max(l.rival, t + rand(2000, 4500)); this.all({ t: 'live', live: this.liveView() });
   }
-  refund() { const l = this.live; const r = l.top && this.people[l.top]; if (r) { r.s.cash = cents(r.s.cash + l.bid); r.s.hold = 0; this.push(r); } }
+  refund() { const l = this.live; const r = l.top && this.people[l.top]; if (r) { r.s.cash = cents(r.s.cash + l.bid); r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); this.push(r); } }
   endLive(quiet) {
     const l = this.live; this.live = null; this.nextLive = rand(140, 200); this.dirty = true; const name = (id) => this.people[id]?.s.player.name; let win = null;
     if (l.kind === 'auction') {
       const r = l.top && this.people[l.top];
-      if (r) { r.s.hold = 0; r.book('out', 'stall', l.bid); const it = this.rare(l.lot.type, l.lot.finish, l.bid); if (r.s.shelf.length < r.shelfMax()) r.s.shelf.push(it); else this.gifts.push({ id: `g${this.nextId++}`, to: r.id, from: null, name: 'The auction house', note: 'Your shelf was full, so we kept it safe for you.', goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] }, at: this.now() }); r.learn('limit'); r.changed(); this.push(r); win = r.id; this.news('star', `${name(r.id)} won a ${itemName(it).toLowerCase()} for ${fmt(l.bid)}`, r.id); } else if (l.top === 'npc' && !quiet) this.news('star', `Ms. Okoye took the ${FINISH[l.lot.finish].name.toLowerCase()} ${ITEMS[l.lot.type].name.toLowerCase()} for ${fmt(l.bid)}`);
+      if (r) { r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); r.book('out', 'stall', l.bid); const it = this.rare(l.lot.type, l.lot.finish, l.bid); this.hand(r, { ...emptyOffer(), items: [it] }, 'The auction house', 'Your shelf was full, so we kept it safe for you.', l.bid); r.learn('limit'); r.changed(); this.push(r); win = r.id; this.news('star', `${name(r.id)} won a ${itemName(it).toLowerCase()} for ${fmt(l.bid)}`, r.id); } else if (l.top === 'npc' && !quiet) this.news('star', `Ms. Okoye took the ${FINISH[l.lot.finish].name.toLowerCase()} ${ITEMS[l.lot.type].name.toLowerCase()} for ${fmt(l.bid)}`);
     } else if (l.kind === 'rain') { const best = Object.entries(l.got).sort((a, b) => b[1].n - a[1].n)[0]; if (best && !quiet) { win = best[0]; this.news('coin', `${name(best[0])} caught the most coins: ${best[1].n}`, best[0]); } } else if (l.done.length && !quiet) { [win] = l.done; this.news('trophy', `${name(win)} won the street race`, win); }
     this.all({ t: 'live', live: null, was: { kind: l.kind, win, got: l.got, done: l.done?.map((id) => ({ id, name: name(id) })), lot: l.lot, bid: l.bid, topName: l.topName } }); this.fresh.people = true;
   }
@@ -260,6 +262,9 @@ export class City {
     const s = r.s; if (g.cash) { s.cash = cents(s.cash + g.cash); r.book('in', cat, g.cash); } for (const it of g.items) { if (it.stars) it.paid = free ? 0 : r.itemWorth(it); s.shelf.push(it); }
     for (const id in g.slices || {}) this.shops[id].slices[r.id] = (this.shops[id].slices[r.id] || 0) + g.slices[id]; s.style.push(...g.style); s.home.store.push(...g.fur); s.rides.push(...(g.rides || [])); s.pals.push(...(g.pets || [])); r.syncPets();
   }
+
+  // Hands somebody their things. What does not fit waits for them as a present, so nothing is ever lost.
+  hand(r, goods, name, note, paid) { if (!cannotTake(r, emptyOffer(), { ...emptyOffer(), ...goods })) { this.give(r, goods, 'stall', false); if (paid !== undefined && goods.items.length === 1) goods.items[0].paid = paid; return true; } this.gifts.push({ id: `g${this.nextId++}`, to: r.id, from: null, name, note, goods, at: this.now() }); return false; }
 
   // ---- everything a person can ask the city to do ----
   act(id, name, args) {
@@ -359,7 +364,7 @@ const ACTIONS = {
   removed(c) { return { list: Object.values(c.people).filter((o) => o.out).map((o) => ({ id: o.id, name: o.s.player.name, at: o.out })) }; },
   remove(c, r, id) {
     const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); if (o === r) return no('You cannot remove yourself.'); o.link();
-    for (let i = c.stall.length - 1; i >= 0; i--) if (c.stall[i].by === id) o.s.shelf.push(c.stall.splice(i, 1)[0].it);
+    for (let i = c.stall.length - 1; i >= 0; i--) if (c.stall[i].by === id) c.hand(o, c.stall.splice(i, 1)[0].goods, 'The market', 'Back from the market.');
     for (const [k, m] of c.moves) if (m.id === id) c.moves.delete(k); o.out = c.now(); if (c.on.has(id)) { c.send(id, { t: 'removed' }); c.leave(id); c.drop(id); } for (const p of PARTS) p.gone?.(c, o);
     // The old invite stops working, so they cannot come back under another name.
     c.code = code(6); c.all({ t: 'invite', code: c.code }); c.note({ kind: 'removed', by: r.id, who: id }); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name };
@@ -369,7 +374,7 @@ const ACTIONS = {
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
   namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
-  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
+  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
   visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
@@ -378,10 +383,13 @@ const ACTIONS = {
   showTake(c, r, uid) { const i = r.s.show.findIndex((x) => x.uid === uid); if (i < 0) return no('That is not on your stand.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(r.s.show.splice(i, 1)[0]); r.changed(); },
   heart(c, r, id) { const o = c.folkById(id); if (!o || o === r) return no('You cannot give yourself a heart.'); if (r.hearted[id] === c.day) return no('You can give one heart a day to each person.'); r.hearted[id] = c.day; o.s.hearts++; c.send(id, { t: 'fx', type: 'heart', data: { name: r.s.player.name } }); c.push(o); return {}; },
   // the market stall
-  list(c, r, uid, price) { const it = item(r, uid); if (!it?.stars) return no('Fix it first.'); if (c.stall.filter((x) => x.by === r.id).length >= STALL_MAX) return no(`You can have ${STALL_MAX} things for sale at once.`); const top = Math.round(r.worth(it) * 4); const p = Math.max(1, Math.min(top, Math.round(amt(price)))); r.s.shelf.splice(r.s.shelf.indexOf(it), 1); c.stall.push({ id: `s${c.nextId++}`, by: r.id, name: r.s.player.name, it, price: p }); r.changed(); c.fresh.city = true; c.news('coin', `${r.s.player.name} is selling a ${itemName(it).toLowerCase()} for ${fmt(p)}`, r.id); return { price: p }; },
-  unlist(c, r, id) { const i = c.stall.findIndex((x) => x.id === id && x.by === r.id); if (i < 0) return no('It is not there any more.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(c.stall.splice(i, 1)[0].it); c.fresh.city = true; },
+  list(c, r, raw, price) {
+    const p = parcel(r, Number.isInteger(raw) ? { items: [raw] } : raw); if (p.err) return p; const max = STALL_MAX + (r.s.stand ? STAND_EXTRA : 0); if (c.stall.filter((x) => x.by === r.id).length >= max) return no(r.s.stand ? `You can have ${max} things for sale at once.` : `You can have ${max} things for sale at once. With your own stand at Market Square you can have more.`);
+    const usual = p.o.items.reduce((a, u) => a + r.worth(item(r, u)), 0); const goods = c.take(r, p.o, 'stall'); delete goods.slices; const n = Math.max(1, Math.min(Math.round(Math.max(usual, goodsValue(goods)) * 4), Math.round(amt(price)))); c.stall.push({ id: `s${c.nextId++}`, by: r.id, name: r.s.player.name, goods, price: n }); r.changed(); c.fresh.city = true; c.news('coin', `${r.s.player.name} is selling ${goodsName(goods).toLowerCase()} for ${fmt(n)}`, r.id); return { price: n };
+  },
+  unlist(c, r, id) { const i = c.stall.findIndex((x) => x.id === id && x.by === r.id); if (i < 0) return no('It is not there any more.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...c.stall[i].goods }); if (why) return no(`${why}.`); c.give(r, c.stall.splice(i, 1)[0].goods, 'stall', false); r.changed(); c.fresh.city = true; return {}; },
   buyListed(c, r, id) {
-    const i = c.stall.findIndex((x) => x.id === id); const l = c.stall[i]; if (!l) return no('Someone was quicker. It is gone.'); if (l.by === r.id) return no('That one is yours.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); if (!r.spend(l.price, 'stall')) return no('Not enough cash yet.'); c.stall.splice(i, 1); const o = c.people[l.by]; o.link(); o.earn(l.price, 'stall'); r.s.shelf.push({ ...l.it, paid: l.price }); c.note({ kind: 'stall', from: l.by, to: r.id, what: itemName(l.it), price: l.price }); c.send(l.by, { t: 'fx', type: 'soldListed', data: { name: r.s.player.name, what: itemName(l.it), price: l.price } }); c.push(o); c.fresh.city = true; return { it: l.it };
+    const i = c.stall.findIndex((x) => x.id === id); const l = c.stall[i]; if (!l) return no('Someone was quicker. It is gone.'); if (l.by === r.id) return no('That one is yours.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...l.goods }); if (why) return no(`${why}.`); if (!r.spend(l.price, 'stall')) return no('Not enough cash yet.'); c.stall.splice(i, 1); const what = goodsName(l.goods); const o = c.people[l.by]; o.link(); o.earn(l.price, 'stall'); c.hand(r, l.goods, 'The market', '', l.price); r.changed(); c.note({ kind: 'stall', from: l.by, to: r.id, what, price: l.price }); c.send(l.by, { t: 'fx', type: 'soldListed', data: { name: r.s.player.name, what, price: l.price } }); c.push(o); c.fresh.city = true; return { what };
   },
   // gifts
   gift(c, r, id, raw, note) {
@@ -422,7 +430,7 @@ const ACTIONS = {
     if (at + 1 === l.gates.length) { l.done.push(r.id); place = l.done.length; pay = nice(JOB_PAY[r.topRank()] * ([2, 1.5, 1.2][place - 1] || 0.8)); r.earn(pay, 'event'); r.gainXp(20); c.push(r); } c.all({ t: 'gate', id: r.id, at: at + 1, place, name: r.s.player.name, pay }); return { place, pay };
   },
   bid(c, r, n) {
-    const l = c.live; if (l?.kind !== 'auction') return no('The auction is over.'); if (l.top === r.id) return no('You are already winning.'); const need = c.nextBid(); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > l.value * 6) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough cash for that bid.'); c.placeBid(r.id, r.s.player.name, n); r.s.cash = cents(r.s.cash - n); r.s.hold = n; return {};
+    const l = c.live; if (l?.kind !== 'auction') return no('The auction is over.'); if (l.top === r.id) return no('You are already winning.'); const need = c.nextBid(); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > l.value * 6) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough cash for that bid.'); c.placeBid(r.id, r.s.player.name, n); r.s.cash = cents(r.s.cash - n); r.s.hold = cents((r.s.hold || 0) + n); return {};
   },
   // moving to another device
   moveCode(c, r) { for (const [k, m] of c.moves) if (m.id === r.id || m.until < c.now()) c.moves.delete(k); const k = code(8); c.moves.set(k, { id: r.id, until: c.now() + 6e5 }); return { code: k }; },

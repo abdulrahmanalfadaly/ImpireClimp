@@ -125,6 +125,15 @@ export const FURNITURE = {
   hottub: { name: 'Hot tub', cost: 16000, size: [3, 3], comfort: 12 },
   robot: { name: 'Robot butler', cost: 30000, size: [1, 1], comfort: 14 },
   statue: { name: 'Golden you', cost: 75000, size: [1, 1], comfort: 18, note: 'A solid gold statue of the boss.' },
+  // From the gift shop. `gift` means you can only buy them for somebody else.
+  bouquet: { name: 'Flower bouquet', cost: 20, size: [1, 1], comfort: 2, gift: true },
+  balloons: { name: 'Bunch of balloons', cost: 30, size: [1, 1], comfort: 2, gift: true },
+  cake: { name: 'Party cake', cost: 45, size: [1, 1], comfort: 3, gift: true },
+  teddy: { name: 'Big teddy bear', cost: 80, size: [1, 1], comfort: 4, gift: true },
+  globe: { name: 'Snow globe', cost: 150, size: [1, 1], comfort: 4, gift: true },
+  friendcup: { name: 'Best friend cup', cost: 500, size: [1, 1], comfort: 6, gift: true },
+  musicbox: { name: 'Music box', cost: 1200, size: [1, 1], comfort: 7, gift: true },
+  bigheart: { name: 'Glowing heart', cost: 3500, size: [1, 1], comfort: 9, gift: true },
   // Things for the garden. `out` means they only go outside.
   tulips: { name: 'Tulips', cost: 6, size: [1, 1], comfort: 1, out: true },
   bush: { name: 'Round bush', cost: 12, size: [1, 1], comfort: 1, out: true },
