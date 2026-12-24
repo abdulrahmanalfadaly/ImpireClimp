@@ -82,3 +82,10 @@ test('hundreds of random moves never create or lose a thing', () => {
 test('time passes: a long week with everyone online stays healthy', () => {
   const { c, r, wait } = setup(['Omar', 'Zaid', 'Lina']); for (let i = 0; i < 480 * 12; i++) { wait(1000); c.tick(1); } assert.equal(c.day, 13); for (const x of r) { assert.ok(Number.isFinite(x.net())); assert.equal(x.s.offers.length, 3); assert.ok(x.s.history.length <= 30); } for (const id in c.market.p) assert.ok(c.market.p[id].every((v) => v > 0 && v < 500));
 });
+
+test('only the admin changes the look, for everybody, and it is remembered', () => {
+  const { c, people: [A], ids: [a, b], sent, last } = setup(); assert.equal(c.look, 'old'); assert.ok(c.act(a, 'look', ['new']).err, 'nobody is the admin yet'); assert.equal(c.adminByName('nobody'), null); assert.equal(c.adminByName(' OMAR '), A.r);
+  assert.ok(c.act(b, 'look', ['new']).err); for (const bad of ['pink', null, '__proto__', ['new']]) assert.ok(c.act(a, 'look', [bad]).err); assert.equal(c.look, 'old'); assert.equal(last(b, 'look'), undefined);
+  assert.deepEqual(c.act(a, 'look', ['new']), { look: 'new' }); assert.equal(last(a, 'look').look, 'new'); assert.equal(last(b, 'look').look, 'new'); const n = sent.length; c.act(a, 'look', ['new']); assert.equal(sent.slice(n).filter(([, m]) => m.t === 'look').length, 0, 'no change, no message');
+  const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.look, 'new'); assert.equal(again.admin, a);
+});

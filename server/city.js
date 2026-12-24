@@ -25,6 +25,9 @@ const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
 const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -18], [-6, -26], [0, -33], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
 
+// How the city can look. The admin picks one for everybody.
+export const LOOKS = ['old', 'new'];
+
 export class City {
   constructor(data, { send = () => {}, now = Date.now, events = false } = {}) {
     this.send = send; this.now = now; this.events = events; // coin rain, races and auctions stay off unless asked for
@@ -33,7 +36,7 @@ export class City {
     const c = data?.city || {};
     Object.assign(this, {
       name: c.name || 'Climb City', code: c.code || code(6), day: c.day || 1, minute: c.minute || DAY_START, weather: c.weather || 'sunny', forecast: c.forecast || 'cloudy', trend: c.trend || 'mint',
-      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: c.stall || [], gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [],
+      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: c.stall || [], gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], admin: c.admin || null, look: LOOKS.includes(c.look) ? c.look : 'old',
     });
     for (const id of BIZ_ORDER) this.shops[id] = { ...newShop(), price: BIZ[id].start, ...(c.shops?.[id] || {}) };
     for (const id in PROJECTS) this.projects[id] = { raised: 0, by: {}, built: false, ...(c.projects?.[id] || {}) };
@@ -54,12 +57,15 @@ export class City {
     return r;
   }
   pack() {
-    const { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log } = this;
+    const { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, look } = this;
     const people = {}; for (const id in this.people) { const r = this.people[id]; people[id] = { id, keys: r.keys, joined: r.joined, seen: r.seen, hearted: r.hearted, s: r.pack() }; }
-    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log }, people };
+    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, look }, people };
   }
   byKey(key) { if (typeof key !== 'string' || key.length < 20) return null; const h = hash(key); return Object.values(this.people).find((r) => r.keys.includes(h)) || null; }
   newKey(r) { const key = randomBytes(24).toString('hex'); r.keys = [...r.keys, hash(key)].slice(-5); this.dirty = true; return key; }
+  // The admin looks after the city. It is the first person who plays on the computer that runs it, or whoever the server is told to use.
+  setAdmin(r) { this.admin = r.id; this.dirty = true; }
+  adminByName(name) { const n = String(name).trim().toLowerCase(); const r = Object.values(this.people).find((p) => p.s.player.name.toLowerCase() === n); if (r) this.setAdmin(r); return r || null; }
   // Finds or makes the person behind a new connection. Returns { r, key } or { err }.
   enter({ key, code: c, move, name, look }) {
     if (move) { const m = this.moves.get(String(move).toUpperCase().trim()); if (!m || m.until < this.now()) return no('That code does not work any more. Ask for a new one on your other device.'); this.moves.delete(String(move).toUpperCase().trim()); const r = this.people[m.id]; return { r, key: this.newKey(r) }; }
@@ -338,6 +344,7 @@ const ACTIONS = {
   // looks, pets, home
   buyStyle(c, r, id) { return has(STYLE, id) && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough cash yet.'); },
   wear(c, r, id) { if (!has(STYLE, id) || !r.s.style.includes(id)) return no('You do not own that.'); const { slot } = STYLE[id]; if (r.s.wear[slot] === id) delete r.s.wear[slot]; else r.s.wear[slot] = id; },
+  look(c, r, v) { if (c.admin !== r.id) return no('Only the admin can change how the city looks.'); if (!LOOKS.includes(v)) return no('There is no such look.'); if (c.look !== v) { c.look = v; c.dirty = true; c.all({ t: 'look', look: v }); } return { look: v }; },
   adopt(c, r, id) { if (!has(PETS, id)) return no('No such pet.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },

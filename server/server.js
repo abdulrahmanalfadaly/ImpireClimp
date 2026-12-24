@@ -2,6 +2,7 @@
 //   node server/server.js            only this computer can join
 //   node server/server.js --lan      everyone on the same home network can join too
 //   node server/server.js --events   also turns on coin rain, street races and live auctions
+//   node server/server.js --admin NAME  makes that player the admin, who can change how the city looks
 //   node server/server.js --backups  also keeps a copy of the city from each of the last 14 days
 import http from 'node:http';
 import fs from 'node:fs';
@@ -35,16 +36,19 @@ function save() {
 const peers = new Map(); // person id -> connection
 const send = (id, msg) => peers.get(id)?.send(JSON.stringify(msg));
 const city = new City(read(), { send, events: process.argv.includes('--events') });
+const wanted = process.argv.indexOf('--admin') + 1; if (wanted) console.log(city.adminByName(process.argv[wanted] || '') ? `${process.argv[wanted]} is the admin now.` : 'Nobody here has that name, so the admin stays the same.');
 save();
 
 // ---- the game's files ----
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream' };
 const packed = new Map();
 const server = http.createServer((req, res) => {
   const stop = (n, t) => { res.writeHead(n, { 'Content-Type': 'text/plain' }); res.end(t); };
   if (req.method !== 'GET' && req.method !== 'HEAD') return stop(405, 'No');
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return stop(400, 'Bad address'); }
   if (p.endsWith('/')) p += 'index.html';
+  // The page asks for the look before it draws anything.
+  if (p === '/look.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ look: city.look })); }
   const file = path.resolve(WEB, `.${p}`); const type = TYPES[path.extname(file)];
   if (!file.startsWith(WEB + path.sep) || !type || p.includes('\0') || /(^|\/)\./.test(p)) return stop(404, 'Not found');
   return fs.stat(file, (e, st) => {
@@ -64,7 +68,7 @@ const tooMany = (ip) => { const t = Date.now(); const l = (wrong.get(ip) || []).
 const homes = () => Object.values(os.networkInterfaces()).flat().filter((n) => n.family === 'IPv4' && !n.internal).map((n) => n.address);
 const live = new Set();
 server.on('upgrade', (req, socket) => {
-  socket.on('error', () => {}); if (req.url !== '/city' || live.size >= 300) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; } const peer = accept(req, socket); if (!peer) return; live.add(peer); let me = null; let budget = 60; let last = Date.now(); const reply = (m) => peer.send(JSON.stringify(m));
+  socket.on('error', () => {}); if (req.url !== '/city' || live.size >= 300) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; } const peer = accept(req, socket); if (!peer) return; live.add(peer); const atHome = /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress || '') && !req.headers['x-forwarded-for'] && !req.headers.forwarded; let me = null; let budget = 60; let last = Date.now(); const reply = (m) => peer.send(JSON.stringify(m));
   const late = setTimeout(() => { if (!me) peer.close(1008, 'no hello'); }, 15 * 60e3); late.unref();
   peer.onclose = () => { clearTimeout(late); live.delete(peer); if (me && peers.get(me.id) === peer) { peers.delete(me.id); city.leave(me.id); } };
   peer.onmessage = (text) => {
@@ -73,9 +77,10 @@ server.on('upgrade', (req, socket) => {
     if (m.t === 'join' && !me) {
       if (tooMany(peer.ip)) { reply({ t: 'nope', err: 'Too many tries. Wait a minute and try again.' }); return; }
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }
+      if (!city.admin && atHome) city.setAdmin(got.r);
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, lan: lan ? homes().map((a) => `http://${a}:${PORT}`) : [], city: city.view(), people: Object.values(city.people).map((r) => city.profile(r)), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, look: city.look, admin: city.admin === me.id, lan: lan ? homes().map((a) => `http://${a}:${PORT}`) : [], city: city.view(), people: Object.values(city.people).map((r) => city.profile(r)), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
       city.push(me); return;
     }
     if (!me || peers.get(me.id) !== peer) return;
