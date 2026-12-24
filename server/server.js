@@ -78,7 +78,7 @@ server.on('upgrade', (req, socket) => {
       if (!city.admin && atHome) city.setAdmin(got.r);
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, admin: city.admin === me.id, lan: lan ? homes().map((a) => `http://${a}:${PORT}`) : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, admin: city.admin === me.id, lan: lan ? homes().map((a) => `http://${a}:${PORT}`) : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
       city.push(me); return;
     }
     if (!me || peers.get(me.id) !== peer) return;

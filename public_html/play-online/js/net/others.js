@@ -7,6 +7,8 @@ import { renderThumbs } from '../fix.js';
 import { ITEMS, PAINTS } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
+import { FURNITURE } from '../content.js';
+import { makeFurniture } from '../furniture.js';
 
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
@@ -43,10 +45,10 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
-  const own = {}; const list = [['place-market', buildMarket, -0.45, 0.32, 0.9]]; const kinds = Object.keys(FINISH);
-  for (const id in ITEMS) for (const x of kinds) list.push([`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]);
-  const mine = new Set(list.map((r) => r[0]));
-  return new Proxy(base, { get(o, key) { if (!mine.has(key)) return o[key]; if (!own[key]) { const x = String(key).split('-').at(-1); Object.assign(own, renderThumbs(kinds.includes(x) ? list.filter((r) => r[0].endsWith(`-${x}`)) : [list[0]])); } return own[key]; } });
+  // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88])];
+  const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
+  return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
 
 export class Others {
@@ -84,7 +86,7 @@ export class Others {
       if (i >= this.most || (!o.root && built)) { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; return; } if (!o.root) { this.build(o); built++; }
       const close = o.d < NEAR; o.root.visible = true; if (o.shade !== close) { o.shade = close; o.root.traverse((q) => { if (q.isMesh) q.castShadow = close; }); }
       
-      const road = Math.abs(o.z) < 5 || (Math.abs(o.x) < 4 && o.z < -5); o.y = (o.y ?? 0.14) + ((road ? 0 : 0.14) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const { ride } = o.p;
+      o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const { ride } = o.p;
       if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
       if (o.pet) { o.pet.visible = close; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && o.d < (o.bubble ? 40 : 24));

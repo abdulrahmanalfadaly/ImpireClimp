@@ -4,6 +4,7 @@ import { Kit, sign } from './kit.js';
 import { makeFish } from './pets.js';
 import { mural } from './murals.js';
 import { FISH } from './content.js';
+import { OUT } from './garden.js';
 
 const PI = Math.PI; const GOLD = '#ffc83d'; const WOOD = '#b97a45';
 const F = {
@@ -31,5 +32,5 @@ const F = {
   robot(k) { k.box(0.6, 0.75, 0.45, '#e4eaf5', 0, 0.55, 0, { round: 0.12, seg: 3, g: 'shiny' }); k.box(0.3, 0.26, 0.05, '#14121c', 0, 0.98, 0.22); k.box(0.1, 0.1, 0.05, '#ff5d47', 0, 1.02, 0.26); for (const s of [-1, 1]) { k.box(0.13, 0.07, 0.05, '#ff5d47', s * 0.11, 1.04, 0.26, { r: [0, 0, s * 0.4] }); k.cyl(0.11, 0.11, 0.5, '#8b98b5', s * 0.17, 0.08, 0); k.box(0.26, 0.12, 0.36, '#30343f', s * 0.17, 0, 0.04, { round: 0.05 }); } k.box(0.6, 0.45, 0.46, '#e4eaf5', 0, 1.36, 0, { round: 0.15, seg: 3, g: 'shiny' }); k.box(0.46, 0.22, 0.05, '#10131f', 0, 1.48, 0.22, { round: 0.02 }); for (const s of [-1, 1]) k.ball(0.05, '#38e8ff', s * 0.11, 1.59, 0.26, { g: 'neon' }); k.cyl(0.02, 0.02, 0.2, '#8b98b5', 0, 1.8, 0); k.ball(0.06, GOLD, 0, 2.04, 0, { g: 'neon' }); k.box(0.12, 0.5, 0.12, '#8b98b5', -0.38, 0.7, 0, { round: 0.05 }); k.box(0.12, 0.12, 0.5, '#8b98b5', 0.38, 1.05, 0.2, { round: 0.05 }); k.cyl(0.26, 0.26, 0.03, '#ffffff', 0.38, 1.2, 0.42); k.cyl(0.08, 0.05, 0.18, '#ff5d47', 0.38, 1.23, 0.42); },
   statue(k) { k.box(0.9, 0.5, 0.9, '#f4f6fa', 0, 0, 0, { round: 0.04 }); k.box(0.7, 0.08, 0.7, '#c8d0de', 0, 0.5, 0); const g = { g: 'shiny' }; k.box(0.42, 0.5, 0.28, GOLD, 0, 1.0, 0, { round: 0.1, ...g }); for (const s of [-1, 1]) k.box(0.15, 0.46, 0.17, GOLD, s * 0.11, 0.57, 0, { round: 0.05, ...g }); k.box(0.52, 0.48, 0.46, GOLD, 0, 1.5, 0, { round: 0.18, seg: 3, ...g }); k.box(0.12, 0.4, 0.12, GOLD, -0.3, 1.05, 0, { round: 0.05, r: [0, 0, -0.3], ...g }); k.box(0.12, 0.45, 0.12, GOLD, 0.34, 1.35, 0, { round: 0.05, r: [0, 0, -0.35], ...g }); for (const s of [-1, 1]) k.box(0.26, 0.09, 0.1, GOLD, 0.44 + s * 0.09, 1.9, 0, { r: [0, 0, -s * 0.6], ...g }); },
 };
-export function makeFurniture(id, save = null) { const k = new Kit(); const extra = []; F[id](k, extra, save); const g = k.build(); extra.forEach((o) => g.add(o)); return g; }
+export function makeFurniture(id, save = null) { const k = new Kit(); const extra = []; (F[id] || OUT[id])(k, extra, save); const g = k.build(); extra.forEach((o) => g.add(o)); return g; }
 void sign;

@@ -8,18 +8,15 @@ import {
   fmt, nice, BIZ, BIZ_ORDER, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
 import { WEATHER, PAINTS, RIDES, RANKS } from '../public_html/play-online/js/data.js';
+import { has, pick, rand, no, amt, near } from './tools.js';
+import { PARTS } from './parts/index.js';
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
-const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const rand = (a, b) => a + Math.random() * (b - a);
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
 const hash = (k) => createHash('sha256').update(String(k)).digest('hex');
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const code = (n) => [...randomBytes(n)].map((b) => LETTERS[b % 32]).join('');
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
-const no = (text) => ({ err: text });
-const amt = (v) => { const n = Math.floor(Number(v) * 100) / 100; return Number.isFinite(n) && n > 0 ? Math.min(n, 1e12) : 0; };
 const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
@@ -38,6 +35,7 @@ export class City {
     for (const id of BIZ_ORDER) this.shops[id] = { ...newShop(), price: BIZ[id].start, ...(c.shops?.[id] || {}) };
     for (const id in PROJECTS) this.projects[id] = { raised: 0, by: {}, built: false, ...(c.projects?.[id] || {}) };
     for (const id in data?.people || {}) this.load(data.people[id]);
+    for (const p of PARTS) { if (p.feed) this.fresh[p.name] = true; p.load?.(this, c); }
   }
 
   // ---- people ----
@@ -48,15 +46,15 @@ export class City {
     return this.add(r, rec);
   }
   add(r, rec) {
-    r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.out = rec.out || null; r.tmp = {}; this.people[r.id] = r;
+    r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.tmp = {}; this.people[r.id] = r;
     for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data }));
     const earn = r.earn.bind(r); r.earn = (n, cat) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat); };
     return r;
   }
   pack() {
     const { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, values } = this;
-    const people = {}; for (const id in this.people) { const r = this.people[id]; people[id] = { id, keys: r.keys, joined: r.joined, seen: r.seen, hearted: r.hearted, out: r.out, s: r.pack() }; }
-    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, values }, people };
+    const people = {}; for (const id in this.people) { const r = this.people[id]; people[id] = { id, keys: r.keys, joined: r.joined, seen: r.seen, hearted: r.hearted, liked: r.liked, out: r.out, s: r.pack() }; }
+    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, values, ...Object.assign({}, ...PARTS.map((p) => p.pack?.(this))) }, people };
   }
   byKey(key) { if (typeof key !== 'string' || key.length < 20) return null; const h = hash(key); return Object.values(this.people).find((r) => r.keys.includes(h)) || null; }
   newKey(r) { const key = randomBytes(24).toString('hex'); r.keys = [...r.keys, hash(key)].slice(-5); this.dirty = true; return key; }
@@ -83,15 +81,15 @@ export class City {
   connect(r) {
     this.on.set(r.id, { pos: { x: -42, z: -5.6, f: 0, v: 0, m: 0 }, moved: false }); r.link(); r.seen = this.now(); let back = null;
     if (r.s.away?.amount > 0) { back = { ...r.s.away }; r.earn(back.amount, 'shops'); } r.s.away = null;
-    this.fresh.people = true; this.dirty = true; return back;
+    for (const p of PARTS) p.join?.(this, r); this.fresh.people = true; this.dirty = true; return back;
   }
   leave(id) {
-    const r = this.people[id]; if (!r || !this.on.has(id)) return; this.dropShift(r); this.on.delete(id); r.seen = this.now(); r.tmp = {};
+    const r = this.people[id]; if (!r || !this.on.has(id)) return; this.dropShift(r); this.on.delete(id); r.seen = this.now(); for (const p of PARTS) p.leave?.(this, r); r.tmp = {};
     for (const t of this.trades.values()) if (t.a === id || t.b === id) this.endTrade(t, `${r.s.player.name} left`);
     this.fresh.people = true; this.dirty = true;
   }
   profile(r) {
-    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, work: s.work, show: s.show, floors: s.floors, seen: r.seen };
+    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, work: s.work, show: s.show, floors: s.floors, seen: r.seen, ...Object.assign({}, ...PARTS.map((p) => p.profile?.(this, r))) };
   }
   total() { return Object.values(this.people).reduce((a, r) => a + r.s.best, 0); }
   view() {
@@ -99,6 +97,8 @@ export class City {
     const shops = {}; for (const id of BIZ_ORDER) { const { acc, ...rest } = this.shops[id]; shops[id] = { ...rest, boss: this.boss(id)?.id || null }; }
     return { name: this.name, day: this.day, minute: this.minute, weather: this.weather, forecast: this.forecast, trend: this.trend, market: this.market, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
   }
+  // What each part wants everybody to know, by name.
+  feeds() { return Object.fromEntries(PARTS.filter((p) => p.feed).map((p) => [p.name, p.feed(this)])); }
   all(msg, except) { for (const id of this.on.keys()) if (id !== except) this.send(id, msg); }
   push(r) { if (this.on.has(r.id)) this.send(r.id, { t: 'me', s: r.pack(), gifts: this.gifts.filter((g) => g.to === r.id), shifts: this.shifts.filter((x) => x.boss === r.id) }); }
   news(icon, text, who = null) { this.feed.push({ icon, text, who, day: this.day, at: this.now() }); if (this.feed.length > 60) this.feed.shift(); this.all({ t: 'news', icon, text, who }); this.fresh.city = true; this.dirty = true; }
@@ -153,7 +153,7 @@ export class City {
     this.day++; this.shifts = this.shifts.filter((x) => this.day - x.day < 3); this.minute = DAY_START; this.weather = Math.random() < 0.85 ? this.forecast : this.rollWeather(); this.forecast = this.rollWeather(); if (this.day % 3 === 0) this.trend = pick(PAINTS.filter((p) => p.id !== this.trend)).id;
     const w = weekOf(this.now());
     if (w !== this.week) { this.week = w; const top = this.folk().sort((a, b) => b.s.week - a.s.week)[0]; if (top?.s.week > 0) { top.s.wins = (top.s.wins || 0) + 1; this.news('trophy', `${top.s.player.name} earned the most last week: ${fmt(top.s.week)}`, top.id); } for (const id in this.people) this.people[id].s.week = 0; }
-    for (const id in this.people) { const r = this.people[id]; r.link(); if (this.on.has(id)) r.morning(); }
+    for (const id in this.people) { const r = this.people[id]; r.link(); if (this.on.has(id)) r.morning(); } for (const p of PARTS) p.day?.(this);
     for (const id of this.on.keys()) { const r = this.people[id]; this.send(id, { t: 'day', day: last, statement: r.s.statement }); this.push(r); }
     this.fresh.city = this.fresh.people = this.dirty = true;
   }
@@ -180,6 +180,7 @@ export class City {
     if (this.minute >= DAY_END) this.rollDay();
     if (this.live) this.stepLive(); else if (this.events) { this.nextLive -= dt; if (this.nextLive <= 0) this.startLive(); }
     for (const t of this.trades.values()) if (t.state === 'ask' && this.now() > t.until) this.endTrade(t, 'No answer');
+    for (const p of PARTS) p.tick?.(this, dt);
     this.beat += dt;
     if (this.beat >= 2) { this.beat = 0; const shops = {}; for (const id of BIZ_ORDER) { const sh = this.shops[id]; if (sh.open) shops[id] = [sh.sold, sh.sales, sh.supplies]; } this.all({ t: 'clock', minute: this.minute, shops, sales: this.sales }); this.sales = {}; }
     this.flush();
@@ -187,12 +188,13 @@ export class City {
   flush() {
     if (this.fresh.city) { this.fresh.city = false; this.all({ t: 'city', city: this.view() }); }
     if (this.fresh.people) { this.fresh.people = false; this.all({ t: 'people', people: this.folk().map((r) => this.profile(r)) }); }
+    for (const p of PARTS) if (p.feed && this.fresh[p.name]) { this.fresh[p.name] = false; this.all({ t: 'part', name: p.name, data: p.feed(this) }); }
   }
   // Where everybody is, sent ten times a second but only for people who moved.
   positions() { const list = []; for (const [id, o] of this.on) if (o.moved) { o.moved = false; const p = o.pos; list.push([id, p.x, p.z, p.f, p.v, p.m]); } return list; }
   move(id, p) {
     const o = this.on.get(id); if (!o || !Array.isArray(p)) return; const n = p.map(Number); const from = o.pos; if (n.length < 5 || n.some((v) => !Number.isFinite(v))) return; const r2 = (v) => Math.round(v * 100) / 100;
-    o.pos = { x: r2(Math.max(-75, Math.min(78, n[0]))), z: r2(Math.max(-45, Math.min(50, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true;
+    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(110, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true;
     // Walking your pet counts once a day, after about a block and a half. Jumps such as the bus do not count.
     const r = this.people[id]; const pal = r.s.pal && r.s.pals.find((x) => x.uid === r.s.pal); if (pal && pal.did.walk !== this.day) { const step = Math.hypot(o.pos.x - from.x, o.pos.z - from.z); if (step < 3) o.far = (o.far || 0) + step; if (o.far > 120) { o.far = 0; r.link(); const x = r.care(pal.uid, 'walk'); if (x) { this.send(id, { t: 'fx', type: 'walked', data: { name: pal.name } }); this.grew(r, pal, x); this.push(r); this.dirty = true; } } }
   }
@@ -275,7 +277,6 @@ const OUT = 'The admin removed you from this city.';
 const ADMIN_ONLY = new Set(['values', 'removed', 'remove', 'letBack']);
 const QUIET = new Set(['values', 'removed', 'remove', 'letBack', 'say', 'emote', 'grab', 'gate', 'visit', 'moveCode', 'tradeSet', 'tradeAsk', 'tradeAnswer', 'tradeCancel', 'home']);
 const item = (r, uid) => r.s.shelf.find((i) => i.uid === uid);
-const near = (c, r, x, z, d) => { const p = c.on.get(r.id)?.pos; return !!p && Math.hypot(p.x - x, p.z - z) <= d; };
 const mustBoss = (c, r, id) => has(BIZ, id) && c.shops[id].open && c.boss(id)?.id === r.id;
 
 const ACTIONS = {
@@ -359,11 +360,11 @@ const ACTIONS = {
   remove(c, r, id) {
     const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); if (o === r) return no('You cannot remove yourself.'); o.link();
     for (let i = c.stall.length - 1; i >= 0; i--) if (c.stall[i].by === id) o.s.shelf.push(c.stall.splice(i, 1)[0].it);
-    for (const [k, m] of c.moves) if (m.id === id) c.moves.delete(k); o.out = c.now(); if (c.on.has(id)) { c.send(id, { t: 'removed' }); c.leave(id); c.drop(id); }
+    for (const [k, m] of c.moves) if (m.id === id) c.moves.delete(k); o.out = c.now(); if (c.on.has(id)) { c.send(id, { t: 'removed' }); c.leave(id); c.drop(id); } for (const p of PARTS) p.gone?.(c, o);
     // The old invite stops working, so they cannot come back under another name.
     c.code = code(6); c.all({ t: 'invite', code: c.code }); c.note({ kind: 'removed', by: r.id, who: id }); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name };
   },
-  letBack(c, r, id) { const o = has(c.people, id) && c.people[id]; if (!o?.out) return no('They are not on the list.'); o.out = null; c.note({ kind: 'let back', by: r.id, who: id }); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name }; },
+  letBack(c, r, id) { const o = has(c.people, id) && c.people[id]; if (!o?.out) return no('They are not on the list.'); o.out = null; c.note({ kind: 'let back', by: r.id, who: id }); for (const p of PARTS) p.back?.(c, o); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name }; },
   adopt(c, r, id) { if (!has(PETS, id)) return no('No such pet.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
@@ -371,7 +372,7 @@ const ACTIONS = {
   buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
-  visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
+  visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
   // showing off
   showPut(c, r, uid) { const it = item(r, uid); if (!it?.stars) return no('Fix it first, then show it off.'); if (r.s.show.length >= SHOW_MAX) return no(`Your stand holds ${SHOW_MAX} things. Take one down first.`); r.s.shelf.splice(r.s.shelf.indexOf(it), 1); r.s.show.push(it); r.changed(); },
   showTake(c, r, uid) { const i = r.s.show.findIndex((x) => x.uid === uid); if (i < 0) return no('That is not on your stand.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(r.s.show.splice(i, 1)[0]); r.changed(); },
@@ -426,4 +427,5 @@ const ACTIONS = {
   // moving to another device
   moveCode(c, r) { for (const [k, m] of c.moves) if (m.id === r.id || m.until < c.now()) c.moves.delete(k); const k = code(8); c.moves.set(k, { id: r.id, until: c.now() + 6e5 }); return { code: k }; },
 };
+for (const p of PARTS) { Object.assign(ACTIONS, p.actions); for (const q of p.quiet || []) QUIET.add(q); }
 export { ACTIONS, STEPS };

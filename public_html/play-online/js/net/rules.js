@@ -5,6 +5,7 @@ import { RIDES, DAY_START, DAY_END, BIZ, BIZ_ORDER, LEVELS, ITEMS, CONDITIONS, F
 import { VALUES } from './values.js';
 import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { MISSIONS } from '../missions.js';
+import { HOUSES, charm } from './homes-rules.js';
 
 export const DAY_SECONDS = 480; // one city day is eight real minutes
 export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
@@ -72,6 +73,7 @@ export const STEPS = [
   { title: 'Say hello to the city', hint: 'Press the speech button and pick a phrase or an emote.', test: (r) => r.s.said > 0, reward: 5 },
   { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
   { title: 'Put something on your stand', hint: 'Keep your best work and show it off on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
+  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses, and pick a place that is free.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
 ];
 
 const count = (list) => list.reduce((o, id) => { o[id] = (o[id] || 0) + 1; return o; }, {});
@@ -81,7 +83,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, ...pickKeys(save, ['said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, ...pickKeys(save, ['house', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -107,6 +109,9 @@ export class Resident extends Game {
     if (!this.city) return super.net();
     return cents(s.cash + s.savings + (s.hold || 0) - s.loan + [...s.shelf, ...s.show].reduce((a, it) => a + this.itemWorth(it), 0) + this.slicesValue() + this.stocksValue());
   }
+  // A bigger house has a bigger room in it, on top of what the tower gives.
+  roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
+  charm() { return charm(this.s.house); }
   shelfMax() { return this.has('shelf') ? 9 : 6; }
   jobBlocked(id) { return this.jobLeft(id) < 1 ? 'Fully booked for today. New bookings every morning.' : null; }
   jobPay(id) { return RUSH[id] ? nice(JOB_PAY[this.topRank()] * (this.has('tips') ? 1.15 : 1)) : super.jobPay(id); }
@@ -245,7 +250,7 @@ export function saneHome(r, h) {
   const next = { items, store: h.store.map(String), wall: Math.abs(Math.round(+h.wall) || 0) % WALLS.length, floor: Math.abs(Math.round(+h.floor) || 0) % FLOORINGS.length };
   if (all(next) !== all(old)) return null;
   r.s.home = next;
-  const ok = items.every((i) => r.fits(i, i));
+  const ok = items.every((i) => !FURNITURE[i.id].out && r.fits(i, i));
   if (!ok) { r.s.home = old; return null; }
   return next;
 }

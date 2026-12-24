@@ -27,6 +27,7 @@ export class Kit {
     let geom = geo.index ? geo.toNonIndexed() : geo.clone();
     geom.deleteAttribute('uv');
     geom.applyMatrix4(M.compose(V(p), Q.setFromEuler(E.set(...r)), V(s)));
+    if (this.base) geom.applyMatrix4(this.base);
     const c = new THREE.Color(color);
     if (this.grime && !clean) {
       const l = c.getHSL({}).l;
@@ -39,6 +40,8 @@ export class Kit {
     (this.parts[g] ||= []).push(geom);
     return this;
   }
+  // Everything added after this is moved and turned together. Call it with nothing to stop.
+  at(x, y = 0, z = 0, turn = 0) { this.base = x === undefined ? null : new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z); return this; }
   // Boxes are placed by the centre of their base, which makes stacking things easy.
   box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
     const geo = o.round ? new RoundedBoxGeometry(w, h, d, o.seg || 2, Math.min(o.round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);

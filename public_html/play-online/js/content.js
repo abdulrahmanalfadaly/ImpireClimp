@@ -125,6 +125,23 @@ export const FURNITURE = {
   hottub: { name: 'Hot tub', cost: 16000, size: [3, 3], comfort: 12 },
   robot: { name: 'Robot butler', cost: 30000, size: [1, 1], comfort: 14 },
   statue: { name: 'Golden you', cost: 75000, size: [1, 1], comfort: 18, note: 'A solid gold statue of the boss.' },
+  // Things for the garden. `out` means they only go outside.
+  tulips: { name: 'Tulips', cost: 6, size: [1, 1], comfort: 1, out: true },
+  bush: { name: 'Round bush', cost: 12, size: [1, 1], comfort: 1, out: true },
+  gnome: { name: 'Garden gnome', cost: 28, size: [1, 1], comfort: 2, out: true },
+  bench: { name: 'Garden bench', cost: 35, size: [2, 1], comfort: 2, out: true },
+  apple: { name: 'Apple tree', cost: 55, size: [2, 2], comfort: 3, out: true },
+  lantern: { name: 'Garden lantern', cost: 70, size: [1, 1], comfort: 2, out: true },
+  sandbox: { name: 'Sandbox', cost: 90, size: [2, 2], comfort: 3, out: true },
+  kennel: { name: 'Pet house', cost: 160, size: [2, 2], comfort: 4, out: true },
+  grill: { name: 'Barbecue', cost: 190, size: [2, 1], comfort: 4, out: true },
+  swing: { name: 'Swing set', cost: 320, size: [3, 2], comfort: 5, out: true },
+  trampoline: { name: 'Trampoline', cost: 650, size: [3, 3], comfort: 6, out: true },
+  goldfish: { name: 'Goldfish pond', cost: 1400, size: [3, 2], comfort: 7, out: true },
+  fountain: { name: 'Stone fountain', cost: 2800, size: [2, 2], comfort: 8, out: true },
+  pool: { name: 'Swimming pool', cost: 6500, size: [5, 3], comfort: 11, out: true },
+  treehouse: { name: 'Tree house', cost: 14000, size: [3, 3], comfort: 13, out: true },
+  rocket: { name: 'Space rocket', cost: 48000, size: [3, 3], comfort: 17, out: true },
 };
 export const WALLS = ['#f6ead8', '#bfe3ff', '#ffd2c7', '#cfeedd', '#ddd0fb', '#2b3a67'];
 export const FLOORINGS = ['#d9a56c', '#8a5a3b', '#cfd6e2', '#6b7390', '#f0c9a0', '#3f5b52'];

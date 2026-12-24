@@ -1,0 +1,11 @@
+// The parts of the city. Each one looks after a place or a kind of play, and any of these can be left out:
+//   name        what its data is called when it is sent to players
+//   load(c, d)  start from saved city data `d` (which may be from before this part existed)
+//   pack(c)     what to add to the saved city
+//   feed(c)     what everyone should know about it, sent again whenever c.fresh[name] is set
+//   profile(c, r)  what to add to a person's public profile
+//   tick(c, dt), day(c), join(c, r), leave(c, r), gone(c, r)   gone is for somebody the admin removed
+//   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
+import homes from './homes.js';
+
+export const PARTS = [homes];

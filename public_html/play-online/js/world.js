@@ -6,6 +6,7 @@ import { BIZ_ORDER, RIDES } from './data.js';
 import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places2.js';
 import { makePet, posePet } from './pets.js';
 import { PROJECTS } from './content.js';
+import { ROADS, WALKS, GROUND, BOUNDS, Paths, cut, onRoad } from './net/land.js';
 
 const PI = Math.PI;
 const FRONT = -10.5;
@@ -20,7 +21,6 @@ export const LOTS = {
   style: south('style', -62), auction: south('auction', -47), depot: south('depot', -31), wash: south('wash', 31), site: south('site', 48), pier: { x: 0, z: 33, w: 4.6, d: 1 },
   skate: plot('skate', -40, 27.5), stage: plot('stage', 20, 28), garden: plot('garden', 38, 27.5), light: plot('light', 65, 28.5),
 };
-const BOUNDS = { x0: -70, x1: 72, z0: -37, z1: 33 };
 // Where you stand to use a place.
 export const STAND = {
   garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], flats: [46.4, -8], studio: [62.4, -7],
@@ -49,7 +49,7 @@ export class World {
     this.scene.fog = new THREE.Fog('#cfeaff', 70, 230);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 600);
     this.yaw = 0; this.pitch = 0.37; this.dist = 19; this.focus = V3(-40, 1, -4);
-    this.blocks = []; this.rounds = []; this.towers = []; this.walls = [];
+    this.blocks = []; this.rounds = []; this.towers = []; this.walls = []; this.solids = {}; this.pads = [];
     this.lots = {}; this.labels = [];
     this.lights(quality);
     this.sky();
@@ -109,15 +109,16 @@ export class World {
   city() {
     const k = new Kit();
     const grass = '#7ecb62'; const walk = '#f3ead9'; const road = '#6a7390';
-    k.box(170, 1, 60, '#a9d98a', 6, -1.12, -40);
-    k.box(170, 1, 26, grass, 6, -1.03, 18); k.box(170, 1, 12, '#ffe2a6', 6, -1.08, 33); k.box(170, 0.5, 6, '#f3cf8d', 6, -0.95, 40, { r: [0.1, 0, 0] });
-    k.box(170, 1, 10, road, 6, -1.0, 0); k.box(8, 1, 34, road, 0, -1.0, -22);
+    k.box(334, 1, 176, '#a9d98a', 0, -1.12, -57); k.box(334, 1, 26, grass, 0, -1.03, 18); k.box(334, 1, 12, '#ffe2a6', 0, -1.08, 33); k.box(334, 0.5, 6, '#f3cf8d', 0, -0.95, 40, { r: [0.1, 0, 0] });
+    const flat = ([x0, z0, x1, z1], color, top) => k.box(x1 - x0, 0.4, z1 - z0, color, (x0 + x1) / 2, top - 0.4, (z0 + z1) / 2);
+    ROADS.forEach((r, i) => cut(r, ROADS.slice(0, i)).forEach((q) => flat(q, road, 0))); WALKS.forEach((r) => flat(r, walk, 0.14)); GROUND.forEach(([r, c]) => flat(r, c, 0.1));
     k.box(56, 1, 5.6, walk, -32, -0.86, -7.8); k.box(82, 1, 5.6, walk, 45, -0.86, -7.8);
     k.box(4, 1, 27, walk, -6, -0.86, -24); k.box(4, 1, 27, walk, 6, -0.86, -24);
-    k.box(170, 1, 4, walk, 6, -0.86, 7); k.box(17, 1, 9, walk, 0, -0.87, -42);
+    k.box(158, 1, 4, walk, 0, -0.86, 7); k.box(28, 1, 15, walk, 0, -0.87, -45);
+    for (const [x0, z0, x1, z1] of ROADS.slice(2)) { const along = x1 - x0 > z1 - z0; const len = along ? x1 - x0 : z1 - z0; for (let u = 4; u < len - 4; u += 6) { const x = along ? x0 + u : (x0 + x1) / 2; const z = along ? (z0 + z1) / 2 : z0 + u; if (ROADS.filter(([a, b, c, d]) => x > a - 2 && x < c + 2 && z > b - 2 && z < d + 2).length < 2) k.box(along ? 2.4 : 0.22, 0.02, along ? 0.22 : 2.4, '#ffffff', x, 0.005, z); } }
     // plaza around the fountain
     k.cyl(11, 11, 0.12, '#f0e8da', 0, 0, 18, { seg: 48 }); k.cyl(8.6, 8.6, 0.13, '#e3d6c0', 0, 0, 18, { seg: 48 }); k.box(44, 0.1, 5, '#f0e8da', 0, 0, 18.6);
-    for (let i = 0; i < 27; i++) { const x = -60 + i * 5; if (Math.abs(x) > 6) k.box(2.4, 0.02, 0.22, '#ffffff', x, 0.005, 0); }
+    for (let i = 0; i < 64; i++) { const x = -158 + i * 5; if (Math.abs(x) > 6 && Math.abs(Math.abs(x) - 112) > 6) k.box(2.4, 0.02, 0.22, '#ffffff', x, 0.005, 0); }
     for (let i = 0; i < 6; i++) k.box(0.22, 0.02, 2, '#ffffff', 0, 0.005, -10 - i * 4.4);
     for (const x of [-8.4, 8.4]) for (let i = 0; i < 7; i++) k.box(2.6, 0.02, 0.7, '#ffffff', x, 0.006, -4.2 + i * 1.4);
     for (let i = 0; i < 6; i++) k.box(0.7, 0.02, 2.4, '#ffffff', -3.4 + i * 1.36, 0.006, -7.8);
@@ -127,7 +128,7 @@ export class World {
     // trees, lamps, benches
     const tree = (x, z, s = 1, c = '#4fb56a') => { k.cyl(0.18 * s, 0.26 * s, 1.7 * s, '#8a5a33', x, 0, z, { seg: 8 }); k.rock(1.35 * s, c, x, 2.5 * s, z, { detail: 1 }); k.rock(0.95 * s, '#66c97c', x + 0.5 * s, 3.4 * s, z + 0.2, { detail: 1 }); this.rounds.push([x, z, 0.5]); };
     const palm = (x, z) => { for (let i = 0; i < 5; i++) k.cyl(0.2, 0.26, 1.05, i % 2 ? '#a87a4a' : '#966a3d', x + i * i * 0.05, i, z, { seg: 8 }); for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; k.box(2.6, 0.08, 0.62, i % 2 ? '#3fa35b' : '#55bd72', x + 0.9 + Math.cos(a) * 1.2, 4.75, z - Math.sin(a) * 1.2, { r: [0, a, -0.38] }); } this.rounds.push([x, z, 0.5]); };
-    [[-54, 12], [-40.6, 12], [-24.6, 12], [-22.5, 24], [25.5, 21.5], [24.6, 12], [43, 21.5], [42, 12], [55, 21], [66, 12], [-54.5, 23], [-70, 23], [60, 13]].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.18, i % 2 ? '#4fb56a' : '#3fa35b'));
+    [[-54, 12], [-40.6, 12], [-24.6, 12], [-22.5, 24], [25.5, 21.5], [24.6, 12], [43, 21.5], [42, 12], [55, 21], [66, 12], [-54.5, 23], [-70, 23], [60, 13], [-146, -23.6], [-132, -23.6], [-91, -23.6], [-160.5, -23.6], [-146, -54.4], [-132, -54.6], [-120.5, -54.4], [-91, -54.4], [-80.6, -54.4], [-160.4, -54.4], ...Array.from({ length: 12 }, (_, i) => [-158 + i * 7 + (i > 5 ? 8 : 0), -92 - ((i * 7) % 4) * 5.4]), ...Array.from({ length: 26 }, (_, i) => [-160 + i * 12.6, -128 - ((i * 5) % 3) * 3])].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.18, i % 2 ? '#4fb56a' : '#3fa35b'));
     [[-54, 30], [-23, 31], [27.5, 31.5], [55, 30], [-69, 30]].forEach(([x, z]) => palm(x, z));
     this.lamps = [];
     for (const [x, z] of [[-54, 8.4], [-38, 8.4], [-22, 8.4], [22, 8.4], [38, 8.4], [54, 8.4], [68, 8.4], [-39.7, -9.6], [-22.8, -9.6], [22.4, -9.6], [38.4, -9.6], [54.2, -9.6], [-7.4, -16], [7.4, -16], [-7.4, -30], [7.4, -30], [-9, 24], [9, 24]]) {
@@ -141,13 +142,13 @@ export class World {
     const cols = ['#e9b48f', '#d9c7a8', '#a9bfd9', '#c98f8f', '#b7cfc0', '#d6d9e6', '#9aa9cf'];
     let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 17; i++) {
-      const x = -76 + i * 10.2; if (Math.abs(x - 0) < 13) continue;
+      const x = -72 + i * 9.2; if (Math.abs(x) < 20) continue;
       const w = 8 + rnd() * 2; const h = 6 + rnd() * 9; const z = -36 - rnd() * 9; k.box(w, h, 9, cols[i % 7], x, 0, z); this.towers.push([x - w / 2, h, z - 4.5, x + w / 2, z + 4.5]); k.box(w + 0.3, 0.4, 9.3, '#ffffff', x, h, z);
       for (let y = 2; y < h - 2; y += 2.6) for (let j = 0; j < 3; j++) k.window(1.3, 1.3, x - w / 3.2 + (j * w) / 3.2, y, z + 4.5, { frame: false });
     }
-    for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const x = sd * (15 + i * 3); const z = -46 - i * 12; const h = 13 + i * 7; k.box(10, h, 9, cols[(i + 3 + sd) % 7], x, 0, z); this.towers.push([x - 5, h, z - 4.5, x + 5, z + 4.5]); for (let y = 2; y < h - 2; y += 2.6) for (let j = 0; j < 3; j++) k.window(1.4, 1.3, x - 3 + j * 3, y, z + 4.5, { frame: false }); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const x = sd * (19.5 + i * 11); const z = -47 - i * 4; const h = 13 + i * 7; k.box(10, h, 9, cols[(i + 3 + sd) % 7], x, 0, z); this.towers.push([x - 5, h, z - 4.5, x + 5, z + 4.5]); for (let y = 2; y < h - 2; y += 2.6) for (let j = 0; j < 3; j++) k.window(1.4, 1.3, x - 3 + j * 3, y, z + 4.5, { frame: false }); }
     const far = ['#8fa8d6', '#7f98c9', '#9db3dc'];
-    for (let i = 0; i < 46; i++) { const x = -190 + i * 8.6 + rnd() * 4; const h = 18 + rnd() * 34 + (Math.abs(x) < 60 ? 10 : 0); const z = -78 - rnd() * 50; const w = 7 + rnd() * 5; k.box(w, h, 8, far[i % 3], x, 0, z); for (let y = 4; y < h - 2; y += 4.4) k.box(w * 0.74, 1.1, 0.1, '#ffffff', x, y, z + 4.05, { g: rnd() < 0.5 ? 'winA' : 'winB' }); if (i % 5 === 0) k.cyl(0.1, 0.4, 9, far[0], x, h, z, { seg: 6 }); }
+    for (let i = 0; i < 46; i++) { const x = -190 + i * 8.6 + rnd() * 4; const h = 18 + rnd() * 34 + (Math.abs(x) < 60 ? 10 : 0); const z = -152 - rnd() * 44; const w = 7 + rnd() * 5; k.box(w, h, 8, far[i % 3], x, 0, z); for (let y = 4; y < h - 2; y += 4.4) k.box(w * 0.74, 1.1, 0.1, '#ffffff', x, y, z + 4.05, { g: rnd() < 0.5 ? 'winA' : 'winB' }); if (i % 5 === 0) k.cyl(0.1, 0.4, 9, far[0], x, h, z, { seg: 6 }); }
     this.static = k.build();
     this.scene.add(this.static);
     this.water = [];
@@ -164,7 +165,7 @@ export class World {
     this.scene.add(pools);
 
     // solid ground the player cannot walk through
-    this.blocks.push([-80, FRONT, -8.2, -80], [8.2, FRONT, 90, -80]);
+    for (const s of [-1, 1]) for (const [a, b, z1, z0] of [[8.2, 76.5, FRONT, -36], [14.5, 76.5, -36, -56]]) this.blocks.push(s < 0 ? [-b, z1, -a, z0] : [a, z1, b, z0]);
     for (const id of ['lemon', 'coffee', 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2 - 0.3, l.z + l.d / 2 + 0.2, l.x + l.w / 2 + 0.3, l.z - l.d / 2 - 0.2]); }
   }
 
@@ -207,10 +208,10 @@ export class World {
 
   traffic() {
     this.cars = [];
-    [['#ffc02e', 1], ['#2e9bff', -1], ['#ffffff', 1], ['#ff7eb6', -1], ['#22c58b', 1]].forEach(([c, dir], i) => {
+    [['#ffc02e', 1], ['#2e9bff', -1], ['#ffffff', 1], ['#ff7eb6', -1], ['#22c58b', 1], ['#8b5cf6', -1], ['#ff8a4c', 1]].forEach(([c, dir], i) => {
       const k = new Kit(); car(k, c);
       if (i === 0) k.box(0.8, 0.25, 0.35, '#1b2747', 0, 1.46, -0.15, { round: 0.06 });
-      const m = k.build(); m.position.set(-70 + i * 34, 0, dir * 2.5); m.rotation.y = dir * (PI / 2);
+      const m = k.build(); m.position.set(-140 + i * 44, 0, dir * 2.5); m.rotation.y = dir * (PI / 2);
       this.scene.add(m); this.cars.push({ m, dir, v: 8 + i * 0.7, s: 0 });
     });
   }
@@ -281,16 +282,15 @@ export class World {
     const go = d > (q.v > 0.5 ? 0.25 : 1.1) ? Math.min(20, d * 4.2) : 0; q.v += (go - q.v) * Math.min(1, dt * 9); if (d > 0.05) { m.x += (dx / d) * Math.min(d, q.v * dt); m.z += (dz / d) * Math.min(d, q.v * dt); }
     m.y += (p.y - m.y) * Math.min(1, dt * 12); const want = q.v > 0.5 ? Math.atan2(dx, dz) : Math.atan2(p.x - m.x, p.z - m.z); let a = want - q.m.rotation.y; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; q.m.rotation.y += a * Math.min(1, dt * 8); posePet(q.m, this.t, q.v);
   }
-  // Corner points for walking somewhere without bumping into the shops.
+  // Things you cannot walk through and that the camera looks over, by the area they belong to. Setting an area again replaces its old ones.
+  // A block is [x0, z1, x1, z0], a wall is [x0, height, z0, x1, z1], and a pad is a place with its own ground: { x0, z0, x1, z1, y(t) }.
+  solid(area, { blocks = [], walls = [], rounds = [], pads = [] }) { this.solids[area] = { blocks, walls, rounds, pads }; const all = Object.values(this.solids); this.more = { blocks: all.flatMap((a) => a.blocks), walls: all.flatMap((a) => a.walls), rounds: all.flatMap((a) => a.rounds) }; this.pads = all.flatMap((a) => a.pads); this.paths = null; }
+  // How high the ground is.
+  groundY(x, z) { for (const p of this.pads) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y(this.t); return onRoad(x, z) ? 0 : 0.14; }
+  // Corner points for walking somewhere without bumping into anything.
   route(x, z, from = this.player.root.position) {
-    const out = []; const go = (a, b) => out.push(V3(a, 0, b)); const lane = (s) => (s < 0 ? -6.8 : 7.2); const deep = (zz) => zz > 11; const up = (zz) => zz < -10; const gap = (to) => GAPS.reduce((a, g) => (Math.abs(g - to) < Math.abs(a - to) ? g : a)); let { x: cx, z: cz } = from;
-    if (cz > 33 || z > 33) { if (cz > 33 && z > 33) { go(x, z); return out; } if (cz > 33) { go(0, 31); cx = 0; cz = 31; } }
-    const same = deep(cz) && deep(z) && Math.abs(cx - x) < 34;
-    if (same) { if (Math.abs(cx - x) > 3) { const y = Math.max(cz, z, 19.4); const dodge = cx * x < 0 || Math.abs(cx) < 5 || Math.abs(x) < 5; const lineZ = dodge && z < 30 ? 23.4 : Math.min(y, 23); go(cx, lineZ); go(x, lineZ); } if (z > 33) go(0, 32); go(x, z); return out; }
-    if (deep(cz)) { const g = gap(cx); go(cx, Math.max(cz, 19.4)); go(g, 19.4); go(g, 7.2); cx = g; cz = 7.2; }
-    if (up(cz)) { go(Math.sign(cx || 1) * 6, cz); go(Math.sign(cx || 1) * 6, -7.4); cx = Math.sign(cx || 1) * 6; cz = -7.4; }
-    if (deep(z)) { const g = gap(x); go(cx, lane(cz)); go(g, lane(cz)); go(g, 19.4); go(z > 33 ? 0 : x, z > 33 ? 24 : 19.4); if (z > 33) go(0, 32); } else if (up(z)) { const s = Math.abs(x) > 3 ? Math.sign(x) : 1; go(cx, lane(cz)); go(s * 6, lane(cz)); go(s * 6, -7.4); if (Math.abs(x) > 3) go(s * 6, z); else go(0, -12); } else { go(cx, lane(cz)); go(x, lane(cz)); }
-    go(x, z); return out.filter((p, i) => i === out.length - 1 || Math.hypot(p.x - (i ? out[i - 1].x : from.x), p.z - (i ? out[i - 1].z : from.z)) > 0.6);
+    const out = []; let { x: cx, z: cz } = from; const pier = (v) => v > 33; if (pier(cz) && pier(z)) return [V3(x, 0, z)]; if (pier(cz)) { out.push(V3(0, 0, 31)); cx = 0; cz = 31; } const [tx, tz] = pier(z) ? [0, 31] : [x, z];
+    this.paths ||= new Paths([...this.blocks, ...(this.more?.blocks || [])], [...this.rounds, ...(this.more?.rounds || [])]); for (const [a, b] of this.paths.find(cx, cz, tx, tz)) out.push(V3(a, 0, b)); if (pier(z)) out.push(V3(0, 0, 32), V3(x, 0, z)); return out;
   }
   walkTo(x, z) { const p = this.player; p.path = this.route(x, z); p.target = p.path.shift() || null; }
   pace() { const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
@@ -321,7 +321,7 @@ export class World {
       this.scene.add(obj);
       this.lots[id] = { sig: want[id], obj, pop: first ? 0 : 1 };
     }
-    this.blocks = this.blocks.filter((b) => !b.plot); for (const id of s.projects) { const l = LOTS[id]; this.blocks.push(Object.assign([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2], { plot: true })); }
+    this.blocks = this.blocks.filter((b) => !b.plot); for (const id of s.projects) { const l = LOTS[id]; this.blocks.push(Object.assign([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2], { plot: true })); } this.paths = null;
     this.walls = [...this.towers]; const H = { garage: 5, scrap: 2.4, bank: 8, lemon: 1.6, coffee: 3.4, bikes: 6, arcade: 7.6, flats: 17, studio: 16, tower: 1 + s.floors * 2.7, depot: 3.2, wash: 3.3, auction: 3.3, site: 2.2, style: 3.3 };
     for (const id in H) { const l = LOTS[id]; this.walls.push([l.x - l.w / 2, H[id], l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2]); }
   }
@@ -337,13 +337,13 @@ export class World {
   }
 
   collide(p, r = 0.45) {
-    for (const [x0, z0, x1, z1] of this.blocks) {
+    for (const list of [this.blocks, this.more?.blocks || []]) for (const [x0, z0, x1, z1] of list) {
       if (p.x > x0 - r && p.x < x1 + r && p.z < z0 + r && p.z > z1 - r) {
         const d = [p.x - (x0 - r), x1 + r - p.x, z0 + r - p.z, p.z - (z1 - r)]; const m = Math.min(...d);
         if (m === d[0]) p.x = x0 - r; else if (m === d[1]) p.x = x1 + r; else if (m === d[2]) p.z = z0 + r; else p.z = z1 - r;
       }
     }
-    for (const [x, z, rr] of this.rounds) { const dx = p.x - x; const dz = p.z - z; const d = Math.hypot(dx, dz); if (d < rr + r && d > 0.001) { p.x = x + (dx / d) * (rr + r); p.z = z + (dz / d) * (rr + r); } }
+    for (const list of [this.rounds, this.more?.rounds || []]) for (const [x, z, rr] of list) { const dx = p.x - x; const dz = p.z - z; const d = Math.hypot(dx, dz); if (d < rr + r && d > 0.001) { p.x = x + (dx / d) * (rr + r); p.z = z + (dz / d) * (rr + r); } }
     p.x = Math.min(BOUNDS.x1, Math.max(BOUNDS.x0, p.x)); p.z = Math.max(BOUNDS.z0, p.z);
     // The pier is the only way past the beach.
     if (p.z > BOUNDS.z1) { if (p.z > 33.6 || Math.abs(p.x) < 1.6) { p.x = Math.max(-1.6, Math.min(1.6, p.x)); p.z = Math.min(48.8, p.z); } else p.z = BOUNDS.z1; }
@@ -421,7 +421,7 @@ export class World {
     const speed = Math.hypot(p.v.x, p.v.z);
     if (speed > 0.4) { const want = Math.atan2(p.v.x, p.v.z); let d = want - p.face; while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; p.face += d * Math.min(1, dt * 12); }
     p.root.rotation.y = p.face; p.speed = speed;
-    const road = Math.abs(pos.z) < 5 || (Math.abs(pos.x) < 4 && pos.z < -5); pos.y += ((road ? 0.0 : 0.14) - pos.y) * Math.min(1, dt * 14);
+    pos.y += (this.groundY(pos.x, pos.z) - pos.y) * Math.min(1, dt * 14);
     posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : p.rideId === 'car' ? 'sit' : p.rideId ? 'ride' : 'walk');
     p.work = Math.max(0, p.work - dt);
     this.dest.visible = !!p.target; if (p.target) this.dest.position.set(p.target.x, 0.2, p.target.z);
@@ -442,7 +442,8 @@ export class World {
   // How far towards `goal` the view stays open, from 0.16 to 1.
   clearView(goal) {
     const f = this.focus; const d = goal.clone().sub(f); let best = 1; const pad = 0.5;
-    for (const [x0, y1, z0, x1, z1] of this.walls) {
+    for (const list of [this.walls, this.more?.walls || []]) for (const [x0, y1, z0, x1, z1] of list) {
+      if ((x0 > f.x + 32 || x1 < f.x - 32 || z0 > f.z + 32 || z1 < f.z - 32)) continue;
       if (f.x > x0 - pad && f.x < x1 + pad && f.z > z0 - pad && f.z < z1 + pad) continue;
       let a = 0; let b = 1; const cut = (o, v, lo, hi) => { if (Math.abs(v) < 1e-6) { if (o < lo || o > hi) b = -1; return; } let p = (lo - o) / v; let q = (hi - o) / v; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); };
       cut(f.x, d.x, x0 - pad, x1 + pad); cut(f.y, d.y, -1, y1 + pad); cut(f.z, d.z, z0 - pad, z1 + pad); if (a <= b && a < best) best = a;
@@ -459,7 +460,7 @@ export class World {
       for (const o of this.cars) if (o !== c && block(o.m.position.x, o.m.position.z)) go = (o.m.position.x - m.x) * c.dir < 5.6 ? 0 : Math.min(go, o.s);
       for (const q of this.people) if (block(q.m.position.x, q.m.position.z, 1.7)) go = 0;
       c.s += (go - c.s) * Math.min(1, dt * 4); m.x += c.s * c.dir * dt;
-      if (m.x * c.dir > 92 && !this.cars.some((o) => o !== c && o.dir === c.dir && o.m.position.x * c.dir < -74)) m.x = -84 * c.dir;
+      if (m.x * c.dir > 176 && !this.cars.some((o) => o !== c && o.dir === c.dir && o.m.position.x * c.dir < -164)) m.x = -174 * c.dir;
     }
   }
 

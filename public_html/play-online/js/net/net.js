@@ -14,7 +14,7 @@ export class Me extends Resident {
   // The server's copy always wins, except for furniture you are moving around this very second.
   apply(s, gifts, shifts) {
     this.shifts = shifts || [];
-    const { settings, home } = this.s; this.s = { ...this.s, ...s, settings, biz: {}, projects: [], market: { own: s.market.own } }; if (this.homeOpen) this.s.home = home; this.gifts = gifts || []; this.link(); this.emit('change');
+    const { settings, home, house } = this.s; this.s = { ...this.s, ...s, settings, biz: {}, projects: [], market: { own: s.market.own } }; if (this.homeOpen) this.s.home = home; if (this.homeOpen === 'garden' && this.s.house) this.s.house.garden = house.garden; this.gifts = gifts || []; this.link(); this.emit('change');
   }
   setCity(city) {
     this.city = city; this.link(); this.biz = {}; for (const id of BIZ_ORDER) { const sh = city.shops[id]; if (sold(sh) >= NEED_SLICES || sh.open) this.biz[id] = sh; } this.emit('change');
@@ -38,7 +38,7 @@ export class Me extends Resident {
   catchFish(id) { const first = !this.s.fish[id] && !this.practice; const value = Math.max(1, Math.round(this.jobPay('fishing') * FISH[id].v)); if (!this.practice) { this.s.fish[id] = (this.s.fish[id] || 0) + 1; this.jobLog?.fish.push(id); } return { first, value }; }
   addMural(i) { const first = !this.s.murals.includes(i); if (!this.practice) { if (first) this.s.murals.push(i); this.jobLog?.murals.push(i); } return first; }
   save() { if (this.homeOpen) { clearTimeout(this.homeT); this.homeT = setTimeout(() => this.sendHome(), 400); } }
-  async sendHome() { clearTimeout(this.homeT); this.homeT = null; if (!this.wire) return; const r = await this.act('home', JSON.parse(JSON.stringify(this.s.home))); if (r.bad) { this.s.home = r.home; this.emit('homebad'); } }
+  async sendHome() { clearTimeout(this.homeT); this.homeT = null; if (!this.wire) return; const { home, house } = JSON.parse(JSON.stringify({ home: this.s.home, house: this.s.house })); const out = this.homeOpen === 'garden'; const r = await this.act(...(out ? ['garden', { garden: house.garden, store: home.store }] : ['home', home])); if (r.bad) { if (out) { this.s.house.garden = r.garden; this.s.home.store = r.store; } else this.s.home = r.home; this.emit('homebad'); } }
   sellFurniture(id) { const i = this.s.home.store.indexOf(id); if (i < 0) return 0; if (this.homeT) this.sendHome(); this.s.home.store.splice(i, 1); this.act('sellFur', id); return 0; }
 }
 
