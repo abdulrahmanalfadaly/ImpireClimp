@@ -15,7 +15,7 @@ import { parcel } from './parts/square.js';
 import { trade, closeShops, awayNight, catchUp, forgetOwner, tidy, takeShift, giveBack, shiftPay, shiftDone } from './parts/companies.js';
 import { PLAN, migrate } from './migrate.js';
 import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
-import { helped, helpFor } from '../public_html/play-online/js/net/climb-rules.js';
+import { helped, helpFor, isLegend } from '../public_html/play-online/js/net/climb-rules.js';
 import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js';
 import { JOB_PAY, JOBS, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
@@ -125,7 +125,7 @@ export class City {
     this.fresh.people = true; this.dirty = true;
   }
   profile(r) {
-    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, role: roleOf(this, r)?.tag, work: s.work, show: s.show, floors: s.floors, seen: r.seen, ...Object.assign({}, ...PARTS.map((p) => p.profile?.(this, r))) };
+    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), top: isLegend(r), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, role: roleOf(this, r)?.tag, work: s.work, show: s.show, floors: s.floors, seen: r.seen, ...Object.assign({}, ...PARTS.map((p) => p.profile?.(this, r))) };
   }
   total() { return Object.values(this.people).reduce((a, r) => a + r.s.best, 0); }
   view() {

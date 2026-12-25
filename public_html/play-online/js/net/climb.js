@@ -1,4 +1,4 @@
-// The way up as you see it: the page with every rank, the golden statues by the fountain, and the party for a City Legend.
+// The way up as you see it: the page with every rank, the golden statues by the fountain, and the party for whoever gets to the top.
 import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, sign, bothSides, free } from '../kit.js';
@@ -14,7 +14,7 @@ const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z); const GOL
 const PAPER = ['#ff5d47', '#ffc83d', '#22c58b', '#2e9bff', '#ff7eb6', '#ffffff']; const FIRE = ['#ffc83d', '#ff5d9e', '#4fd2ff', '#8dff6a', '#ff8a3d', '#c79bff'];
 const TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const full = (n) => `$${Math.floor(n).toLocaleString('en-US')}`; // the whole number, so you see it grow
-const an = (name) => `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+const an = (name) => (name.startsWith('The ') ? name : `${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`);
 const HEIGHT = 2.95; // the top of the base
 
 // ---- the fireworks: a few balls of sparks in one mesh, so they cost next to nothing ----
@@ -41,7 +41,7 @@ export class Climb extends Timed {
   constructor(ctx) {
     super(); Object.assign(this, ctx); this.name = 'climb'; this.data = { legends: [], party: null }; this.end = 0; this.stands = []; this.key = null; this.checkT = 0; const { me, ui, snd } = this; ui.addApp('climb', ['Your climb', 'up', '#d9316f'], () => this.page());
     this.root = new THREE.Group(); this.world.scene.add(this.root); this.el = document.querySelector('#party'); this.el.onclick = (e) => { if (e.target.closest('button')) { snd.wake(); snd.play('tap'); this.hooks.teleport.go(PARTY_AT); } };
-    me.on('ranked', (d) => this.ranked(d.rank)); me.on('deed', (d) => { if (me.topRank() < 4) return; snd.play('win'); ui.toast('trophy', 'A deed is done!', `${d.name}. It counts for a higher rank.`, { label: 'Your climb', go: () => this.open() }); });
+    me.on('ranked', (d) => this.ranked(d.rank)); me.on('deed', (d) => { if (me.topRank() < 2) return; snd.play('win'); ui.toast('trophy', 'A deed is done!', `${d.name}. It counts for a higher rank.`, { label: 'Your climb', go: () => this.open() }); });
   }
   // Opens the page, unless you are in the middle of something.
   open() { if (!this.hooks.canMeet()) return false; this.ui.phone('climb'); return true; }
@@ -64,14 +64,14 @@ export class Climb extends Timed {
       const m = rough(() => makePlayer(fullLook(p))); const u = m.userData; u.armR.rotation.set(-2.95, 0, 0.16); u.elbowR.rotation.x = -0.15; u.armL.rotation.set(0.15, 0, -0.2); u.elbowL.rotation.x = -0.15; gild(m); m.scale.setScalar(1.5); m.position.y = HEIGHT + 0.08; g.add(m); m.updateMatrixWorld(true);
       const hand = u.elbowR.localToWorld(V(0, -0.36, 0)); const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + PI / 2; const r = i % 2 ? 0.22 : 0.48; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } k.add(new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), '#ffd75a', { p: [hand.x, hand.y + 0.36, hand.z - 0.07], ...S });
     }
-    g.add(k.build()); const ink = '#1b2747'; const text = p ? [[1.84, p.name.toUpperCase(), { bg: ink, fg: GOLD, h: 0.66 }], [1.2, 'CITY LEGEND', { fg: ink, h: 0.44 }]] : [[1.78, 'WHO IS', { fg: ink, h: 0.62 }], [1.22, first ? 'FIRST?' : 'NEXT?', { fg: '#d08a00', h: 0.62 }]];
+    g.add(k.build()); const ink = '#1b2747'; const text = p ? [[1.84, p.name.toUpperCase(), { bg: ink, fg: GOLD, h: 0.66 }], [1.2, 'THE GOAT', { fg: ink, h: 0.5 }]] : [[1.78, 'WHO IS', { fg: ink, h: 0.62 }], [1.22, first ? 'FIRST?' : 'NEXT?', { fg: '#d08a00', h: 0.62 }]];
     for (const [y, t, o] of text) { const s = sign(t, { w: 1.8, ...o }); s.geometry.translate(0, y, 1.065); bothSides(s); g.add(s); } return g;
   }
   near(x, z) {
-    return this.stands.map(({ at, p }, i) => ({ d: Math.hypot(x - at[0], z - at[1]) - BASE, id: `climb-${i}`, label: p ? (p.id === this.me.id ? 'Your statue' : `Meet ${p.name}, City Legend`) : 'Who gets this place?', go: () => (p && p.id !== this.me.id ? this.ui.meet(p.id) : this.ui.phone('climb')) })).filter((q) => q.d < 1.6).sort((a, b) => a.d - b.d)[0] || null;
+    return this.stands.map(({ at, p }, i) => ({ d: Math.hypot(x - at[0], z - at[1]) - BASE, id: `climb-${i}`, label: p ? (p.id === this.me.id ? 'Your statue' : `Meet ${p.name}, The GOAT`) : 'Who gets this place?', go: () => (p && p.id !== this.me.id ? this.ui.meet(p.id) : this.ui.phone('climb')) })).filter((q) => q.d < 1.6).sort((a, b) => a.d - b.d)[0] || null;
   }
-  pins() { const n = this.data.legends.length; return [{ view: 'city', id: 'climb-0', x: SPOTS[0][0], z: SPOTS[0][1], at: [SPOTS[0][0], SPOTS[0][1] + BASE + 0.8], icon: 'star', text: 'City Legends', name: 'City Legends', note: n ? `${plural(n, 'golden statue')} by the fountain` : 'The first statue is still waiting' }]; }
-  games() { return this.left() > 0 ? [{ pic: 'fur-statue', name: 'City party', note: this.data.party.name ? `${esc(this.data.party.name)} is a City Legend` : 'Fireworks at the fountain', hot: true, at: PARTY_AT, where: 'Right now' }] : []; }
+  pins() { const n = this.data.legends.length; return [{ view: 'city', id: 'climb-0', x: SPOTS[0][0], z: SPOTS[0][1], at: [SPOTS[0][0], SPOTS[0][1] + BASE + 0.8], icon: 'star', text: 'The GOATs', name: 'Statues of The GOATs', note: n ? `${plural(n, 'golden statue')} by the fountain` : 'The first statue is still waiting' }]; }
+  games() { return this.left() > 0 ? [{ pic: 'fur-statue', name: 'City party', note: this.data.party.name ? `${esc(this.data.party.name)} is The GOAT` : 'Fireworks at the fountain', hot: true, at: PARTY_AT, where: 'Right now' }] : []; }
 
   // ---- the party ----
   lights() {
@@ -84,13 +84,13 @@ export class Climb extends Timed {
     // When you arrive, the view tips up once, so you see the sky. It goes back afterwards, unless you moved it yourself.
     if (d < 16 && !this.near0) { this.near0 = true; this.tip = 1.6; this.was = w.pitch; } if (this.tip > 0) { this.tip -= dt; w.pitch += (Math.min(0.2, this.was) - w.pitch) * Math.min(1, dt * 3); }
   }
-  banner(on) { const { el } = this; el.hidden = !on; if (!on) { this.html = ''; return; } const s = Math.ceil(this.left()); const { name } = this.data.party; const far = !this.hooks.teleport.here(PARTY_AT); const h = `${icon('trophy')}<span><b>${name ? `${esc(name)} is a City Legend!` : 'City party!'}</b><small>Party at the fountain</small></span>${far ? '<button class="btn small gold">Teleport</button>' : ''}<em class="num">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</em>`; if (h !== this.html) { this.html = h; el.innerHTML = h; } }
+  banner(on) { const { el } = this; el.hidden = !on; if (!on) { this.html = ''; return; } const s = Math.ceil(this.left()); const { name } = this.data.party; const far = !this.hooks.teleport.here(PARTY_AT); const h = `${icon('trophy')}<span><b>${name ? `${esc(name)} is The GOAT!` : 'City party!'}</b><small>Party at the fountain</small></span>${far ? '<button class="btn small gold">Teleport</button>' : ''}<em class="num">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</em>`; if (h !== this.html) { this.html = h; el.innerHTML = h; } }
   over() { const w = this.world; w.late = false; if (this.was && Math.abs(w.pitch - 0.2) < 0.02) w.pitch = this.was; this.was = 0; this.fire?.off(); if (this.string) this.string.visible = false; this.tip = 0; this.el.hidden = true; this.html = ''; }
   secret() { return [this.fire?.mesh, this.string].filter(Boolean); }
 
   // ---- a new rank ----
   ranked(rank) {
-    const { ui, snd, me } = this; const { name } = RANKS[rank]; snd.play('big'); this.hooks.cheer(); if (rank < 6 || ui.open || !this.hooks.canMeet()) { ui.toast('up', `You are ${an(name)} now!`, gainOf(rank).split('. ')[0].replace(/\.$/, '') + '.', { label: 'Your climb', go: () => this.open() }); return; }
+    const { ui, snd, me } = this; const { name } = RANKS[rank]; snd.play('big'); this.hooks.cheer(); if (rank < 3 || ui.open || !this.hooks.canMeet()) { ui.toast('up', `You are ${an(name)} now!`, gainOf(rank).split('. ')[0].replace(/\.$/, '') + '.', { label: 'Your climb', go: () => this.open() }); return; }
     ui.show(`<header><div><h2>You are ${an(name)}!</h2><p>${gainOf(rank)}</p></div></header><div class="stack">${bankCard(me, true)}<p class="muted">Your bank card has a new look.${rank === LEGEND ? '' : ` ${RANKS[rank + 1].name} is next.`}</p><button class="btn gold wide" data-a="${rank === LEGEND ? 'party' : 'climb'}">${rank === LEGEND ? 'To the party!' : 'See your climb'}</button></div>`, { climb: () => ui.phone('climb'), party: () => { ui.close(); this.hooks.teleport.go(PARTY_AT); } });
   }
   page() {

@@ -1,10 +1,10 @@
-// The way up: deeds for the highest ranks, the news when somebody reaches a rank, and the party for a City Legend.
+// The way up: deeds for the highest ranks, the news when somebody reaches a rank, and the party for whoever gets to the top.
 import { RANKS } from '../../public_html/play-online/js/data.js';
 import { DEEDS, freshDeeds, LEGEND, PARTY, PARTY_AT, SPOTS } from '../../public_html/play-online/js/net/climb-rules.js';
 
 const seen = (c) => { c.fresh.climb = true; c.dirty = true; }; const tell = (c, r, type, data) => c.send(r.id, { t: 'fx', type, data });
 // Everybody in the city sees it. `r` is the new legend, or nobody when it is just a party.
-export function startParty(c, r = null) { c.party = { id: r?.id || null, name: r?.s.player.name || null, until: c.now() + PARTY * 1000 }; c.news('trophy', r ? `${r.s.player.name} is a City Legend! Everybody is invited to the party at the fountain.` : 'There is a party at the fountain!', r?.id || null, PARTY_AT); seen(c); }
+export function startParty(c, r = null) { c.party = { id: r?.id || null, name: r?.s.player.name || null, until: c.now() + PARTY * 1000 }; c.news('trophy', r ? `${r.s.player.name} is The GOAT! Everybody is invited to the party at the fountain.` : 'There is a party at the fountain!', r?.id || null, PARTY_AT); seen(c); }
 export function stopParty(c) { c.party = null; seen(c); }
 // Looks whether somebody did something new for their climb, and tells everybody about a new rank.
 function look(c, r) {

@@ -6,7 +6,9 @@ import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { shopFront, lamp, planter } from '../town.js';
 import { fuse } from '../loft.js';
-import { JOBS, YARDS, HALF, STATIONS, SHIFT, TEAM, TOYS, TOPS, REACH, TIMES, CROPS, boardAt, goalFor, nextFor, use } from './work-rules.js';
+import { TEAMS, started, nameOf } from './rules.js';
+import { BREAKS } from '../data.js';
+import { JOBS, YARDS, lotOf, HALF, STATIONS, SHIFT, TEAM, TOYS, TOPS, REACH, TIMES, CROPS, boardAt, goalFor, nextFor, use } from './work-rules.js';
 import { workThing, cropIn } from './work-things.js';
 
 const PI = Math.PI; const at = (job, id) => STATIONS[job].find((s) => s.id === id); const LOOK = { pizza: ['#ffcf8a', '#12a871', '#ffe9c9', '#ffd9a0'], toys: ['#7fb6ff', '#ffc83d', '#dbeaff', '#c5dcff'], fire: ['#ff5d47', '#ffc83d', '#d9dde6', '#cbd1dd'], farm: ['#d6402b', '#ffffff', '#b98a5c', '#b98a5c'] };
@@ -15,7 +17,7 @@ const FIRE_Y = [0.8, 1.7, 0.9, 1.7, 0.8, 1.7, 1.9, 1.7];
 export class Work extends Timed {
   constructor(ctx) {
     super(); Object.assign(this, ctx); this.name = 'work'; this.data = { on: {}, best: {}, names: {}, now: 0 }; this.stamp = 0; this.held = new Map(); this.made = {}; this.wait = 0;
-    this.me.on('workEnd', (d) => this.end(d)); this.scenery(); this.set(this.data);
+    this.me.on('workEnd', (d) => this.end(d)); this.scenery(); this.set(this.data); this.world.moreSpots = () => this.broken();
   }
   now() { return this.data.now + (this.t - this.stamp) * 1000; }
   mine() { return Object.values(this.data.on).find((s) => s.ids.includes(this.me.id)) || null; }
@@ -82,15 +84,20 @@ export class Work extends Timed {
   tied() { return this.mine() ? 'Finish your shift first.' : null; }
   drop() { this.bar('work', ''); this.busy = false; this.data = { ...this.data, on: {} }; }
   async leave() { await this.me.act('workLeave'); this.bar('work', ''); }
-  near(x, z) { if (this.mine()) return null; let best = null; for (const job in YARDS) { const [bx, bz] = boardAt(job); const d = Math.hypot(bx - x, bz - z); if (d < 3.6 && (!best || d < best.d)) best = { d, id: `work-${job}`, label: this.data.on[job] ? 'Join the shift' : 'Start a shift', go: () => this.join(job) }; } return best; }
-  hit() { return null; }
-  spot(id) { return id === 'work' ? boardAt('pizza') : null; }
+  near(x, z) { if (this.mine()) return null; let best = null; for (const job of TEAMS) { const [bx, bz] = boardAt(job); const d = Math.hypot(bx - x, bz - z); if (d < 3.6 && (!best || d < best.d)) { const sh = this.me.city.shops[job]; best = { d, id: job, label: !started(sh) ? `For sale: ${nameOf(job, sh)}` : this.data.on[job]?.phase === 'wait' && !this.me.jobBlocked(job) ? 'Join the shift' : esc(nameOf(job, sh)), go: () => (this.data.on[job]?.phase === 'wait' && !this.me.jobBlocked(job) ? this.join(job) : this.ui.biz(job)) }; } } return best; }
+  // From the page of a company: start right away when you stand there, or walk over first.
+  begin(job) { const p = this.world.player.root.position; const [x, z] = boardAt(job); if (Math.hypot(x - p.x, z - p.z) < 8) this.join(job); else this.hooks.walkTo(x, z, job); }
+  // The red spot where a broken machine can be fixed.
+  broken() { return this.me.city ? TEAMS.filter((id) => this.me.city.shops[id].broken).map((id) => { const l = lotOf(id); return { id, x: l.x + 4, z: l.z + l.d / 2 + 1.6 }; }) : []; }
+  // Tapping one of the three buildings walks to its board.
+  hit(ray) { let best = null; for (const id of TEAMS) { const l = lotOf(id); const at = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(l.x - l.w / 2, 0, l.z - l.d / 2), new THREE.Vector3(l.x + l.w / 2, 7, l.z + l.d / 2)), new THREE.Vector3()); const d = at ? at.distanceTo(ray.ray.origin) : 1e9; if (at && (!best || d < best.d)) best = { d, id, at: boardAt(id) }; } return best; }
+  spot(id) { return id === 'work' ? boardAt('pizza') : TEAMS.includes(id) ? boardAt(id) : null; }
   async join(job) { const r = await this.me.act('workJoin', job); if (r.err) this.ui.no(r.err); else this.snd.play('perfect'); }
   secret() { return [this.ring, this.arrow]; }
-  pins() { return Object.keys(YARDS).map((job) => { const s = this.data.on[job]; const { x, z } = YARDS[job]; const { name } = JOBS[job]; return { view: 'work', id: `work-${job}`, x, z: z - 6, at: boardAt(job), icon: 'job', text: name, name, note: s ? `${s.ids.map((id) => this.data.names[id]).join(', ')} working` : 'Work as a team' }; }); }
-  games() { return Object.keys(YARDS).map((job) => { const s = this.data.on[job]; const b = this.data.best[job]; const open = s && s.ids.length < TEAM && !s.ids.includes(this.me.id); return { pic: `work-${job}`, name: JOBS[job].name, note: s ? `${s.ids.map((id) => esc(this.data.names[id])).join(', ')} working now` : b ? `Record: ${b.n} ${JOBS[job].things} by ${esc(b.by.join(', '))}` : `Up to ${TEAM} people, ${SHIFT} seconds`, hot: !!open, at: boardAt(job), where: 'Work Town' }; }); }
+  pins() { return TEAMS.map((job) => { const s = this.data.on[job]; const { x, z } = YARDS[job]; const sh = this.me.city.shops[job]; return { view: 'work', id: job, x, z: z - 6, at: boardAt(job), pic: this.ui.bizPic(job), cls: started(sh) ? '' : 'dim', name: nameOf(job, sh), note: s ? `${s.ids.map((id) => this.data.names[id]).join(', ')} working` : this.ui.bizNote(job) }; }); }
+  games() { return TEAMS.filter((job) => started(this.me.city.shops[job]) && (this.data.on[job] || !this.me.jobBlocked(job))).map((job) => { const s = this.data.on[job]; const b = this.data.best[job]; const open = s && s.ids.length < TEAM && !s.ids.includes(this.me.id); return { pic: `work-${job}`, name: esc(nameOf(job, this.me.city.shops[job])), note: s ? `${s.ids.map((id) => esc(this.data.names[id])).join(', ')} working now` : b ? `Record: ${b.n} ${JOBS[job].things} by ${esc(b.by.join(', '))}` : `Up to ${TEAM} people, ${SHIFT} seconds`, hot: !!open, at: boardAt(job), where: 'Work Town' }; }); }
   end(d) {
     const { ui, snd } = this; const j = JOBS[d.job]; this.bar('work', ''); snd.play(d.stars > 1 ? 'big' : 'win'); if (d.stars === 3) this.hooks.cheer();
-    ui.show(`<header><i class="wrap">${icon('trophy')}</i><div><h2>${['A slow shift', 'Shift done', 'Good work!', 'Perfect shift!'][d.stars]}</h2><p>${d.good} ${d.good === 1 ? j.thing : j.things}${d.best ? ', a new city record!' : `. The goal was ${d.goal}.`}${d.bad ? ` ${plural(d.bad, d.job === 'pizza' ? 'order' : 'thing')} went wrong.` : ''}</p></div></header><div class="stack"><p class="talk"><b>${d.pay ? `You earned ${fmt(d.pay)}` : 'No pay this time'}</b><br>${d.pay ? (d.n > 1 ? `That includes ${d.bonus}% extra for working as a team of ${d.n}.` : 'Every teammate adds 10% to the pay, so bring someone next time.') : 'Only people who help get paid.'}</p>${d.n > 1 ? `<ol class="list box ladder">${d.list.map(([n, p], i) => `<li><b class="pos num">${i + 1}</b><span class="grow"><b>${esc(n)}</b></span><b class="num">${plural(p, 'step')}</b></li>`).join('')}</ol>` : ''}<p class="muted">${j.lesson}</p><button class="btn gold wide" data-a="again">Another shift</button></div>`, { again: () => { ui.close(); this.join(d.job); } });
+    ui.show(`<header><i class="wrap">${icon('trophy')}</i><div><h2>${['A slow shift', 'Shift done', 'Good work!', 'Perfect shift!'][d.stars]}</h2><p>${d.good} ${d.good === 1 ? j.thing : j.things}${d.best ? ', a new city record!' : `. The goal was ${d.goal}.`}${d.bad ? ` ${plural(d.bad, d.job === 'pizza' ? 'order' : 'thing')} went wrong.` : ''}</p></div></header><div class="stack"><p class="talk"><b>${d.pay ? `You earned ${fmt(d.pay)}` : 'No pay this time'}</b><br>${d.pay ? (d.n > 1 ? `That includes ${d.bonus}% extra for working as a team of ${d.n}.` : 'Every teammate adds 10% to the pay, so bring someone next time.') : 'Only people who help get paid.'}</p>${d.n > 1 ? `<ol class="list box ladder">${d.list.map(([n, p], i) => `<li><b class="pos num">${i + 1}</b><span class="grow"><b>${esc(n)}</b></span><b class="num">${plural(p, 'step')}</b></li>`).join('')}</ol>` : ''}<p class="muted">${j.lesson}</p>${this.me.jobBlocked(d.job) ? '<button class="btn gold wide" data-a="close">Done</button>' : '<button class="btn gold wide" data-a="again">Another shift</button>'}</div>`, { again: () => { ui.close(); this.join(d.job); } });
   }
 }
