@@ -101,7 +101,7 @@ export class Park {
     if (this.quizzing) { if (!this.ui.open) { this.quizzing = false; this.me.act('quizLeave'); } const s = Math.ceil(this.left('quiz')); if (s !== this.qs) { this.qs = s; const e = this.ui.sheet.querySelector('#qt'); if (e) e.textContent = s; } }
   }
   near(x, z) {
-    if (x < 112) return null; let best = null; const add = (id, r, label, go) => { const d = Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z); if (d < r && (!best || d < best.d)) best = { d, id: `park-${id}`, label, go }; }; const { race, floor, quiz } = this.data;
+    let best = null; const add = (id, r, label, go) => { const d = Math.hypot(SPOT[id][0] - x, SPOT[id][1] - z); if (d < r && (!best || d < best.d)) best = { d, id: `park-${id}`, label, go }; }; const { race, floor, quiz } = this.data;
     add('karts', 4, race?.phase === 'go' ? 'Watch the race' : race ? 'Join the race' : 'Race karts', () => this.karts()); if (!floor) add('floor', 4.5, 'Start the colour floor', () => this.start()); add('quiz', 3.6, quiz?.phase === 'wait' ? 'Join the money quiz' : 'Play the money quiz', () => this.join()); add('prizes', 3.8, 'Look at the prizes', () => this.prizes()); add('wheel', 4.5, 'Ride the big wheel', () => this.startRide()); return best;
   }
   hit(ray) { if (!this.root.visible) return null; const q = ray.intersectObject(this.arena, true)[0]; return q ? { d: q.distance, at: SPOT.quiz, id: 'park-quiz' } : null; }

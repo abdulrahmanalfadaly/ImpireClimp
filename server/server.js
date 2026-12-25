@@ -103,10 +103,15 @@ const live = new Set();
 server.on('upgrade', (req, socket) => {
   socket.on('error', () => {}); if (req.url !== '/city' || live.size >= 300) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; } const peer = accept(req, socket); if (!peer) return; live.add(peer); let me = null; let budget = 60; let last = Date.now(); const reply = (m) => peer.send(JSON.stringify(m));
   const late = setTimeout(() => { if (!me) peer.close(1008, 'no hello'); }, 15 * 60e3); late.unref();
-  peer.onclose = () => { clearTimeout(late); live.delete(peer); if (me && peers.get(me.id) === peer) { peers.delete(me.id); city.leave(me.id); } };
+  // One player's trouble must never close the city for everybody else, so it is written down and only that player hears about it.
+  const quit = () => { if (!me || peers.get(me.id) !== peer) return; peers.delete(me.id); try { city.leave(me.id); } catch (e) { console.error('Leaving failed', e); } };
+  peer.onclose = () => { clearTimeout(late); live.delete(peer); quit(); };
   peer.onmessage = (text) => {
     const t = Date.now(); budget = Math.min(60, budget + (t - last) * 0.04); last = t; if (--budget < 0) { peer.close(1008, 'too fast'); return; }
     let m; try { m = JSON.parse(text); } catch { return; } if (!m || typeof m !== 'object') return;
+    try { heard(m, t); } catch (e) { console.error(`Message ${String(m.t).slice(0, 30)} failed`, e); if (m.t === 'join') { quit(); me = null; reply({ t: 'nope', err: 'Something went wrong while you came in. Please try again.' }); } }
+  };
+  const heard = (m, t) => {
     if (m.t === 'join' && !me) {
       if (tooMany(peer.ip)) { reply({ t: 'nope', err: 'Too many tries. Wait a minute and try again.' }); return; }
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }

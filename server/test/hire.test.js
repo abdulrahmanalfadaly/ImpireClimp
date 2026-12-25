@@ -22,6 +22,10 @@ test('a good shift pays the wage from the shop, a newcomer gets extra, and the t
 test('a shift that was not finished goes back on the sign, and shifts run out', () => {
   const w = town(); w.act(w.boss, 'setHelp', 'lemon', 0, 1); w.act(w.kid, 'startJob', 'lemon'); const b = w.join('Ben'); assert.match(w.act(b, 'startJob', 'lemon').err, /taken/); w.c.leave(w.kid.id); assert.equal(w.c.shops.lemon.help.left, 1); assert.ok(!w.act(b, 'startJob', 'lemon').err); assert.ok(w.act(b, 'finishJob', 'lemon', { q: 1 }).err); assert.equal(w.c.shops.lemon.help.left, 1); assert.equal(w.c.shifts.length, 0);
 });
+test('a shift still pays when the boss is removed from the city while somebody works', () => {
+  const w = town(); w.act(w.boss, 'setHelp', 'lemon', 2, 1); w.act(w.kid, 'startJob', 'lemon'); w.skip(9000); w.c.forget(w.c.people[w.boss.id]); const had = w.kid.funds(); const r = w.act(w.kid, 'finishJob', 'lemon', { q: 1 });
+  assert.ok(!r.err); assert.ok(r.pay > 0); assert.equal(r.boss, undefined); assert.ok(w.kid.funds() > had); assert.equal(w.c.shifts.length, 0);
+});
 test('hiring a newcomer earns the shop more than it costs, and the city does not help pay veterans', () => {
   const day = (hire, level = 1) => { const w = town(); w.c.weather = w.c.forecast = 'sunny'; w.kid.s.level = level; if (hire) { w.act(w.boss, 'setHelp', 'lemon', 1, 1); w.act(w.kid, 'startJob', 'lemon'); w.skip(9000); w.act(w.kid, 'finishJob', 'lemon', { q: 0.8 }); } while (w.c.day === 1) w.c.tick(0.5); return w.c.shops.lemon.last; };
   const alone = day(false); const kid = day(true); const pro = day(true, 9); console.log('# profit alone', alone.profit, 'with a newcomer', kid.profit, 'with a veteran', pro.profit); assert.ok(kid.profit > alone.profit); assert.equal(pro.shifts, kid.shifts * 2);

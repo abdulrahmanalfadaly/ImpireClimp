@@ -18,7 +18,7 @@ const shoal = (c) => ({ id: ++c.seaId, ...seaSpot(c.shoals), until: c.now() + (S
 const at = (c, r) => c.shoals.find((s) => near(c, r, s.x, s.z, SHOAL_R + 2)); const paid = (c, r, n, xp) => { r.earn(n, 'fish'); r.gainXp(xp); r.changed(); c.push(r); c.dirty = true; };
 function bigEnd(c, won) {
   const b = c.big; c.big = null; seen(c); const l = Object.entries(b.by).filter(([id, n]) => n >= 4 && c.people[id]); for (const [id] of l) { const r = c.people[id]; const n = won ? nice(base(r) * (0.9 + 0.12 * Math.min(5, l.length))) : 0; if (won) { c.did(r, 'giant'); paid(c, r, n, 20); } c.send(id, { t: 'fx', type: 'bigEnd', data: { won, pay: n, n: l.length } }); }
-  if (won) c.news('trophy', `${l.map(([id]) => name(c.people[id])).join(', ')} pulled up a giant tuna!`);
+  if (won && l.length) c.news('trophy', `${l.map(([id]) => name(c.people[id])).join(', ')} pulled up a giant tuna!`);
 }
 // A giant fish, big enough for everybody who is near it.
 export function openBig(c, x, z, who, time = BIG_TIME) { const n = who ? [...c.on.keys()].filter((q) => boatOf(c, q) && near(c, c.people[q], x, z, BIG_R)).length : Math.min(5, c.on.size); c.big = { x, z, max: bigSize(n), hp: bigSize(n), until: c.now() + time * 1000, by: {} }; c.news('star', who ? 'A giant fish is on the line! Everyone nearby, pull!' : 'A giant fish is out at sea! Take a boat and pull it up together!', who, who ? null : BOATHOUSE); seen(c); }

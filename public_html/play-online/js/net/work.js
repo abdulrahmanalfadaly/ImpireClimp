@@ -80,7 +80,7 @@ export class Work {
   tied() { return this.mine() ? 'Finish your shift first.' : null; }
   drop() { this.bar('work', ''); this.busy = false; this.data = { ...this.data, on: {} }; }
   async leave() { await this.me.act('workLeave'); this.bar('work', ''); }
-  near(x, z) { if (x < 40 || z > -60) return null; if (this.mine()) return null; let best = null; for (const job in YARDS) { const [bx, bz] = boardAt(job); const d = Math.hypot(bx - x, bz - z); if (d < 3.6 && (!best || d < best.d)) best = { d, id: `work-${job}`, label: this.data.on[job] ? 'Join the shift' : 'Start a shift', go: () => this.join(job) }; } return best; }
+  near(x, z) { if (this.mine()) return null; let best = null; for (const job in YARDS) { const [bx, bz] = boardAt(job); const d = Math.hypot(bx - x, bz - z); if (d < 3.6 && (!best || d < best.d)) best = { d, id: `work-${job}`, label: this.data.on[job] ? 'Join the shift' : 'Start a shift', go: () => this.join(job) }; } return best; }
   hit() { return null; }
   spot(id) { return id === 'work' ? boardAt('pizza') : null; }
   async join(job) { const r = await this.me.act('workJoin', job); if (r.err) this.ui.no(r.err); else this.snd.play('perfect'); }
