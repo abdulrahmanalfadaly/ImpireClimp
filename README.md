@@ -22,15 +22,15 @@ The game runs from its own small server in `server/`. It needs [Node](https://no
 1. Run `node server/start.js` in this folder. It prints a link with the city's invite code.
 2. Open the link and make a character. Anyone with the link can move in.
 
-To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It opens the server window.
+To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It opens the server controls in a terminal.
 
-### The server window
+### The server controls
 
-A small window with buttons to open, restart and close the city, open the game or the dashboard, and copy the link. It also shows a code that phones can scan, who is playing, which updates are ready and what happened. You can click the buttons or type commands, such as `help` and `restart 30 New boats!`.
+A terminal with buttons to open, restart and close the city, open the game or the dashboard, and copy the link. It also shows a code that phones can scan, who is playing, which updates are ready and what happened. Click the buttons, or type `/` for the commands, such as `/restart 30 New boats!`.
 
-The city runs in the background, not in that window. Closing the window closes nothing, and double-clicking the start file brings it back. Only **Close the city** closes the city, and it asks first. After a crash the city opens again by itself, which can be switched off there.
+The city runs in the background, not in that terminal. Closing the terminal closes nothing, and double-clicking the start file brings it back. Only **Close the city** closes the city, and it asks first. After a crash the city opens again by itself, which can be switched off there.
 
-`node server/window.js` opens the same window. `node server/terminal.js` shows the same thing in a real terminal: type `/` for the commands, or click the buttons. Closing the terminal closes nothing either. A button in each goes to the other.
+**Window** in the terminal shows the same thing in a small window of its own, and a button there goes back to the terminal. Closing that window closes nothing either. To start one yourself, run `node server/terminal.js` or `node server/window.js`.
 
 Only this computer can reach the window, at `http://127.0.0.1:8099`. Its settings are in `server/data/window.json`.
 

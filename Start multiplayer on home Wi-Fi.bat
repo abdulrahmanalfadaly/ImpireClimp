@@ -1,5 +1,5 @@
 @echo off
-rem Double-click this for the server window. Its buttons open, restart and close the city.       
+rem Double-click this for the server controls. Buttons there open, restart and close the city.   
 title Empire Climb city
 cd /d "%~dp0"
 where node >nul 2>nul
@@ -8,5 +8,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node server\window.js              
+node server\terminal.js            
 if errorlevel 1 pause
