@@ -1,4 +1,5 @@
 // Hide and seek as you see it: the gold ring, the things that stand around, and turning into one of them.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, free } from '../kit.js';
 import { icon, esc, plural } from '../ui.js';
@@ -23,9 +24,9 @@ class Play {
   }
 }
 
-export class Hide {
+export class Hide extends Timed {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'hide'; this.game = null; this.t = 0; this.end = 0; this.things = new Map(); this.made = {}; this.look = null; this.wait = 0; this.pops = []; const { me, snd } = this;
+    super(); Object.assign(this, ctx); this.name = 'hide'; this.game = null; this.end = 0; this.things = new Map(); this.made = {}; this.look = null; this.wait = 0; this.pops = []; const { me, snd } = this;
     this.root = new THREE.Group(); this.world.scene.add(this.root); const box = (id, html) => { const e = document.createElement('div'); e.id = id; e.hidden = true; e.innerHTML = html; document.body.append(e); return e; };
     this.dark = box('hideblind', '<svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 14q18 24 40 0M72 14q18 24 40 0"/></svg><b></b><p>You are looking this time. No peeking!</p>'); this.note = box('hidenote', ''); this.tools = box('hidetools', `<div class="as">${Object.keys(KINDS).map((k, i) => `<button type="button" data-k="${k}" aria-label="${KINDS[k]}"><img alt=""><kbd>${i + 1}</kbd></button>`).join('')}</div><button type="button" class="btn gold do"></button>`);
     this.tools.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; b.blur(); snd.wake(); if (b.dataset.k) this.turnInto(b.dataset.k); else this.press(); };
@@ -91,7 +92,7 @@ export class Hide {
   }
 
   update(dt) {
-    this.t += dt; const g = this.game; const f = this.world.focus; this.root.visible = Math.hypot(f.x - RING.x, f.z - RING.z) < 130; if (!g && !this.things.size && !this.pops.length) return; this.mask(); const show = g?.phase === 'show'; const left = this.left();
+    const g = this.game; const f = this.world.focus; this.root.visible = Math.hypot(f.x - RING.x, f.z - RING.z) < 130; if (!g && !this.things.size && !this.pops.length) return; this.mask(); const show = g?.phase === 'show'; const left = this.left();
     // Now and then everybody who hides shivers a little, so it pays to look around.
     if (g?.phase === 'seek' && this.shivers?.length && left <= this.shivers[0]) { const s = this.shivers.shift(); if (left > s - 2) for (const q of this.things.values()) if (q.live && !q.gone) { q.shake = 0.7; const v = this.loud(q.x, q.z) * 0.14; if (this.play && v > 0.02) this.snd.noise(0, 0.25, { v, f: 2600 }); } }
     for (const [key, q] of this.things) {
