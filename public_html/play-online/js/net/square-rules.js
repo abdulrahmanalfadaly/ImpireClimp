@@ -11,7 +11,7 @@ export const BUNDLE = 4; // things in one listing or one lot
 export const LOTS_EACH = 2;
 export const LOT_SECONDS = 45;
 export const LOT_EXTRA = 9; // a late bid keeps the auction open at least this long
-export const LOT_FEE = 0.05; // the auction house keeps this for the next city project
+export let LOT_FEE = 0.05; export const setLotFee = (n) => { LOT_FEE = n; }; // the auction house keeps this for the next city project
 export const nextBid = (sale) => (sale.top ? Math.max(sale.bid + 1, nice(sale.bid * 1.1)) : sale.bid);
 
 export const CASES = 12; // glass cases in the museum

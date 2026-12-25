@@ -1,13 +1,14 @@
 // Work Town as you see it: four open yards, what everybody carries, and a ring around the next thing to do.
 import { Timed } from './clock.js';
 import * as THREE from 'three';
-import { Kit, sign } from '../kit.js';
+import { Kit, free, sign } from '../kit.js';
 import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
-import { shopFront, lamp, planter } from '../town.js';
+import { shopFront, companyFront, lamp, planter } from '../town.js';
+import { priceText } from '../signs.js';
 import { fuse } from '../loft.js';
 import { TEAMS, started, nameOf } from './rules.js';
-import { BREAKS } from '../data.js';
+import { BIZ, BREAKS } from '../data.js';
 import { JOBS, YARDS, lotOf, HALF, STATIONS, SHIFT, TEAM, TOYS, TOPS, REACH, TIMES, CROPS, boardAt, goalFor, nextFor, use } from './work-rules.js';
 import { workThing, cropIn } from './work-things.js';
 
@@ -28,7 +29,9 @@ export class Work extends Timed {
     for (const job in YARDS) {
       const { x, z } = YARDS[job]; const [wall, aw, floor, floor2] = LOOK[job]; k.box(HALF[0] * 2, 0.06, HALF[1] * 2, floor, x, 0.09, z); if (floor !== floor2) for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) k.box(2, 0.02, 2, floor2, x - 9 + i * 2, 0.145, z - 8 + j * 2);
       const [bx, bz] = boardAt(job); k.box(3, 0.04, 2.2, '#ffc83d', bx, 0.12, bz); for (const s of [-1, 1]) { k.box(0.16, 2.6, 0.16, '#1b2747', bx + 3 + s * 1, 0, bz); } board(JOBS[job].name.toUpperCase(), bx + 3, 2.1, bz + 0.1, 2.7, 0.7, { bg: aw === '#ffffff' ? '#d6402b' : wall, fg: '#1b2747' }); board('START HERE', bx + 3, 1.4, bz + 0.1, 2.2, 0.5); block(bx + 3, bz, 2.4, 0.4); lamp(k, x - 8, z + 9.4); rounds.push([x - 8, z + 9.4, 0.3]);
-      const b = shopFront(job === 'farm' ? 'CITY FARM' : job === 'fire' ? 'FIRE STATION' : JOBS[job].name.toUpperCase(), { w: 18, d: 10, h: job === 'farm' ? 6.5 : 7.6, c: wall, aw, roof: job === 'farm' ? '#ffffff' : job === 'fire' ? '#ffffff' : '#1b2747', floors: job === 'pizza' || job === 'farm' ? 1 : 2, more: (q) => { if (job === 'toys') for (const s of [-5, 5]) q.cyl(0.6, 0.8, 3.4, '#ff8f7d', s, 7.6, -2, { seg: 14 }); if (job === 'pizza') { q.cyl(1.9, 1.8, 0.3, '#e2a45c', 0, 8.1, 0.5, { r: [0.35, 0, 0], seg: 24 }); q.cyl(1.6, 1.6, 0.1, '#ffd75e', 0, 8.36, 0.6, { r: [0.35, 0, 0], seg: 24 }); for (let i = 0; i < 6; i++) q.cyl(0.3, 0.3, 0.1, '#d6402b', Math.cos(i) * 0.95, 8.45 - Math.sin(i) * 0.33, 0.6 + Math.sin(i) * 0.95, { r: [0.35, 0, 0], seg: 12 }); } if (job === 'farm') { q.cyl(1.7, 1.7, 6, '#dfe5ee', 6.6, 6.4, -1, { seg: 20 }); q.ball(1.7, '#d6402b', 6.6, 12.4, -1, { s: [1, 0.6, 1] }); } if (job === 'fire') { q.box(3, 5, 3, '#ff5d47', -6, 7.6, -1.4, { round: 0.08 }); q.box(3.5, 0.5, 3.5, '#ffffff', -6, 12.6, -1.4); } } }); b.position.set(x, 0.1, z - 16); g.add(b); block(x, z - 16, 18, 10);
+      // The fire station always looks the same. The other three belong to somebody, see fronts().
+      if (job === 'fire') { const b = shopFront('FIRE STATION', { w: 18, d: 10, h: 7.6, c: wall, aw, roof: '#ffffff', floors: 2, more: (q) => { q.box(3, 5, 3, '#ff5d47', -6, 7.6, -1.4, { round: 0.08 }); q.box(3.5, 0.5, 3.5, '#ffffff', -6, 12.6, -1.4); } }); b.position.set(x, 0.1, z - 16); g.add(b); }
+      block(x, z - 16, 18, 10);
     }
     for (const [x, z] of [[41, -88], [54, -89], [75, -88], [123, -89]]) { k.cyl(0.2, 0.3, 1.9, '#8a5a33', x, 0, z, { seg: 8 }); k.rock(1.5, '#4fb56a', x, 2.7, z, { detail: 1 }); rounds.push([x, z, 0.5]); }
     // pizza kitchen
@@ -54,10 +57,17 @@ export class Work extends Timed {
     this.beds = STATIONS.farm.filter((s) => s.id.startsWith('bed')).map((s) => { const o = new THREE.Group(); o.position.set(s.x, 0.31, s.z); const parts = { dry: seeds.clone(), small: small.clone(), ...Object.fromEntries(CROPS.map((c) => [c, full[c].clone()])) }; for (const p in parts) { parts[p].visible = false; o.add(parts[p]); } g.add(o); return parts; });
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 32).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' })); this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 4).rotateX(PI), new THREE.MeshBasicMaterial({ color: '#ffc83d', depthTest: false, transparent: true })); this.arrow.renderOrder = 9; this.ring.visible = this.arrow.visible = false; g.add(this.ring, this.arrow);
   }
+  // The three company buildings, drawn again when their owner, name, colour or level changes.
+  city() { this.fronts(); }
+  fronts() {
+    this.built ||= {}; const shops = this.me.city?.shops; if (!shops) return;
+    for (const id of TEAMS) { const sh = shops[id]; const own = started(sh); const look = { level: sh.level, name: sh.name, color: sh.color, sale: own ? null : priceText(BIZ[id].cost) }; const key = JSON.stringify(look); const old = this.built[id]; if (old?.key === key) continue; if (old) free(old.o); const o = companyFront(id, look); const l = lotOf(id); o.position.set(l.x, 0.1, l.z); this.root.add(o); this.built[id] = { key, o }; }
+  }
   // Shows a list of small things in fixed places, and only builds what is new.
   show(slot, name, x, y, z, size = 1) { const m = this.made[slot]; if ((m?.name || null) !== (name || null)) { if (m) { this.root.remove(m.o); delete this.made[slot]; } if (name) { const o = workThing(name); o.traverse((q) => { q.castShadow = false; }); this.root.add(o); this.made[slot] = { name, o }; } } const o = this.made[slot]?.o; if (o) { o.position.set(x, y, z); o.scale.setScalar(size); } return o; }
 
   set(data) {
+    this.fronts(); // when you come in, the city is already known
     const was = this.mine(); this.data = data; this.stamp = this.t; const s = this.mine(); if (s && was && s.good > was.good) this.snd.play('coin'); if (s && was && s.bad > was.bad) this.snd.play('no'); if (s?.phase === 'go' && was?.phase === 'wait') this.snd.play('perfect'); if (!s && was) { this.bar('work', ''); this.busy = false; } if (Object.keys(data.on).join() !== this.onKey) { this.onKey = Object.keys(data.on).join(); this.ui.refresh(); }
   }
   update(dt) {

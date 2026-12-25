@@ -22,7 +22,7 @@ test('events started from the dashboard say where they are', () => {
   for (const [name, at] of [['kart', SPOT.karts], ['floor', SPOT.floor], ['quiz', SPOT.quiz], ['giant', BOATHOUSE]]) { const { c, r: [a], news } = town('Ana'); assert.ok(control(c, OWNER, name, []).ok, name); assert.deepEqual(news(a.id).go, at, name); }
 });
 test('events started by a player say where they are, close enough to join from there', () => {
-  const { c, r: [a, b], news } = town('Ana', 'Ben'); const put = (r, [x, z]) => c.move(r.id, [x, z, 0, 0, 0]); const ok = (x) => assert.ok(!x.err, x.err);
+  const { c, r: [a, b], news } = town('Ana', 'Ben'); const put = (r, [x, z]) => c.move(r.id, [x, z, 0, 0, 0]); const ok = (x) => assert.ok(!x.err, x.err); a.s.savings = 2e5; a.topRank = () => 5; ok(c.act(a.id, 'buyCompany', ['toys'])); ok(c.act(a.id, 'setHelp', ['toys', 1, 5]));
   for (const [at, act, ...x] of [[SPOT.karts, 'kartJoin'], [SPOT.quiz, 'quizJoin'], [boardAt('toys'), 'workJoin', 'toys']]) { put(a, at); ok(c.act(a.id, act, x)); assert.deepEqual(news(b.id).go, at, act); put(b, news(b.id).go); ok(c.act(b.id, act, x)); for (const r of [a, b]) for (const q of ['kartLeave', 'quizLeave', 'workLeave']) c.act(r.id, q); }
   put(a, SPOT.floor); ok(c.act(a.id, 'floorStart')); assert.deepEqual(news(b.id).go, SPOT.floor); ok(c.act(a.id, 'buyPlot', ['h10'])); ok(c.act(a.id, 'openHouse')); assert.deepEqual(news(b.id).go, gateOf(PLOTS.find((p) => p.id === 'h10')));
 });

@@ -323,7 +323,7 @@ const ACTIONS = {
   buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough money yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
-  visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
+  visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; if (!s.house) return no('They do not have a house to visit yet.'); return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
   // showing off
   showPut(c, r, uid) { const it = item(r, uid); if (!it?.stars) return no('Fix it first, then show it off.'); if (r.s.show.length >= SHOW_MAX) return no(`Your stand holds ${SHOW_MAX} things. Take one down first.`); r.s.shelf.splice(r.s.shelf.indexOf(it), 1); r.s.show.push(it); r.changed(); },
   showTake(c, r, uid) { const i = r.s.show.findIndex((x) => x.uid === uid); if (i < 0) return no('That is not on your stand.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(r.s.show.splice(i, 1)[0]); r.changed(); },

@@ -4,7 +4,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 
 ## What there is to do
 
-- **City centre:** repair and sell things, buy slices of shops, do jobs, and win the weekly crew cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
+- **City centre:** repair and sell things, buy slices of shops, do jobs, and reach a weekly goal with a crew of two or three friends to get the cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
 - **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
 - **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop. Hide and seek starts there now and then: stand in the gold ring, and turn into a bush, a bin or a bench while somebody looks for you.
 - **A long climb:** nine ranks, from Dreamer to City Legend. The last three ask for deeds as well as money, such as being the boss of two shops or winning a season cup. "Your climb" on the phone shows what is next. A City Legend gets a golden statue by the fountain and a party for the whole city. The owner can also start a party on the dashboard, under Events.
@@ -56,9 +56,10 @@ The city is saved in `server/data/city.json`, which stays out of Git.
 
 ## The dashboard
 
-The dashboard is a separate page at `/dashboard`, with controls for events, messages, players, prices, homes, shops, crews, the chat, accounts, roles and settings.
+The dashboard is a separate page at `/dashboard`, with controls for events, messages, players, prices, homes, companies, crews, the chat, accounts, roles and settings.
 
 - **Signing in:** open it on the computer that runs the city the first time, and choose a name and a password. After that you can sign in from any device on your home Wi-Fi. A browser stays signed in, also when the city restarts, until you sign out, change the password, or do not open the dashboard for 90 days.
+- **Prices:** every price in the game is on one page: companies, houses, the hotel, ranks, jobs, the food truck, pets, furniture and more. Changed prices count right away for everybody, and each one can go back to normal. The list of prices is `public_html/play-online/js/net/tune.js`.
 - **Forgot the password:** double-click `Reset dashboard password.bat`, then open the dashboard on the same computer and choose a new one.
 - **Where the password is kept:** only a salted hash of it, in `server/data/dashboard.json`, which stays out of Git. A home network link is not encrypted, so use a password you do not use anywhere else. Put the city behind HTTPS before opening it to the internet.
 - **Roles:** the owner decides what each role can do. People with a role get an Admin button on the phone in the game with only those pages. A role can also get its own dashboard sign-in.

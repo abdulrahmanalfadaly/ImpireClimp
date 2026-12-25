@@ -2,7 +2,7 @@
 // Like data.js, this file holds only content and numbers. The rules that use them are in state.js.
 
 // What a good (2 star) job pays, by the best rank you have reached. Better clients call as you climb.
-export const JOB_PAY = [20, 110, 700, 1800, 4500, 10000];
+export const JOB_PAY = [20, 110, 400, 1000, 2200, 5000];
 export const JOB_SLOTS = 2; // bookings per job per day, so a day is something you plan
 
 export const JOBS = {

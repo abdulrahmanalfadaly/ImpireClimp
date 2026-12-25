@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { City } from '../city.js';
 import rob, { callSly } from '../parts/rob.js';
 import { ATMS, atmSpot, BANK, CITY_DAY, GRAB, HEAD_START, RUN, bagFrom, hideoutFrom, HIDEOUTS, FAR, SLY, GUARD, SMOKE, keptOf } from '../../public_html/play-online/js/net/money-rules.js';
+import { JOB_PAY } from '../../public_html/play-online/js/content.js';
 import { PLOTS } from '../../public_html/play-online/js/net/homes-rules.js';
 
 const town = (...names) => {
-  let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); e.r.s.level = 8; e.r.s.goals = []; e.r.s.step = 99; e.r.s.best = 1000; return e.r; }); t += 30e3;
+  let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); e.r.s.level = 8; e.r.s.goals = []; e.r.s.step = 99; e.r.s.best = 1000; e.r.s.house = { plot: 'h00', size: 'cabin', garden: [], likes: 0, notes: [], paid: 0 }; return e.r; }); t += 30e3;
   const go = (x, a, b, f = 0, m = 0, busy = 0) => c.move(x.id, [a, b, f, 0, m, busy]);
   const run = (ms) => { for (let i = 0; i < ms; i += 500) { t += 500; for (const q of [rob]) q.tick(c, 0.5); } };
   return { c, r, go, run, wait: (ms) => { t += ms; }, now: () => t, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data) };
@@ -38,7 +39,7 @@ test('sending by phone: card to card, with a fee, and never borrowed money', () 
 test('a robbery that works: a quarter in the bag, what falls out comes back, and no money appears', () => {
   const w = town('Ana', 'Ben'); const { c, r: [v, t], go, run, fx } = w; ambush(w); t.s.cash = 0; const sum = all(v, t); const net = v.net(); ok(c.act(t.id, 'rob', [v.id])); run(500); assert.equal(fx(v.id, 'grabbed').length, 0, 'not at once'); run(500); assert.equal(fx(v.id, 'grabbed').length, 1); assert.equal(v.s.cash, 400); run(GRAB);
   assert.equal(v.s.cash, 400 - v.s.taken); assert.equal(v.net(), net, 'still theirs'); const bag = v.s.taken; assert.equal(bag, bagFrom({ ...v.s, cash: 400 }, v.topRank())); assert.ok(c.carrying(t.id) && c.isWanted(t.id)); assert.equal(all(v, t), sum); const q = c.feeds().rob.runs[0]; assert.equal(q.hide.id, 'scrap'); assert.equal(q.bag, bag); go(v, 60, 7);
-  for (const no of ['ride', 'buySlice', 'deposit', 'gift', 'sail', 'tradeAsk']) assert.ok(c.act(t.id, no, []).err, no); for (let x = 50; x > -31; x -= 4) { go(t, x, 0); run(500); } go(t, ...HIDEOUTS[0].at); assert.equal(c.runs.length, 0); const got = t.s.cash; assert.ok(got < bag && got > bag / 2, 'some of it fell out'); assert.equal(v.s.cash, 400 - got); assert.equal(v.s.taken, 0); assert.equal(all(v, t), sum); assert.equal(fx(v.id, 'robEnd')[0].how, 'away');
+  for (const no of ['ride', 'buyCompany', 'deposit', 'gift', 'sail', 'tradeAsk']) assert.ok(c.act(t.id, no, []).err, no); for (let x = 50; x > -31; x -= 4) { go(t, x, 0); run(500); } go(t, ...HIDEOUTS[0].at); assert.equal(c.runs.length, 0); const got = t.s.cash; assert.ok(got < bag && got > bag / 2, 'some of it fell out'); assert.equal(v.s.cash, 400 - got); assert.equal(v.s.taken, 0); assert.equal(all(v, t), sum); assert.equal(fx(v.id, 'robEnd')[0].how, 'away');
   assert.equal(c.crime.list[0].lost, got); ambush(w); assert.ok(c.act(t.id, 'rob', [v.id]).err, 'protected now'); w.wait(GUARD + 1000); run(500); assert.match(c.act(t.id, 'rob', [v.id]).err, /already got/); w.wait(CITY_DAY); run(500); ok(c.act(t.id, 'rob', [v.id]));
 });
 test('a robbery that fails: turning round, walking off, letting go, or being caught', () => {
@@ -70,8 +71,9 @@ test('one smoke bomb: nobody can touch the thief for a moment, and only in a cha
 test('a city from before gets the easier number once, and keeps what its owner picks later', () => {
   const { c } = town('Ana'); const d = JSON.parse(JSON.stringify(c.pack())); d.city.rules.keep = 50; assert.equal(new City(JSON.parse(JSON.stringify(d))).rules.keep, 50); delete d.city.eased; assert.equal(new City(JSON.parse(JSON.stringify(d))).rules.keep, 20); d.city.rules.keep = 100; assert.equal(new City(d).rules.keep, 100);
 });
+test('cash is easier to steal from somebody without a home, but not from a hotel guest', () => { const took = (home) => { const w = town('Ana', 'Ben'); const { c, r: [v, t], run } = w; if (home !== 'house') v.s.house = null; if (home === 'hotel') v.s.hotel = { paid: true }; ambush(w); ok(c.act(t.id, 'rob', [v.id])); run(GRAB + 500); return v.s.taken; }; assert.equal(took('house'), 100); assert.equal(took('hotel'), 100); assert.equal(took('homeless'), 160); });
 test('limits: the bag is a quarter, never the last 50 or 200, and never more than two shifts', () => {
-  const s = (cash, zip) => ({ cash, wear: zip ? { waist: 'zip' } : {} }); assert.equal(bagFrom(s(145), 2), 36); assert.equal(bagFrom(s(60), 2), 15); assert.equal(bagFrom(s(25), 2), 5); assert.equal(bagFrom(s(24), 2), 0); assert.equal(keptOf(40, 0), 40); assert.equal(keptOf(40, 5000), 40); assert.equal(keptOf(40, 20000), 30); assert.equal(keptOf(40, 9e9), 20); assert.equal(keptOf(5, 9e9), 2); assert.equal(bagFrom(s(210, true), 2), 10); assert.equal(bagFrom(s(200, true), 2), 0); assert.equal(bagFrom(s(1e6), 0), 28); assert.equal(bagFrom(s(1e6), 5), 1800);
+  const s = (cash, zip) => ({ cash, house: {}, wear: zip ? { waist: 'zip' } : {} }); assert.equal(bagFrom(s(145), 2), 36); assert.equal(bagFrom(s(60), 2), 15); assert.equal(bagFrom(s(25), 2), 5); assert.equal(bagFrom(s(24), 2), 0); assert.equal(keptOf(40, 0), 40); assert.equal(keptOf(40, 5000), 40); assert.equal(keptOf(40, 20000), 30); assert.equal(keptOf(40, 9e9), 20); assert.equal(keptOf(5, 9e9), 2); assert.equal(bagFrom(s(210, true), 2), 10); assert.equal(bagFrom(s(200, true), 2), 0); for (let i = 0; i < JOB_PAY.length; i++) assert.equal(bagFrom(s(1e6), i), JOB_PAY[i] * 2);
   for (let x = -150; x < 140; x += 5) for (let z = -100; z < 36; z += 5) { const h = hideoutFrom(x, z); assert.ok(Math.hypot(h.at[0] - x, h.at[1] - z) >= FAR); }
 });
 test('a grown pet warns straight away', () => { const w = town('Ana', 'Ben'); const { c, r: [v, t], fx } = w; ambush(w); v.s.pals = [{ uid: 1, kind: 'pup', name: 'Rex', xp: 20, did: {} }]; v.s.pal = 1; ok(c.act(t.id, 'rob', [v.id])); assert.ok(fx(v.id, 'grabbed')[0].left > 1.5); });

@@ -1,7 +1,7 @@
 // Starts everything up, reads the controls and runs the loop.
 import * as THREE from 'three';
 import { fmt } from './state.js';
-import { World, STAND, LOTS } from './world.js';
+import { World, STAND, DOORS, LOTS } from './world.js';
 import { CityUI } from './net/cityui.js';
 import { Me, Net, local } from './net/net.js';
 import { Others, Bubbles, overHead, NAME_GAP, Avenue, addMarket, makePal, restEmote, fullLook, growPal, poseEmote } from './net/others.js';
@@ -22,6 +22,7 @@ import { playerSteps, bustSteps } from './people.js';
 import { setDetail, jointed } from './loft.js';
 import { Kit, free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
+import { ShowJob } from './jobs-show.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Home } from './home.js';
 import { Tour } from './net/tour.js';
@@ -132,7 +133,7 @@ async function boot() {
 
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
   let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
-  const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob }[k](ctx)); };
+  const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob, studio: ShowJob }[k](ctx)); };
   const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
   function play(id, practice) {
@@ -229,7 +230,7 @@ async function boot() {
   function nearby() {
     const p = world.player.root.position; const f = world.fixSpots().map((x) => ({ ...x, d: Math.hypot(x.x - p.x, x.z - p.z) })).filter((x) => x.d < 1.9).sort((a, b) => a.d - b.d)[0];
     if (f) return { key: `fix-${f.id}-${f.x}`, hold: true, label: 'Hold to repair', id: f.id, spot: f };
-    let best = null; for (const id in STAND) { if (id === 'avenue' || (PROJECTS[id] && !world.lots[id])) continue; const [x, z] = STAND[id]; const d = Math.hypot(x - p.x, z - p.z); if (d < 3.6 && (!best || d < best.d)) best = { id, d }; }
+    let best = null; for (const id in STAND) { if (id === 'avenue' || (PROJECTS[id] && !world.lots[id])) continue; const d = Math.min(...[STAND[id], DOORS[id]].filter(Boolean).map(([x, z]) => Math.hypot(x - p.x, z - p.z))); if (d < 3.6 && (!best || d < best.d)) best = { id, d }; }
     if (!best || best.d > 2.2) { const first = areas.near(p.x, p.z); if (first && (going === first.id || first.d < (first.first ? 1 : 2.2))) return { key: first.id, ...first }; /* what you walked to, or stand right at, comes before people who stand there */ const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; if (first) return { key: first.id, ...first }; } if (!best) return null;
     const { id } = best; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (!started(me.city.shops[id]) ? `For sale: ${BIZ[id].name}` : esc(nameOf(id, me.city.shops[id]))); return { key: id, label, id };
   }

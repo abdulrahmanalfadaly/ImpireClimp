@@ -1,7 +1,7 @@
 // Homes: houses people own, their gardens, likes and open houses, and the rooms in the hotel.
 import { no } from '../tools.js';
 import { penOf } from './pets.js';
-import { started, nameOf } from '../../public_html/play-online/js/net/rules.js';
+import { started, called } from '../../public_html/play-online/js/net/rules.js';
 import { PLOTS, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, moving, houseBack, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
 
 const plotOf = (id) => PLOTS.find((p) => p.id === id);
@@ -46,7 +46,7 @@ export default {
     sellHouse(c, r) { const h = r.s.house; if (!h) return no('You do not have a house.'); const got = houseBack(h); const p = plotOf(h.plot); emptyHouse(c, r); r.put(got); r.changed(); c.news('home', `${r.s.player.name} sold their house on ${p.street}`, r.id); return { got }; },
     // ---- the hotel ----
     // The first night is paid at the desk, every other one at night.
-    hotelIn(c, r) { const sh = c.shops.hotel; if (!started(sh)) return no('The hotel is closed until somebody buys it.'); if (r.s.house) return no('You have a house of your own.'); if (r.s.hotel) return no('You already have a room.'); if (!r.spend(sh.fee, 'hotel')) return no('Not enough money for the first night.'); sh.fees = (sh.fees || 0) + sh.fee; r.s.hotel = { paid: true }; r.changed(); c.fresh.people = c.fresh.city = true; if (sh.boss !== r.id) c.send(sh.boss, { t: 'fx', type: 'hotelIn', data: { who: r.s.player.name } }); c.news('home', `${r.s.player.name} is staying at the ${nameOf('hotel', sh).replace(/^The /, '')}`, r.id); return {}; },
+    hotelIn(c, r) { const sh = c.shops.hotel; if (!started(sh)) return no('The hotel is closed until somebody buys it.'); if (r.s.house) return no('You have a house of your own.'); if (r.s.hotel) return no('You already have a room.'); if (!r.spend(sh.fee, 'hotel')) return no('Not enough money for the first night.'); sh.fees = (sh.fees || 0) + sh.fee; r.s.hotel = { paid: true }; r.changed(); c.fresh.people = c.fresh.city = true; if (sh.boss !== r.id) c.send(sh.boss, { t: 'fx', type: 'hotelIn', data: { who: r.s.player.name } }); c.news('home', `${r.s.player.name} is staying at ${called('hotel', sh)}`, r.id); return {}; },
     hotelOut(c, r) { if (!r.s.hotel) return no('You do not have a room.'); r.s.hotel = null; r.changed(); c.fresh.people = true; return {}; },
     paintHouse(c, r, wall, roof, door) { const h = r.s.house; if (!h) return no('You need a house first.'); if (!fits(HOUSE_WALLS, wall) || !fits(HOUSE_ROOFS, roof) || !fits(HOUSE_DOORS, door)) return no('That is not a colour we have.'); Object.assign(h, { wall, roof, door }); seen(c); return {}; },
     garden(c, r, raw) { if (!saneGarden(r, raw)) return { garden: r.s.house?.garden || [], store: r.s.home.store, bad: true }; r.changed(); seen(c); return {}; },
