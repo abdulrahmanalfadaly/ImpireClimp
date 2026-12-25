@@ -35,7 +35,7 @@ export class City {
     const c = data?.city || {};
     Object.assign(this, {
       name: c.name || 'Climb City', code: c.code || code(6), day: c.day || 1, minute: c.minute || DAY_START, weather: c.weather || 'sunny', forecast: c.forecast || 'cloudy', trend: c.trend || 'mint',
-      shops: {}, projects: {}, fund: c.fund || 0, stall: (c.stall || []).map(({ it, ...x }) => (it ? { ...x, goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] } } : x)), gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], values: useValues(c.values), tune: useTune(c.tune), empty: c.empty || this.now(),
+      shops: {}, projects: {}, fund: c.fund || 0, stall: (c.stall || []).map(({ it, ...x }) => (it ? { ...x, goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] } } : x)), gifts: c.gifts || [], shifts: (c.shifts || []).filter((x) => BIZ_ORDER.includes(x.shop)), feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], values: useValues(c.values), tune: useTune(c.tune), empty: c.empty || this.now(),
     });
     for (const id of BIZ_ORDER) this.shops[id] = newShop(id); // parts/companies.js puts in what was saved
     for (const id in PROJECTS) this.projects[id] = { raised: 0, by: {}, built: false, ...(c.projects?.[id] || {}) };

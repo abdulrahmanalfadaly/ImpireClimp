@@ -27,7 +27,7 @@ export class Work extends Timed {
     const board = (text, x, y, z, w, h, o = {}, turn = 0) => { const s = sign(text, { w, h, bg: '#1b2747', ...o }); s.position.set(x, y, z); s.rotation.y = turn; g.add(s); };
     for (const job in YARDS) {
       const { x, z } = YARDS[job]; const [wall, aw, floor, floor2] = LOOK[job]; k.box(HALF[0] * 2, 0.06, HALF[1] * 2, floor, x, 0.09, z); if (floor !== floor2) for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) k.box(2, 0.02, 2, floor2, x - 9 + i * 2, 0.145, z - 8 + j * 2);
-      const [bx, bz] = boardAt(job); k.box(3, 0.04, 2.2, '#ffc83d', bx, 0.12, bz); for (const s of [-1, 1]) { k.box(0.16, 2.6, 0.16, '#1b2747', bx + 3 + s * 1, 0, bz); } board(JOBS[job].name.toUpperCase(), bx + 3, 2.1, bz + 0.1, 2.7, 0.7, { bg: aw === '#ffffff' ? '#d6402b' : wall, fg: '#1b2747' }); board('START HERE', bx + 3, 1.4, bz + 0.1, 2.2, 0.5); block(bx + 3, bz, 2.4, 0.4); lamp(k, x - 8, z + 9.4); rounds.push([x - 8, z + 9.4, 0.3]);
+      const [bx, bz] = boardAt(job); k.box(3, 0.04, 2.2, '#ffc83d', bx, 0.12, bz); for (const s of [-1, 1]) { k.box(0.16, 2.6, 0.16, '#1b2747', bx + 3 + s * 1, 0, bz); } board(JOBS[job].name.toUpperCase(), bx + 3, 2.1, bz + 0.1, 2.7, 0.7, { bg: aw === '#ffffff' ? '#d6402b' : wall, fg: '#1b2747' }); board('WORK HERE', bx + 3, 1.4, bz + 0.1, 2.2, 0.5); block(bx + 3, bz, 2.4, 0.4); lamp(k, x - 8, z + 9.4); rounds.push([x - 8, z + 9.4, 0.3]);
       block(x, z - 16, 18, 10);
     }
     for (const [x, z] of [[41, -88], [54, -89], [75, -88], [123, -89]]) { k.cyl(0.2, 0.3, 1.9, '#8a5a33', x, 0, z, { seg: 8 }); k.rock(1.5, '#4fb56a', x, 2.7, z, { detail: 1 }); rounds.push([x, z, 0.5]); }
