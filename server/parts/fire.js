@@ -52,7 +52,7 @@ export default {
     const [x, z] = placeAt(f.place); for (const id of [...f.ids]) { const p = c.on.get(id)?.pos; if (!p || p.m === 3 || Math.hypot(p.x - x, p.z - z) > AREA + 2) drop(c, id); }
     if (f.phase === 'burn') { if (t >= f.until) { f.phase = 'crew'; f.until = secs(c, CREW); f.drain = secs(c, 2.6); seen(c); } else if (t >= f.grow) grow(c, f); return; }
     // The crew throws so much water that everything is out by the time it leaves.
-    if (t >= f.drain) { f.drain = secs(c, 0.8); f.flames = f.flames.map((n) => Math.max(0, n - 1)); seen(c); } if (t >= f.until) done(c, true);
+    if (t >= f.drain) { f.drain = secs(c, 0.8); const more = Math.max(1, Math.ceil((f.until - t) / 800) - 1); f.flames = f.flames.map((n) => n - Math.ceil(n / more)); seen(c); } if (t >= f.until) done(c, true);
   },
   leave(c, r) { drop(c, r.id); },
   gone(c, r) { if (c.fire) delete c.fire.pts[r.id]; },
@@ -61,7 +61,7 @@ export default {
     // Filling a bucket is also how you start to help.
     fireFill(c, r, i) {
       const f = c.fire; const p = c.on.get(r.id)?.pos; if (!f || f.phase !== 'burn') return no('There is no fire any more.'); if (!Number.isInteger(i) || !tapsOf(f.place).includes(i) || !p || p.m === 3 || !near(c, r, ...HYDRANTS[i], FILL + 1.4)) return no('Too far'); if (f.hold[r.id] >= BUCKET) return no('Your bucket is full.');
-      if (c.tradeOf(r.id) || c.boats?.[r.id] || c.flights?.has(r.id) || c.trucks?.[r.id]) return no('Finish what you are doing first.');
+      if (c.tradeOf(r.id) || c.boats?.[r.id] || c.flights?.has(r.id) || c.trucks?.[r.id] || c.runs?.some((q) => q.thief === r.id)) return no('Finish what you are doing first.');
       if (!f.ids.includes(r.id)) { f.ids.push(r.id); c.fresh.people = true; if (!f.came.includes(r.id)) { const first = !f.came.length; f.came.push(r.id); if (!first) feed(f, JOIN); f.until = Math.min(f.since + 6e5, Math.max(f.until + (first ? 0 : MORE * 1000), secs(c, HELPED))); } }
       f.hold[r.id] = BUCKET; f.last[r.id] = c.now(); seen(c); return {};
     },

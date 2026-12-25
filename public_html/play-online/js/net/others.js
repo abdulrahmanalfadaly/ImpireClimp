@@ -13,6 +13,7 @@ import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
 import { poseJump } from './jump.js';
 import { flyOther, makeGlider } from './glider.js';
+import { firePicture } from './fire-things.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
@@ -56,7 +57,7 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 
 // The pictures only this city has, in the same form as in thumbs.js. Rare things have names of their own, because a thing painted gold is not a golden one.
 export const cityPics = () => [
-  ['place-market', buildMarket, -0.45, 0.32, 0.9], ['glider', makeGlider, -0.6, 0.42, 0.95], ...Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(PIECES).map((id) => [`course-${id}`, () => pieceModel(id), -0.55, 0.5, 0.92]),
+  ['place-market', buildMarket, -0.45, 0.32, 0.9], ['glider', makeGlider, -0.6, 0.42, 0.95], ['event-fire', firePicture, -0.35, 0.22, 0.95], ...Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(PIECES).map((id) => [`course-${id}`, () => pieceModel(id), -0.55, 0.5, 0.92]),
   ...Object.keys(FINISH).flatMap((x) => Object.keys(ITEMS).map((id) => [`rare-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
 ];
 

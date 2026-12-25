@@ -33,7 +33,7 @@ export function fireEngine(k) {
 }
 // The helicopter: { root, spin(t) }. Its nose points to +z.
 export function makeHeli() {
-  const root = new THREE.Group(); const k = new Kit(); k.ball(1.05, RED, 0, 1.55, 0.2, { s: [1, 0.95, 1.5], seg: 18, rows: 12 }); k.ball(0.94, '#8fd0f2', 0, 1.62, 0.78, { s: [0.92, 0.84, 1.1], seg: 16, rows: 10 }); k.box(2.13, 0.2, 1.5, WHITE, 0, 1.36, -0.1, { round: 0.08 }); k.cyl(0.16, 0.36, 3.1, RED, 0, 1.75 - 1.55, -2.6, { r: [-PI / 2, 0, 0], seg: 10 }); k.box(0.12, 1.15, 0.7, WHITE, 0, 1.7, -4.1, { r: [-0.35, 0, 0], round: 0.04 }); k.box(1.3, 0.1, 0.42, RED, 0, 1.82, -3.7, { round: 0.04 }); k.cyl(0.15, 0.24, 0.5, INK, 0, 2.42, 0, { seg: 10 }); k.ball(0.13, '#3aa0ff', 0, 0.58, 0.6, { g: 'neon', seg: 8, rows: 6 });
+  const root = new THREE.Group(); const k = new Kit(); k.ball(1.05, RED, 0, 1.55, 0.2, { s: [1, 0.95, 1.5], seg: 28, rows: 18 }); k.ball(0.94, '#8fd0f2', 0, 1.66, 0.86, { s: [0.92, 0.84, 1.1], seg: 28, rows: 18 }); k.box(2.13, 0.2, 1.5, WHITE, 0, 1.36, -0.1, { round: 0.08 }); k.cyl(0.16, 0.36, 3.1, RED, 0, 1.75 - 1.55, -2.6, { r: [-PI / 2, 0, 0], seg: 10 }); k.box(0.12, 1.15, 0.7, WHITE, 0, 1.7, -4.1, { r: [-0.35, 0, 0], round: 0.04 }); k.box(1.3, 0.1, 0.42, RED, 0, 1.82, -3.7, { round: 0.04 }); k.cyl(0.15, 0.24, 0.5, INK, 0, 2.42, 0, { seg: 10 }); k.ball(0.13, '#3aa0ff', 0, 0.58, 0.6, { g: 'neon', seg: 8, rows: 6 });
   for (const s of [-1, 1]) { k.cyl(0.06, 0.06, 3, INK, s * 0.82, 0.12 - 1.44, 0.15, { r: [PI / 2, 0, 0], seg: 8 }); for (const z of [-0.6, 0.8]) k.cyl(0.05, 0.05, 0.75, INK, s * 0.68, 0.1, z, { r: [0, 0, s * 0.32], seg: 6 }); } root.add(k.build());
   const r = new Kit(); for (let i = 0; i < 2; i++) r.box(7.4, 0.05, 0.3, INK, 0, 0, 0, { r: [0, (i * PI) / 2, 0] }); for (let i = 0; i < 4; i++) r.box(0.5, 0.055, 0.31, GOLD, Math.cos((i * PI) / 2) * 3.5, 0, -Math.sin((i * PI) / 2) * 3.5, { r: [0, (i * PI) / 2, 0] }); const rotor = r.build({ shadow: false }); rotor.position.y = 2.94; root.add(rotor);
   const q = new Kit(); q.cyl(0.02, 0.02, 1.3, INK, 0, 0.5, 0, { seg: 5 }); q.cyl(0.75, 0.5, 0.9, GOLD, 0, -0.4, 0, { seg: 14 }); q.cyl(0.68, 0.68, 0.04, '#38b6ff', 0, 0.5, 0, { seg: 14 }); const tank = q.build({ shadow: false }); tank.position.y = -1.1; tank.visible = false; root.add(tank); return { root, rotor, tank };
@@ -45,7 +45,7 @@ export function station(g, { x, z }, block, round) {
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) k.box(0.34, 0.03, 1.1, i % 2 ? WHITE : RED, x - 5 + s * 2, 0.15, z - 7.6 + i * 1.6); k.at(x - 5, 0.12, z - 1.2, 0); fireEngine(k); k.at(); block(x - 5, z - 1.2, 2.7, 6.7);
   k.cyl(3.7, 3.7, 0.05, '#59617c', x + 5, 0.13, z - 1.6, { seg: 36 }); k.torus(3.2, 0.1, WHITE, x + 5, 0.17, z - 1.6, { r: [PI / 2, 0, 0], seg: 36, rows: 5 }); for (const [w, d, u] of [[0.42, 2.6, -0.75], [0.42, 2.6, 0.75], [1.3, 0.42, 0]]) k.box(w, 0.04, d, WHITE, x + 5 + u, 0.16, z - 1.6); round(x + 5, z - 1.6, 1.9);
   bench(k, x - 7.6, z + 7.2, PI); block(x - 7.6, z + 7.2, 2.3, 0.8); for (const [u, v] of [[8.8, 6.4], [8.8, -7.6], [-9, -7.6]]) { k.cyl(0.2, 0.3, 1.9, '#8a5a33', x + u, 0, z + v, { seg: 8 }); k.rock(1.35, '#4fb56a', x + u, 2.6, z + v, { detail: 1 }); round(x + u, z + v, 0.5); }
-  for (const s of [-1, 1]) k.box(0.16, 2.5, 0.16, INK, x + 3.2 + s * 1.4, 0, z + 7.3); block(x + 3.2, z + 7.3, 3, 0.4); g.add(k.build());
+  g.add(k.build());
 }
 // The picture on buttons: a flame with a full bucket next to it.
 export function firePicture() {
