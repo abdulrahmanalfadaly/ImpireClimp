@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { qr } from '../window/qr.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'); const PORT = 8396; const WINDOW_PORT = 8397; const at = `http://127.0.0.1:${WINDOW_PORT}`; const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'window-')); const hub = path.join(tmp, 'hub'); const mine = path.join(tmp, 'mine'); const data = path.join(tmp, 'data'); const env = { ...process.env, PORT, WINDOW_PORT, CITY_DATA: data, WINDOW_QUIET: '1' };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'window-')); const hub = path.join(tmp, 'hub'); const mine = path.join(tmp, 'mine'); const data = path.join(tmp, 'data'); const env = { ...process.env, PORT, WINDOW_PORT, CITY_DATA: data, HOST: '127.0.0.1', WINDOW_QUIET: '1' }; // HOST: the test city is only for this computer
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd, stdio: 'pipe' });
 const publish = (file, text, what) => { fs.writeFileSync(path.join(hub, file), text); git(hub, 'add', '-A'); git(hub, 'commit', '-qm', what); };
 const until = async (what, fn) => { for (let i = 0; i < 130; i++) { const v = await fn(); if (v) return v; await wait(150); } throw new Error(`Waited too long for ${what}`); };
