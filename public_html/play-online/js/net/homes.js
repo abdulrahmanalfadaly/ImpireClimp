@@ -41,7 +41,7 @@ export class Homes {
 
   // ---- the street ----
   set(data) {
-    this.data = data; this.all = data.list; const blocks = []; const walls = []; const pads = []; const rounds = [-8.5, -5.5, 5.5, 8.5].map((z) => [-65.6, z, 0.25]);
+    const changed = JSON.stringify(data.list) !== JSON.stringify(this.all); this.data = data; this.all = data.list; if (changed && this.ui.app === 'homes') this.ui.refresh(); const blocks = []; const walls = []; const pads = []; const rounds = [-8.5, -5.5, 5.5, 8.5].map((z) => [-65.6, z, 0.25]);
     for (const p of PLOTS) {
       const h = this.house(p.id); const sig = h ? JSON.stringify([h.name, h.size, h.wall, h.roof, h.door, h.garden, h.likes]) : null; const old = this.built[p.id]; if ((old?.sig || null) !== sig) this.todo.push(p.id); if (!h) continue;
       const [w, d] = HOUSE_SIZE[h.size]; blocks.push([p.x - w / 2, p.z + d / 2, p.x + w / 2, p.z - d / 2]); walls.push([p.x - w / 2, HIGH[h.size], p.z - d / 2, p.x + w / 2, p.z + d / 2]);

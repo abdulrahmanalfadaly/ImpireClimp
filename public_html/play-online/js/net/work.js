@@ -84,7 +84,7 @@ export class Work extends Timed {
   // Your own shift: the hint, the ring, and using a station when you stop at it.
   play(dt, t) {
     const s = this.mine(); this.ring.visible = this.arrow.visible = false; if (!s || !this.world.player) return; const left = Math.max(0, Math.ceil((s.until - t) / 1000)); const j = JOBS[s.job]; const team = s.ids.length > 1 ? `, ${s.ids.length} people working` : ''; const btn = '<button class="btn small ghost" data-g="work">Leave</button>';
-    if (s.phase === 'wait') { this.bar('work', `${icon('job')}<span><b>${j.name}</b><small>${s.ids.length > 1 ? `${s.ids.length} people ready` : 'Others can still join you'}</small></span><em class="num">${left}</em>${btn}`, () => this.leave()); return; }
+    if (s.phase === 'wait') { this.bar('work', `${icon('job')}<span><b>${esc(nameOf(s.job, this.me.city.shops[s.job]))}</b><small>${s.ids.length > 1 ? `${s.ids.length} people ready` : 'Others can still join you'}</small></span><em class="num">${left}</em>${btn}`, () => this.leave()); return; }
     const { x, z } = this.world.player.root.position; const n = nextFor(s, this.me.id, t, x, z); if (n) { this.ring.visible = this.arrow.visible = true; this.ring.position.set(n.x, 0.3, n.z); this.ring.scale.setScalar(1 + Math.sin(this.t * 6) * 0.06); this.arrow.position.set(n.x, 3.5 + Math.sin(this.t * 5) * 0.22, n.z); this.arrow.rotation.y = this.t * 2; }
     this.bar('work', `${icon('job')}<span><b>${n ? n.text : s.job === 'pizza' ? 'Wait for an oven' : 'Wait a moment'}</b><small>${s.good} of ${goalFor(s.job, Math.max(s.most, 1))} ${j.things}${team}</small></span><em class="num">${left}</em>${btn}`, () => this.leave());
     // Stop for a moment at a station and it happens by itself.

@@ -14,8 +14,8 @@ export const cents = (n) => Math.round(n * 100) / 100;
 export function fmt(n) {
   const sign = n < 0 ? '-' : '';
   const a = Math.abs(n);
-  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(2)}M`;
-  if (a >= 1e5) return `${sign}$${(a / 1e3).toFixed(1)}k`;
+  if (a >= 1e6) return `${sign}$${+(a / 1e6).toFixed(2)}M`;
+  if (a >= 1e5) return `${sign}$${+(a / 1e3).toFixed(1)}k`;
   if (a >= 100 || Number.isInteger(cents(a))) return `${sign}$${Math.round(a).toLocaleString('en-US')}`;
   return `${sign}$${a.toFixed(2)}`;
 }
