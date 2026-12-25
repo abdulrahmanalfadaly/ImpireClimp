@@ -48,6 +48,8 @@ export class Rob {
   // A bag full of cash is heavy, and somebody who was robbed is in a hurry.
   pace() { return this.carrying() ? (this.t < this.quick ? RUSH.x : SLOW) : this.mine() && !this.me.s.ride ? HURRY : 1; }
   blocked() { return this.carrying() ? 'Bring the bag home first.' : null; }
+  // Teleporting is no way out of a grab or a chase.
+  tied() { return this.blocked() || (this.warn > this.t ? `Shake off ${this.by || 'the thief'} first.` : null); }
   where(id) { if (id === 'sly') return this.sly; if (id === this.me.id) return this.world.player?.root.position; const o = this.others.who.get(id); return o?.seen && o.m !== 3 ? o : null; }
   target() { const r = this.carrying(); if (r) return { x: r.hide.at[0], z: r.hide.at[1], h: 4, id: 'hide' }; const m = this.mine(); const p = m && this.where(m.thief); return p ? { x: p.x, z: p.z, h: 4, id: 'thief' } : null; }
 

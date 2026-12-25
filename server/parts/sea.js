@@ -21,7 +21,7 @@ function bigEnd(c, won) {
   if (won) c.news('trophy', `${l.map(([id]) => name(c.people[id])).join(', ')} pulled up a giant tuna!`);
 }
 // A giant fish, big enough for everybody who is near it.
-export function openBig(c, x, z, who, time = BIG_TIME) { const n = who ? [...c.on.keys()].filter((q) => boatOf(c, q) && near(c, c.people[q], x, z, BIG_R)).length : Math.min(5, c.on.size); c.big = { x, z, max: bigSize(n), hp: bigSize(n), until: c.now() + time * 1000, by: {} }; c.news('star', who ? 'A giant fish is on the line! Everyone nearby, pull!' : 'A giant fish is out at sea! Take a boat and pull it up together!', who); seen(c); }
+export function openBig(c, x, z, who, time = BIG_TIME) { const n = who ? [...c.on.keys()].filter((q) => boatOf(c, q) && near(c, c.people[q], x, z, BIG_R)).length : Math.min(5, c.on.size); c.big = { x, z, max: bigSize(n), hp: bigSize(n), until: c.now() + time * 1000, by: {} }; c.news('star', who ? 'A giant fish is on the line! Everyone nearby, pull!' : 'A giant fish is out at sea! Take a boat and pull it up together!', who, who ? null : BOATHOUSE); seen(c); }
 export { off, bigEnd };
 function openChest(c, r, spot) {
   let u = Math.random() * 100; const kind = CHEST.find(([, w]) => (u -= w) <= 0)?.[0] || 'cash'; const s = r.s; const out = { kind, cash: nice(base(r) * (kind === 'cash' ? 2.6 : 1)) }; paid(c, r, out.cash, 25);

@@ -2,7 +2,7 @@
 import { no } from '../tools.js';
 import { penOf } from './pets.js';
 import { fmt } from '../../public_html/play-online/js/state.js';
-import { PLOTS, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, LETS_MAX, KEEP_FREE, RENT_LATE, SELL_BACK, RENTS, rentOf, plotName, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
+import { PLOTS, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, LETS_MAX, KEEP_FREE, RENT_LATE, SELL_BACK, RENTS, rentOf, plotName, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
 
 const plotOf = (id) => PLOTS.find((p) => p.id === id);
 const owner = (c, id) => c.folk().find((r) => r.s.house?.plot === id) || null;
@@ -70,7 +70,7 @@ export default {
       const tip = c.open?.id === id ? nice(JOB_PAY[o.topRank()] * 0.15) : 0; if (tip) { o.link(); o.earn(tip, 'event'); } r.gainXp(4); c.send(id, { t: 'fx', type: 'liked', data: { name: r.s.player.name, note, tip } }); c.push(o); seen(c); return {};
     },
     openHouse(c, r) {
-      if (!r.s.house) return no('You need a house first.'); if (c.open) return no(c.open.id === r.id ? 'Your open house is already on.' : 'Somebody else has an open house right now. Try again after it.'); if (r.s.house.opened === c.day) return no('One open house a day is enough.'); r.s.house.opened = c.day; c.open = { id: r.id, until: c.now() + 150e3 }; seen(c); c.news('home', `Open house at ${r.s.player.name}'s! Come and have a look.`, r.id); return {};
+      if (!r.s.house) return no('You need a house first.'); if (c.open) return no(c.open.id === r.id ? 'Your open house is already on.' : 'Somebody else has an open house right now. Try again after it.'); if (r.s.house.opened === c.day) return no('One open house a day is enough.'); r.s.house.opened = c.day; c.open = { id: r.id, until: c.now() + 150e3 }; seen(c); c.news('home', `Open house at ${r.s.player.name}'s! Come and have a look.`, r.id, gateOf(plotOf(r.s.house.plot))); return {};
     },
     // ---- renting ----
     letBuy(c, r, id, i) {

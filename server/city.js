@@ -130,7 +130,8 @@ export class City {
   feeds() { return Object.fromEntries(PARTS.filter((p) => p.feed).map((p) => [p.name, p.feed(this)])); }
   all(msg, except) { for (const id of this.on.keys()) if (id !== except) this.send(id, msg); }
   push(r) { if (this.on.has(r.id)) this.send(r.id, { t: 'me', s: r.pack(), gifts: this.gifts.filter((g) => g.to === r.id), shifts: this.shifts.filter((x) => x.boss === r.id) }); }
-  news(icon, text, who = null) { this.feed.push({ icon, text, who, day: this.day, at: this.now() }); if (this.feed.length > 60) this.feed.shift(); this.all({ t: 'news', icon, text, who }); this.fresh.city = true; this.dirty = true; }
+  // `go` is where it happens, for the Teleport button: [x, z], or 'sly' for wherever he is.
+  news(icon, text, who = null, go = null) { this.feed.push({ icon, text, who, day: this.day, at: this.now() }); if (this.feed.length > 60) this.feed.shift(); this.all({ t: 'news', icon, text, who, ...(go && { go }) }); this.fresh.city = true; this.dirty = true; }
   // A plain record of who gave what to whom, so a mix-up can be looked up later.
   note(line) { this.log.push({ at: new Date(this.now()).toISOString(), ...line }); if (this.log.length > 800) this.log.shift(); }
 

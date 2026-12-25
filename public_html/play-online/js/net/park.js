@@ -114,6 +114,7 @@ export class Park {
   async karts() { const { ui, me } = this; const e = this.data.race; if (e?.phase === 'go') { ui.toast('flag', '', `A race is on. It ends in ${Math.ceil(this.left('race'))} seconds at most.`); return; } const r = await me.act('kartJoin'); if (r.err) { ui.no(r.err); return; } this.race = new Race(this); this.race.start(r.i); this.hooks.enter(this.race); }
   endRace() { const r = this.race; if (!r) return; this.race = null; this.hooks.leave(); r.stop(); }
   startRide() { this.ride = new Ride(this); this.hooks.enter(this.ride); }
+  tied() { const f = this.data.floor; return this.quizzing || (f && f.phase !== 'wait' && f.ids.includes(this.me.id)) ? 'Finish your game first.' : null; }
   drop() { this.endRace(); if (this.quizzing) { this.quizzing = false; this.ui.close(); } }
   endRide() { const r = this.ride; if (!r) return; this.ride = null; this.hooks.leave(); r.stop(); }
   async start() { const r = await this.me.act('floorStart'); if (r.err) this.ui.no(r.err); else { this.snd.play('perfect'); this.world.walkTo(FLOOR.x, FLOOR.z + 3); } }

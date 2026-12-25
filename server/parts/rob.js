@@ -30,7 +30,7 @@ function snatch(c, run) {
   const v = c.people[run.victim]; const n = bag(c, v); if (!n) { stopGrab(c, run, 'There was nothing to take.'); return; } const t = c.now(); const p = run.thief === 'sly' ? c.sly : posOf(c, run.thief);
   v.s.cash = cents(v.s.cash - n); v.s.taken = n; const h = run.thief === 'sly' ? slyHome(p) : hideoutFrom(p.x, p.z); Object.assign(run, { state: 'run', bag: n, since: t, until: t + RUN, touch: t + HEAD_START, hide: h, last: { x: p.x, z: p.z } }); c.crime.safe[v.id] = t + GUARD; c.all({ t: 'emote', id: v.id, e: 'shock' });
   tell(c, v.id, 'robbed', { name: who(c, run), bag: n, hide: h.name });
-  if (run.thief !== 'sly') { const r = c.people[run.thief]; r.s.ride = null; c.crime.wanted[r.id] = t + CITY_DAY; delete c.crime.safe[r.id]; c.crime.pairs[`${r.id}>${v.id}`] = t + AGAIN * CITY_DAY; c.push(r); c.news('shield', `${name(r)} grabbed ${name(v)}'s cash and runs to ${h.name}!`, r.id); } else c.news('shield', `Sly the raccoon grabbed ${name(v)}'s cash! Catch him!`, null);
+  if (run.thief !== 'sly') { const r = c.people[run.thief]; r.s.ride = null; c.crime.wanted[r.id] = t + CITY_DAY; delete c.crime.safe[r.id]; c.crime.pairs[`${r.id}>${v.id}`] = t + AGAIN * CITY_DAY; c.push(r); c.news('shield', `${name(r)} grabbed ${name(v)}'s cash and runs to ${h.name}!`, r.id); } else c.news('shield', `Sly the raccoon grabbed ${name(v)}'s cash! Catch him!`, null, 'sly');
   v.changed(); c.push(v); seen(c);
 }
 const who = (c, run) => (run.thief === 'sly' ? 'Sly' : name(c.people[run.thief]));

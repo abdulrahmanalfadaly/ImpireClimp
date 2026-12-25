@@ -48,9 +48,11 @@ export class UI {
     if (top) this.sheet.querySelector('.panel').scrollTop = top;
   }
   close() { if (!this.open) return; const f = this.onClose; this.open = false; this.sheet.hidden = true; this.sheet.innerHTML = ''; this.onClose = null; this.hud(); f?.(); }
-  toast(ic, title, text = '') {
-    const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(ic)}<div>${title ? `<b>${esc(title)}</b>` : ''}${esc(text)}</div>`; const box = $('#toasts'); box.append(t); while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => t.classList.add('bye'), 3600); setTimeout(() => t.remove(), 4000);
+  // `act` puts a small button on it: { label, go }. go() answers true when it worked. Then there is more time to press it, and other messages do not push it away.
+  toast(ic, title, text = '', act = null) {
+    const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon(ic)}<div>${title ? `<b>${esc(title)}</b>` : ''}${esc(text)}</div>`; if (act) { t.classList.add('act'); const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small gold'; b.textContent = act.label; b.onclick = () => { this.snd.wake(); if (act.go()) t.remove(); }; t.append(b); }
+    const box = $('#toasts'); box.append(t); while (box.children.length > 3) ([...box.children].find((x) => x !== t && !x.classList.contains('act')) || box.firstChild).remove();
+    const time = act ? 12000 : 3600; setTimeout(() => t.classList.add('bye'), time); setTimeout(() => t.remove(), time + 400);
   }
   img(id, alt = '') { return `<img src="${this.thumbs[id] || ''}" alt="${alt}">`; }
   no(text) { this.snd.play('no'); this.toast('flag', '', text); }

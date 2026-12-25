@@ -26,7 +26,7 @@ export class Together {
   crew() { return this.data.crews.find((w) => w.ids.includes(this.me.id)) || null; }
   got() { const h = this.me.s.hunt; return h?.day === this.data.day ? h.got : []; }
   set(d) {
-    const was = this.data; this.data = d; this.at = this.t; if (d.day !== was.day) this.tried = {}; this.plate(d.cup); if (d.busy && was.busy?.id !== d.busy.id) { const b = BUSY[d.busy.id]; this.snd.play('message'); this.ui.toast(b.icon, b.name, `${b.note} for the next ${plural(Math.max(1, Math.round(d.busy.left / 60)), 'minute')}.`); }
+    const was = this.data; this.data = d; this.at = this.t; if (d.day !== was.day) this.tried = {}; this.plate(d.cup); if (d.busy && was.busy?.id !== d.busy.id) { const b = BUSY[d.busy.id]; this.snd.play('message'); this.ui.toast(b.icon, b.name, `${b.note} for the next ${plural(Math.max(1, Math.round(d.busy.left / 60)), 'minute')}.`, this.hooks.teleport.to(b.at)); }
     this.list = starsOf(d.day); if (this.ui.open && ['today', 'crew', 'boards'].includes(this.ui.app)) this.ui.refresh();
   }
   left() { return this.data.busy ? Math.max(0, this.data.busy.left - (this.t - this.at)) : 0; }

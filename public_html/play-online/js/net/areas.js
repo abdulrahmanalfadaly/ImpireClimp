@@ -3,6 +3,7 @@
 //   set(data)       what that part says, sent again whenever something changes
 //   update(dt)      every frame       near(x, z)   what you can do where you stand: { d, id, label, go }
 //   hit(ray)        what is under a tap: { d, at, id }       spot(id)     where a first steps hint leads
+//   tied()          why you cannot teleport away now
 //   pins()          what it adds to the map            drop()       the connection dropped, so end what you were doing
 import { Homes } from './homes.js';
 import { Square } from './square.js';
@@ -36,6 +37,8 @@ export class Areas {
   target() { return this.get('rob').target(); }
   pace() { return this.get('rob').pace(); }
   blocked() { return this.get('rob').blocked(); }
+  // Why you cannot jump away from what you are doing, or nothing.
+  tied() { return this.all.reduce((a, b) => a || b.tied?.(), null) || null; }
   // Whether you are in the middle of a game, so nobody can rob you.
   busy() { return !document.querySelector('#game').hidden; }
   spot(id) { for (const a of this.all) { const s = a.spot?.(id); if (s) return s; } return null; }

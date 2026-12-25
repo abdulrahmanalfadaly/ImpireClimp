@@ -27,7 +27,7 @@ export default {
   actions: {
     workJoin(c, r, job) {
       if (!has(JOBS, job)) return no('There is no such job.'); if (!near(c, r, ...boardAt(job), 14)) return no('Come to the yard first.'); const now = of(c, r.id); if (now) return now.job === job ? {} : no('Finish your other shift first.'); let s = c.yards[job]; if (s && s.ids.length >= TEAM) return no('This team is full. Try another yard.'); if (s?.phase === 'go' && s.until - c.now() < 15000) return no('This shift is almost over. Start the next one with them.');
-      if (!s) { s = c.yards[job] = openShift(job, c.now()); c.news('job', `${r.s.player.name} is starting a shift in the ${JOBS[job].name}. Come and help!`, r.id); } s.ids.push(r.id); s.pts[r.id] = 0; seen(c); return {};
+      if (!s) { s = c.yards[job] = openShift(job, c.now()); c.news('job', `${r.s.player.name} is starting a shift in the ${JOBS[job].name}. Come and help!`, r.id, boardAt(job)); } s.ids.push(r.id); s.pts[r.id] = 0; seen(c); return {};
     },
     workLeave(c, r) { quit(c, r.id); return {}; },
     workUse(c, r, st) { const s = of(c, r.id); if (s?.phase !== 'go') return no('No shift'); const q = STATIONS[s.job].find((x) => x.id === st); if (!q || !near(c, r, q.x, q.z, 3.2)) return no('Too far'); const t = c.now(); if (t - (r.tmp?.used || 0) < 180) return no('Slow down'); const u = use(s, r.id, st, t, true); if (!u) return no('Nothing to do'); r.tmp.used = t; seen(c); return {}; },
