@@ -20,7 +20,8 @@ const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random();
 const SKY = 60; // nobody can be higher than this, in metres
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
 const MOVERS = PARTS.filter((p) => p.moved);
-const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'stall', 'event', 'museum']);
+// What counts for the weekly board. Selling to other people does not, or two friends could sell one thing back and forth.
+const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'event', 'museum']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
 const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -16], [-10.5, -23], [30, -26], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
@@ -149,6 +150,7 @@ export class City {
       const sh = this.shops[id]; if (!sh.open) continue; const perks = this.perksOf(id);
       sh.acc += (demand(id, sh, { ...this.around(), perks }) * min) / (DAY_END - DAY_START); const n = Math.floor(sh.acc); if (n < 1) continue; sh.acc -= n;
       const sale = n * sh.price; sh.sold += n; sh.sales = cents(sh.sales + sale); sh.supplies = cents(sh.supplies + n * unitCost(id, perks)); const q = (this.sales[id] ||= { n: 0, amount: 0 }); q.n += n; q.amount += sale;
+      for (const k in sh.slices) if (this.on.has(k)) { const r = this.people[k]; const done = () => r.s.goals.filter((o) => o.done).length; const was = done(); r.count('sales', n, true); if (done() > was) { this.push(r); this.dirty = true; } }
     }
   }
   // Night: every shop pays its bills first, then keeps a little for the next upgrade, then pays each slice the same.

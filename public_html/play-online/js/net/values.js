@@ -10,8 +10,8 @@ export const VALUES = {
     drone: 490,        // Drone
     moped: 1380,       // Moped
   },
-  // Rare finishes: how many times the normal value.
-  finishes: { gold: 2, crystal: 3, galaxy: 5 },
+  // Rare finishes: how many times the normal value. Buyers at the garage pay by these too.
+  finishes: { gold: 3, crystal: 5, galaxy: 9 },
   // Baby pets.
   pets: {
     pup: 90,           // Biscuit

@@ -26,9 +26,9 @@ export const EMOTES = { wave: 'Wave', dance: 'Dance', cheer: 'Cheer', spin: 'Spi
 
 // Rare finishes. `x` is how much more the item is worth.
 export const FINISH = {
-  gold: { name: 'Golden', x: 3, hex: '#ffc83d' },
-  crystal: { name: 'Crystal', x: 5, hex: '#9ff3ff' },
-  galaxy: { name: 'Galaxy', x: 9, hex: '#8b5cf6' },
+  gold: { name: 'Golden', x: VALUES.finishes.gold, hex: '#ffc83d' },
+  crystal: { name: 'Crystal', x: VALUES.finishes.crystal, hex: '#9ff3ff' },
+  galaxy: { name: 'Galaxy', x: VALUES.finishes.galaxy, hex: '#8b5cf6' },
 };
 export const itemName = (it) => (it.finish ? `${FINISH[it.finish].name} ${ITEMS[it.type].name.toLowerCase()}` : ITEMS[it.type].name);
 export const itemThumb = (it) => (it.finish ? `item-${it.type}-${it.finish}` : it.paint ? `item-${it.type}-${it.paint}` : `item-${it.type}`);
@@ -73,7 +73,7 @@ export const STEPS = [
   { title: 'Fix it at the garage', hint: 'Clean it, bolt it, paint it. Better work sells for more.', spot: 'garage', test: (r) => r.s.shelf.some((i) => i.stars > 0) || r.s.stats.flips > 0 },
   { title: 'Sell it for a profit', hint: 'You do not have to take the first offer.', spot: 'garage', test: (r) => r.s.stats.flips > 0, reward: 10 },
   { title: 'Say hello to the city', hint: 'Press the speech button, write something and press Enter.', test: (r) => r.s.said > 0, reward: 5 },
-  { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
+  { title: 'Buy a slice of a shop', hint: 'Every shop has ten slices. When five are sold, fix it up. Then each slice pays every night.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
   { title: 'Show off your best work', hint: 'Fix something well and put it on show, on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
   { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
   { title: 'Catch a fish', hint: 'Borrow a boat at the harbor and look for jumping fish. Friends can come along.', spot: 'sea', test: (r) => (r.s.did.fish || 0) > 0, reward: 40 },
@@ -122,6 +122,9 @@ export class Resident extends Game {
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
   charm() { return charm(this.s.house); }
   shelfMax() { return this.has('shelf') ? 9 : 6; }
+  // The shops belong to the city, so the daily goals about them look there. A new person gets goals before there is a city.
+  counters() { return Object.keys(RUSH).filter((id) => this.city?.shops[id].open && this.city.boss?.(id) === this); }
+  crowd() { const c = this.city; return c ? BIZ_ORDER.filter((id) => c.shops[id].open && c.shops[id].slices[this.id]).reduce((a, id) => a + demand(id, c.shops[id], { weather: c.weather }), 0) : 0; }
   jobBlocked(id) { return this.jobLeft(id) < 1 ? 'Fully booked for today. New bookings every morning.' : null; }
   jobPay(id) { return RUSH[id] ? nice(JOB_PAY[this.topRank()] * (this.has('tips') ? 1.15 : 1)) : super.jobPay(id); }
   projectsOpen() { return true; }

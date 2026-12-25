@@ -40,4 +40,6 @@ export const rentOf = (p, i) => Math.max(5, Math.round(p.price * RENTS[i][1]));
 export const letsWorth = (lets) => (lets || []).reduce((a, l) => a + (plotAt(l.plot)?.price || 0), 0);
 export { nice, JOB_PAY };
 // What a house is worth: the place and everything spent on making it bigger. A house is money you still have, just not in your pocket.
+// What moving costs. A cheaper street gives part of the difference back, so the answer can be below zero.
+export const moveCost = (from, to) => MOVE_FEE + (to.price < from.price ? -Math.round((from.price - to.price) * SELL_BACK) : to.price - from.price);
 export const houseWorth = (h) => (h && !h.rent ? (PLOTS.find((p) => p.id === h.plot)?.price || 0) + HOUSE_ORDER.slice(0, HOUSE_ORDER.indexOf(h.size) + 1).reduce((a, k) => a + HOUSES[k].cost, 0) : 0);

@@ -324,6 +324,7 @@ export class Game {
   }
   unitCost(id) { return BIZ[id].unit * this.effect('unit', id) * (this.has('supplies') ? 0.9 : 1); }
   boost() { return (this.has('regulars') ? 1.08 : 1) * (1 + this.s.projects.length * 0.04); }
+  counters() { return Object.keys(RUSH).filter((id) => this.s.biz[id]?.open); }
   crowd() { return Object.keys(this.s.biz).filter((id) => this.s.biz[id].open).reduce((a, id) => a + this.demand(id), 0); }
   // Customers who would buy over a full day at this price.
   demand(id, price = this.s.biz[id].price) {
@@ -446,8 +447,9 @@ export class Game {
 
   // ---- jobs ----
   jobOpen(id) { return JOBS[id].open(this); }
-  jobHours(id) { return (RUSH[id] ? 1.5 : JOBS[id].hours) * (this.has('early') ? 0.75 : 1); }
-  jobLeft(id) { return JOB_SLOTS - (this.s.jobs.used[id] || 0); }
+  jobHours(id) { return RUSH[id] ? 1.5 : JOBS[id].hours; }
+  jobSlots() { return JOB_SLOTS + (this.has('early') ? 1 : 0); }
+  jobLeft(id) { return this.jobSlots() - (this.s.jobs.used[id] || 0); }
   // Why a job cannot start right now, or null when it can.
   jobBlocked(id) {
     if (this.jobLeft(id) < 1) return 'Fully booked for today. Come back tomorrow.';
@@ -517,13 +519,14 @@ export class Game {
   newOrders() {
     const s = this.s;
     s.orders = s.orders.filter((o) => o.until >= s.day);
-    if (s.stats.flips < 3 || s.orders.length >= 2 || Math.random() < 0.35) return;
+    const known = this.has('name');
+    if (s.stats.flips < 3 || s.orders.length >= (known ? 3 : 2) || (!known && Math.random() < 0.35)) return;
     const types = this.unlockedItems().slice(-3).filter((t) => !s.orders.some((o) => o.type === t));
     if (!types.length) return;
     const type = pick(types);
     const look = Math.floor(Math.random() * 8);
     const stars = Math.random() < 0.6 ? 3 : 2;
-    s.orders.push({ uid: s.uid++, type, paint: pick(PAINTS).id, stars, look, name: pick(NAMES[look]), pay: nice(ITEMS[type].value * (stars === 3 ? 1.75 : 1.5)), until: s.day + 3 });
+    s.orders.push({ uid: s.uid++, type, paint: pick(PAINTS).id, stars, look, name: pick(NAMES[look]), pay: nice(ITEMS[type].value * (stars === 3 ? 1.75 : 1.5) * (known ? 1.1 : 1)), until: s.day + 3 });
   }
   orderMatch(o) { return this.s.shelf.find((i) => i.type === o.type && i.paint === o.paint && i.stars >= o.stars); }
   fillOrder(uid) {

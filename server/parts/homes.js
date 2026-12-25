@@ -2,7 +2,7 @@
 import { no } from '../tools.js';
 import { penOf } from './pets.js';
 import { fmt } from '../../public_html/play-online/js/state.js';
-import { PLOTS, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, LETS_MAX, KEEP_FREE, RENT_LATE, SELL_BACK, RENTS, rentOf, plotName, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
+import { PLOTS, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, moveCost, LETS_MAX, KEEP_FREE, RENT_LATE, SELL_BACK, RENTS, rentOf, plotName, saneGarden, nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
 
 const plotOf = (id) => PLOTS.find((p) => p.id === id);
 const owner = (c, id) => c.folk().find((r) => r.s.house?.plot === id) || null;
@@ -60,7 +60,7 @@ export default {
       const n = PLOTS.indexOf(p); r.s.house = { plot: id, size: 'cabin', wall: n % HOUSE_WALLS.length, roof: (n * 3) % HOUSE_ROOFS.length, door: n % HOUSE_DOORS.length, garden: [], likes: 0, notes: [] }; r.gainXp(25); r.changed(); seen(c); c.news('home', `${r.s.player.name} moved into a house on ${p.street}`, r.id); return {};
     },
     // The better place costs the difference, and there is a small fee for the moving van.
-    movePlot(c, r, id) { const p = plotOf(id); const h = r.s.house; if (!p || !h || h.plot === id || h.rent) return no('You cannot move there.'); if (taken(c, id)) return no('Somebody already has that place.'); if (!r.spend(Math.max(0, p.price - plotOf(h.plot).price) + MOVE_FEE, 'home')) return no('Not enough money yet.'); h.plot = id; r.changed(); seen(c); c.news('home', `${r.s.player.name} moved to ${p.street}`, r.id); return {}; },
+    movePlot(c, r, id) { const p = plotOf(id); const h = r.s.house; if (!p || !h || h.plot === id || h.rent) return no('You cannot move there.'); if (taken(c, id)) return no('Somebody already has that place.'); const cost = moveCost(plotOf(h.plot), p); if (cost > 0 && !r.spend(cost, 'home')) return no('Not enough money yet.'); if (cost < 0) r.earn(-cost, 'stall', 'card'); h.plot = id; r.changed(); seen(c); c.news('home', `${r.s.player.name} moved to ${p.street}`, r.id); return {}; },
     growHouse(c, r) { const h = r.s.house; const next = h && HOUSE_ORDER[HOUSE_ORDER.indexOf(h.size) + 1]; if (h?.rent) return no('Only a house you own can grow.'); if (!next) return no(h ? 'It is already the biggest house there is.' : 'You need a house first.'); if (!r.spend(HOUSES[next].cost, 'home')) return no('Not enough money yet.'); h.size = next; r.gainXp(40); r.changed(); seen(c); c.news('home', `${r.s.player.name} now lives in a ${HOUSES[next].name.toLowerCase()}`, r.id); return { size: next }; },
     paintHouse(c, r, wall, roof, door) { const h = r.s.house; if (!h) return no('You need a house first.'); if (!fits(HOUSE_WALLS, wall) || !fits(HOUSE_ROOFS, roof) || !fits(HOUSE_DOORS, door)) return no('That is not a colour we have.'); Object.assign(h, { wall, roof, door }); seen(c); return {}; },
     garden(c, r, raw) { if (!saneGarden(r, raw)) return { garden: r.s.house?.garden || [], store: r.s.home.store, bad: true }; r.changed(); seen(c); return {}; },

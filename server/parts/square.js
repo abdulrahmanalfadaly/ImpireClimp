@@ -14,7 +14,7 @@ const refund = (c) => { const s = c.sale; const r = s.top && c.people[s.top]; if
 function begin(c) {
   let lot = c.lots.shift();
   // When nobody is selling, the house has one rare thing a day of its own.
-  if (!lot && c.rules.house && c.houseDay !== c.day && c.minute > DAY_START + 120) { const r = pick([...c.on.keys()].map((id) => c.people[id])); const u = Math.random(); const house = { type: pick(r.unlockedItems().slice(-3)), finish: u < 0.7 ? 'gold' : u < 0.94 ? 'crystal' : 'galaxy' }; const value = thingValue({ ...house, stars: 3 }); c.houseDay = c.day; lot = { id: `l${c.nextId++}`, by: null, name: 'The auction house', house, value, start: nice(value * 0.5) }; }
+  if (!lot && c.rules.house && c.houseDay !== c.day && c.minute > DAY_START + 120) { const r = pick([...c.on.keys()].map((id) => c.people[id])); const u = Math.random(); const house = { type: pick(r.unlockedItems().slice(-3)), finish: u < 0.7 ? 'gold' : u < 0.94 ? 'crystal' : 'galaxy' }; const value = thingValue({ ...house, stars: 3 }); c.houseDay = c.day; lot = { id: `l${c.nextId++}`, by: null, name: 'The auction house', house, value, start: nice(value * 0.75) }; }
   if (!lot) return; c.sale = { lot, bid: lot.start, top: null, topName: null, bids: 0, end: c.now() + LOT_SECONDS * 1000 }; seen(c);
 }
 function finish(c) {
