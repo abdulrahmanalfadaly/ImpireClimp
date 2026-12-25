@@ -13,6 +13,7 @@ import { ITEMS, PAINTS, RIDES } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
 import { poseJump } from './jump.js';
+import { flyOther, makeGlider } from './glider.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
@@ -55,7 +56,7 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
   // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], [['glider', makeGlider, -0.6, 0.42, 0.95]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
   const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
@@ -91,7 +92,7 @@ export class Others {
     }
     for (const [id, o] of this.who) if (!on.has(id)) { this.drop(o); o.tag?.remove(); this.who.delete(id); }
   }
-  at(list) { for (const [id, x, z, f, v, m, y = null] of list) { const o = this.who.get(id); if (!o) continue; o.to = { x, z, f, v, m, y }; if (!o.seen || Math.hypot(x - o.x, z - o.z) > 14) { o.x = x; o.z = z; o.f = f; o.seen = true; if (o.pet) o.pet.position.set(x - 1, 0.14, z); } } }
+  at(list) { for (const [id, x, z, f, v, m, y = null] of list) { const o = this.who.get(id); if (!o) continue; o.to = { x, z, f, v, m, y }; if (!o.seen || Math.hypot(x - o.x, z - o.z) > 14) { o.x = x; o.z = z; o.f = f; o.y = undefined; o.seen = true; if (o.pet) o.pet.position.set(x - 1, 0.14, z); } } }
   drop(o) { if (o.root) { free(o.root); o.root = null; } if (o.pet) { free(o.pet); o.pet = null; } }
   build(o) {
     const { p } = o; o.root = new THREE.Group(); o.person = makePlayer(fullLook(p)); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); o.open = false; o.ride = p.ride ? makeRide(p.ride, p.truck) : null; if (o.ride) o.root.add(o.ride);
@@ -106,7 +107,7 @@ export class Others {
   update(dt, tags) {
     this.t += dt; const t = this.t; this.frame++; const c = this.w.focus; const near = [];
     for (const o of this.who.values()) {
-      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
+      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; o.turned = a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
     }
     near.sort((x, y) => x.d - y.d); let built = 0;
     near.forEach((o, i) => {
@@ -116,7 +117,7 @@ export class Others {
       const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark && q.userData.dark !== false; }); }
       
       const wasY = o.y; const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const open = !!o.p.truck?.open && !o.p.aboard; const ride = o.p.aboard ? 'row' : open ? 'kitchen' : o.p.ride; if (o.p.aboard) this.seat(o); if (open !== o.open) { o.open = open; restEmote(o.person, ride); showTruck(o.ride, { open }); } /* a food truck that is serving */
-      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, open ? 0 : o.v, open && t < (o.cook || 0) ? 'work' : stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
+      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, open ? 0 : o.v, open && t < (o.cook || 0) ? 'work' : stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote && !o.gliding) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } } if (o.p.glide || o.wing) flyOther(o, dt, t, o.turned, this.w.groundY(o.x, o.z));
       if (o.pet) { o.pet.visible = close && ride !== 'kart' && ride !== 'truck' && ride !== 'kitchen' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && (o.talk.tick(t) ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });
@@ -125,7 +126,7 @@ export class Others {
   seat(o) { const c = o.p.aboard === this.me ? this.w.player && { ...this.w.player.root.position, f: this.w.player.face, kind: this.w.player.rideId } : (() => { const q = this.who.get(o.p.aboard); return q && { x: q.x, y: q.y ?? 0, z: q.z, f: q.f, kind: q.p.ride }; })(); const s = c && RIDES[c.kind]?.sits?.[o.p.seat]; if (!s) return; o.root.position.set(c.x + Math.cos(c.f) * s[1] + Math.sin(c.f) * s[2], c.y + s[0], c.z - Math.sin(c.f) * s[1] + Math.cos(c.f) * s[2]); o.root.rotation.y = c.f; o.person.position.set(0, 0, 0); }
   walkPet(o, dt) { const m = o.pet.position; const gx = o.x - Math.sin(o.f) * 1.5 + Math.cos(o.f) * 0.7; const gz = o.z - Math.cos(o.f) * 1.5 - Math.sin(o.f) * 0.7; const dx = gx - m.x; const dz = gz - m.z; const d = Math.hypot(dx, dz); const go = d > 0.4 ? Math.min(20, d * 4) : 0; if (go) { m.x += (dx / d) * Math.min(d, go * dt); m.z += (dz / d) * Math.min(d, go * dt); o.pet.rotation.y = Math.atan2(dx, dz); } m.y = o.y; posePet(o.pet, this.t, go); }
   drawTag(o, show) {
-    const s = show && this.project(overHead(o.root, o.person, this.w.camera, this.v)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
+    const s = show && this.project(o.gliding && o.lie > 0.3 ? this.v.copy(o.root.position).setY(o.y + 2.1) /* above the wing */ : overHead(o.root, o.person, this.w.camera, this.v)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
     if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><div class="tagname"></div></div>'; o.tag.firstChild.prepend(o.talk.el); this.el.append(o.tag); o.html = null; } const html = nameTag(o.p); if (o.html !== html) { o.html = html; o.tag.querySelector('.tagname').innerHTML = html; } o.tag.classList.toggle('far', o.d > 15); o.tag.hidden = false; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - NAME_GAP).toFixed(1)}px)`;
   }
 }

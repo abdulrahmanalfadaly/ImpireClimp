@@ -55,7 +55,7 @@ function check(c, run) {
   }
   // Hiding somewhere, sitting in a car, or jumping across the city are not ways to get home.
   if (!sly && (p.m > 0 || dist(p, run.last) > 16)) { end(c, run, 'dropped'); return; } run.last = { x: p.x, z: p.z };
-  if (t >= run.touch) for (const [id, o] of c.on) { if (id === run.thief || o.pos.m !== 0 || (o.busy && id !== run.victim) || dist(o.pos, p) > TOUCH) continue; end(c, run, 'caught', c.people[id]); return; }
+  if (t >= run.touch) for (const [id, o] of c.on) { if (id === run.thief || o.pos.m !== 0 || o.pos.y > 2.5 /* flying over the thief */ || (o.busy && id !== run.victim) || dist(o.pos, p) > TOUCH) continue; end(c, run, 'caught', c.people[id]); return; }
   if (Math.hypot(p.x - run.hide.at[0], p.z - run.hide.at[1]) < HIDE_R) end(c, run, 'away'); else if (t > run.until) end(c, run, 'dropped');
 }
 

@@ -19,5 +19,6 @@ import money from './money.js';
 import rob from './rob.js';
 import hide from './hide.js';
 import truck from './truck.js';
+import glide from './glide.js';
 
-export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob, hide, truck];
+export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob, hide, truck, glide];
