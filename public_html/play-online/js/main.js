@@ -11,7 +11,9 @@ import { Teleport } from './net/teleport.js';
 import { Restart, cameBack } from './net/restart.js';
 import { cityPhoto } from './net/photo.js';
 import { Garden } from './net/homes.js';
-import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
+import { useValues, PET_STAGES, petStage, started, nameOf, poolSum, topPrice, TEAMS } from './net/rules.js';
+import { useTune } from './net/tune.js';
+import { lotOf } from './net/work-rules.js';
 import { Sound } from './audio.js';
 import { FixGame } from './fix.js';
 import { Pictures } from './pictures.js';
@@ -25,7 +27,7 @@ import { Home } from './home.js';
 import { Tour } from './net/tour.js';
 import { esc } from './ui.js';
 import { JOBS, JOB_ORDER, RUSH, PROJECTS } from './content.js';
-import { BIZ, BREAKS, RIDES } from './data.js';
+import { BIZ, BIZ_ORDER, BREAKS, RIDES } from './data.js';
 
 const $ = (s) => document.querySelector(s);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -71,20 +73,25 @@ async function boot() {
   const tags = $('#tags'); const tagEls = {}; const pops = [];
   const project = (p) => { const v = p.clone().project(world.camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };
   const pop = (pos, text, cls = '') => { if (pops.length > 12) return; const el = document.createElement('div'); el.className = `pop ${cls}`; el.innerHTML = `<span>${text}</span>`; tags.append(el); pops.push({ el, pos: pos.clone(), t: 1.25 }); };
-  const TAG_H = { garage: 7.4, scrap: 6.2, bank: 9.6, lemon: 5.6, coffee: 5.8, bikes: 9.6, arcade: 11.6, flats: 14.8, studio: 14, tower: 9, depot: 5, wash: 5, auction: 5, site: 5, pier: 4.6, style: 5, market: 4.4, skate: 3.4, stage: 3.4, garden: 3.4, light: 3.4 };
+  const TAG_H = { garage: 7.4, scrap: 6.2, bank: 9.6, coffee: 5.8, bikes: 9.6, arcade: 11.6, hotel: 14.8, studio: 14, pizza: 10, toys: 12, farm: 9, tower: 9, depot: 5, wash: 5, auction: 5, site: 5, pier: 4.6, style: 5, market: 4.4, skate: 3.4, stage: 3.4, garden: 3.4, light: 3.4 };
+  const lot = (id) => (TEAMS.includes(id) ? lotOf(id) : LOTS[id]); // three companies have their building in Work Town
   const jobAt = Object.fromEntries(JOB_ORDER.map((j) => [JOBS[j].place, j]));
   const drawTags = () => {
     const pp = world.player?.root.position; const c = me.city; if (!c) return;
     for (const id in TAG_H) {
-      const l = LOTS[id]; const d = pp ? Math.hypot(pp.x - l.x, pp.z - l.z) : 99; let html = ''; let cls = '';
-      if (BIZ[id]) { const b = c.shops[id]; const n = me.slices(id); if (!b.open) { if (sold(b) < NEED_SLICES) { cls = 'sale'; html = `${BIZ[id].name}<small>${n ? `You own ${n}. ` : ''}${fmt(slicePrice(id, b))} a slice</small>`; } else { cls = 'alert'; html = `Fix it up together<small>${b.fixed} of 4 done</small>`; } } else if (b.broken) { cls = 'alert'; html = BREAKS[id]; } else if (d < 20) html = `${BIZ[id].name}<small>${n ? `You own ${n} of ${SLICES}` : b.boss ? `Run by ${esc(ui.name(b.boss))}` : ''}</small>${b.help?.left && !me.isBoss(id) ? `<small class="hire">Help wanted, ${fmt(b.help.wage)} a shift</small>` : ''}`; } else if (PROJECTS[id]) { const p = c.projects[id]; if (!p.built) { cls = 'sale'; html = `${PROJECTS[id].name}<small>${fmt(p.raised)} of ${fmt(PROJECTS[id].cost)}</small>`; } } else if (jobAt[id]) { const j = jobAt[id]; if (d < 18) { const n = me.jobLeft(j); html = me.jobOpen(j) ? `${JOBS[j].name}<small>${n ? `${n} booking${n === 1 ? '' : 's'} left today` : 'Fully booked today'}</small>` : `${JOBS[j].name}<small>${JOBS[j].unlock}</small>`; } } else if (id === 'garage' && me.s.shelf.length) html = `${me.s.shelf.length} to ${me.s.shelf.some((x) => !x.stars) ? 'fix' : 'sell'}`; else if (id === 'market' && c.stall.length) html = `${c.stall.length} for sale`;
+      const l = lot(id); const d = pp ? Math.hypot(pp.x - l.x, pp.z - l.z) : 99; let html = ''; let cls = '';
+      if (BIZ[id]) {
+        const b = c.shops[id]; const n = me.shares(id); const pot = poolSum(b);
+        if (!started(b)) { cls = 'sale'; html = `${BIZ[id].name}<small>${pot ? `${fmt(pot)} of ${fmt(BIZ[id].cost)} together` : `For sale, ${fmt(BIZ[id].cost)}`}</small>`; } else if (b.broken) { cls = 'alert'; html = BREAKS[id]; }
+        else if (d < 20) html = `${esc(nameOf(id, b))}<small>${b.boss === me.id ? `Yours, ${n}%` : n ? `You own ${n}%` : b.boss ? `${esc(ui.name(b.boss))} is the boss` : ''}</small>${me.hiring(id)?.left ? `<small class="hire">Help wanted, ${fmt(b.help.wage)} a shift</small>` : ''}`;
+      } else if (PROJECTS[id]) { const p = c.projects[id]; if (!p.built) { cls = 'sale'; html = `${PROJECTS[id].name}<small>${fmt(p.raised)} of ${fmt(PROJECTS[id].cost)}</small>`; } } else if (jobAt[id]) { const j = jobAt[id]; if (d < 18) { const n = me.jobLeft(j); html = me.jobOpen(j) ? `${JOBS[j].name}<small>${n ? `${n} booking${n === 1 ? '' : 's'} left today` : 'Fully booked today'}</small>` : `${JOBS[j].name}<small>${JOBS[j].unlock}</small>`; } } else if (id === 'garage' && me.s.shelf.length) html = `${me.s.shelf.length} to ${me.s.shelf.some((x) => !x.stars) ? 'fix' : 'sell'}`; else if (id === 'market' && c.stall.length) html = `${c.stall.length} for sale`;
       const urgent = cls === 'alert'; const shown = playing && !scene && html && !fix.active && d < (urgent ? 60 : 26); const p = shown && project(V(l.x, Math.min(TAG_H[id], urgent || d < 16 ? 7 : 9), l.z + l.d / 2)); let el = tagEls[id];
       if (!p) { if (el) el.hidden = true; continue; } if (!el) { el = tagEls[id] = document.createElement('div'); el.innerHTML = '<div></div>'; tags.append(el); } el.hidden = false; const k = `tag ${cls}`; if (el.className !== k) el.className = k; if (el.dataset.h !== html) { el.dataset.h = html; el.firstChild.innerHTML = html; } el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`;
     }
   };
 
   // ---- game flow ----
-  const at = (id, y = 3) => V(LOTS[id].x, y, LOTS[id].z + LOTS[id].d / 2 + 0.5);
+  const at = (id, y = 3) => { const l = lot(id); return V(l.x, y, l.z + l.d / 2 + 0.5); };
   // Pictures of people. In the title, yours is there right away. After that, the last one stays until the next is ready.
   const pictures = new Pictures(); const portrait = (look) => pictures[pictures.last.you ? 'url' : 'now'](`you ${JSON.stringify(look)}`, () => playerSteps(look, false), [0.35, 0.1, 0.98], 'you');
   const face = (p) => { const look = fullLook(p); return pictures.url(`face ${JSON.stringify(look)}`, () => bustSteps(look), [0.3, 0.08, 1]); };
@@ -96,9 +103,9 @@ async function boot() {
     fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
     ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, pictures, cheer: () => cheer(), invite,
     placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z), teleport: null,
-    lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('today'); },
+    lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone(me.step()?.big ? 'jobs' : 'today'); },
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen && !o.masked) { going = null; world.walkTo(o.x, o.z); } },
-    where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, photo: () => photo(), spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3 && !o.masked).map((o) => [o.p.name, o.x, o.z]),
+    shift: (id) => areas.get('work').begin(id), where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, photo: () => photo(), spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3 && !o.masked).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
     settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
@@ -129,13 +136,21 @@ async function boot() {
   const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
   function play(id, practice) {
-    if (scene || held()) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
+    if (scene || held()) return; if (id === 'bikes') { repair(practice); return; } const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
     const done = async (res) => {
       leave(); const log = me.jobLog; me.practice = false; me.jobLog = null; let r = null; busy = true;
       if (!practice) { ui.quiet = true; r = await me.act('finishJob', id, { q: res.q, money: res.money ?? null, bonus: res.bonus || 0, score: res.score || 0, log }); ui.quiet = false; if (r.err) { busy = false; ui.no(r.err); return; } }
       busy = false; ui.hud(); ui.jobDone(id, res, r);
     };
     if (RUSH[id]) j.start(id, done); else j.start(done);
+  }
+  // The work at the bike shop: a customer's bike, on the same bench as in your garage.
+  function repair(practice) {
+    going = null; document.body.classList.add('fixing'); const bike = { uid: 0, type: 'bike', cond: Math.random() < 0.5 ? 'rough' : 'used', ask: 0, parts: 0 };
+    fix.start(bike, null, async (res) => {
+      document.body.classList.remove('fixing'); const q = res ? [0, 0.35, 0.7, 1][res.stars] : 0; let r = null;
+      if (!practice) { busy = true; r = await me.act('finishJob', 'bikes', { q, score: 0, bonus: 0, log: {} }); busy = false; if (r.err) { ui.no(r.err); return; } } ui.hud(); if (res || !practice) ui.jobDone('bikes', { q, note: res ? 'The customer got their bike back.' : 'The customer took the bike back as it was.' }, r);
+    });
   }
   function goHome(out = false) { if (scene || held()) return; const h = out ? garden ||= new Garden(ctx) : home ||= new Home(ctx); me.homeOpen = out ? 'garden' : 'room'; enter(h); const q = me.s.pals.find((p) => p.uid === me.s.pal); h.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (h.pet && q) growPal(h.pet, petStage(q)); }
   me.on('homebad', () => { if (scene && (scene === home || scene === garden)) { scene.pick(null); scene.build(); scene.fill(); scene.stand(); ui.toast('home', '', 'That could not be saved, so it went back to how it was.'); } });
@@ -146,7 +161,7 @@ async function boot() {
   me.on('grown', (d) => { sound.play('big'); cheer(); ui.toast('paw', `${d.name} grew up`, `${d.name} is now a ${PET_STAGES[d.stage][0].toLowerCase()} pet, worth about ${fmt(d.value)}.`); });
   me.on('walked', (d) => { sound.play('perfect'); ui.toast('paw', '', `${d.name} enjoyed the walk.`); });
   me.on('floor', (n) => { sound.play('big'); ui.toast('home', 'You are climbing', `Your place is now ${n} floor${n === 1 ? '' : 's'} up, so there is more room.`); });
-  world.onVisit = (id, pos) => { const b = me.biz[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
+  world.onVisit = (id, pos) => { const b = me.city?.shops[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
 
   // ---- what the city tells us ----
   // Real people take the place of the made-up ones, so a full city is no slower than a quiet one.
@@ -163,7 +178,7 @@ async function boot() {
   net.on('restart', (m) => restart.set(m.plan)); net.on('away', (m) => { areas.drop(); restart.away(m.why); });
   net.on('welcome', (m) => {
     if (playing && m.run !== restart.run) { restart.reload(); return; } restart.run = m.run; restart.fresh(m.build); if (m.restart || !$('#restart').hidden) restart.set(m.restart); // a city that was started again may be a newer version
-    const again = playing; joining = false; me.id = m.id; me.role = m.role || null; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
+    const again = playing; joining = false; me.id = m.id; me.role = m.role || null; me.values = useValues(m.values); useTune(m.tune); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
   let pending = null; let wait = null; let back = local.get().key ? cameBack() : null;
   net.on('me', (m) => {
@@ -171,7 +186,7 @@ async function boot() {
     if (world.player) { if (old.ride !== me.s.ride || me.s.ride === 'truck') world.setRide(); world.setPet(); dress(); } ui.refresh();
   });
   function begin(how, m) {
-    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back) ui.toast('up', '', `Your shops made ${fmt(m.back.amount)} meanwhile.`); back = null; } else dress();
+    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back?.amount) ui.toast('up', '', `Your companies made ${fmt(m.back.amount)} meanwhile.`); back = null; } else dress();
     world.refresh(); setPeople(m.people); others.at(m.at); ui.clockKey = null; ui.hud();
   }
   net.on('nope', (m) => { joining = false; if (m.need === 'out') { if (playing) { location.reload(); return; } title(m.err); return; } if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
@@ -182,10 +197,10 @@ async function boot() {
   net.on('role', (m) => { me.role = m.role || null; ui.newRole(); }); net.on('chat', (m) => { ui.chat = m.chat.slice(); });
   me.on('notice', (d) => { sound.play('message'); ui.notice(d); });
   me.on('jump', (d) => { setTimeout(() => { if (world.player) { going = null; jumpTo(d.x, d.z); ui.toast('map', '', 'You were brought here.'); } }, 400); });
-  net.on('invite', (m) => { invite.code = m.code; }); net.on('part', (m) => areas.part(m.name, m.data)); net.on('values', (m) => { me.values = useValues(m.values); ui.refresh(); dirty = true; });
+  net.on('invite', (m) => { invite.code = m.code; }); net.on('part', (m) => areas.part(m.name, m.data)); net.on('tune', (m) => { useTune(m.tune); ui.refresh(); dirty = true; }); net.on('values', (m) => { me.values = useValues(m.values); ui.refresh(); dirty = true; });
   net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -24)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
   net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));
-  net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
+  net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - lot(id).x, p.z - lot(id).z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
   net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active && !(m.icon === 'shield' && areas.get('rob').knows())) ui.toast(m.icon, '', m.text, teleport.to(m.go)); });
   net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene || scene.chat) sound.play('tap'); } });
@@ -208,14 +223,15 @@ async function boot() {
 
   // ---- where to go and what you can do ----
   function target() {
-    if (!me.city) return null; const race = areas.target() || live.target(); if (race) return race; const st = me.step(); if (!st) return null; let id = st.spot; if (id === 'scrap' && me.s.shelf.length) id = 'garage'; const at = areas.spot(id) || STAND[id]; return at ? { x: at[0], z: at[1], h: 3.6, id } : null; // some steps have no place
+    if (!me.city) return null; const race = areas.target() || live.target(); if (race) return race; const st = me.step(); if (!st) return null; let id = st.spot; if (id === 'scrap' && me.s.shelf.length) id = 'garage'; if (st.big && me.funds() < st.big()) return null; // saving up: nowhere to go yet
+    if (id === 'truck') id = 'garage'; if (id === 'company') id = BIZ_ORDER.filter((b) => !started(me.city.shops[b])).sort((a, b) => BIZ[a].cost - BIZ[b].cost)[0]; if (id === 'jobs') { const p = world.player?.root.position; id = JOB_ORDER.filter((j) => me.jobOpen(j)).map((j) => JOBS[j].place).sort((a, b) => Math.hypot(STAND[a][0] - p.x, STAND[a][1] - p.z) - Math.hypot(STAND[b][0] - p.x, STAND[b][1] - p.z))[0]; } const at = areas.spot(id) || STAND[id]; return at ? { x: at[0], z: at[1], h: 3.6, id } : null; // some steps have no place
   }
   function nearby() {
     const p = world.player.root.position; const f = world.fixSpots().map((x) => ({ ...x, d: Math.hypot(x.x - p.x, x.z - p.z) })).filter((x) => x.d < 1.9).sort((a, b) => a.d - b.d)[0];
-    if (f) return { key: `fix-${f.id}-${f.x}`, hold: true, label: f.kind === 'broken' ? 'Hold to repair' : 'Hold to fix', id: f.id, spot: f };
+    if (f) return { key: `fix-${f.id}-${f.x}`, hold: true, label: 'Hold to repair', id: f.id, spot: f };
     let best = null; for (const id in STAND) { if (id === 'avenue' || (PROJECTS[id] && !world.lots[id])) continue; const [x, z] = STAND[id]; const d = Math.hypot(x - p.x, z - p.z); if (d < 3.6 && (!best || d < best.d)) best = { id, d }; }
     if (!best || best.d > 2.2) { const first = areas.near(p.x, p.z); if (first && (going === first.id || first.d < (first.first ? 1 : 2.2))) return { key: first.id, ...first }; /* what you walked to, or stand right at, comes before people who stand there */ const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; if (first) return { key: first.id, ...first }; } if (!best) return null;
-    const { id } = best; const b = me.biz[id]; if (b && !b.open) return null; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (me.slices(id) ? `Check the ${BIZ[id].name}` : `See the ${BIZ[id].name}`); return { key: id, label, id };
+    const { id } = best; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (!started(me.city.shops[id]) ? `For sale: ${BIZ[id].name}` : esc(nameOf(id, me.city.shops[id]))); return { key: id, label, id };
   }
   const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => areas.get('square').market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };
 
@@ -255,7 +271,7 @@ async function boot() {
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera); if (scene?.tap) { scene.tap(ray); return; }
     let id = null; let bd = 1e9; for (const k in world.lots) { const h = ray.intersectObject(world.lots[k].obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; id = k; } }
     if (!scene) { const h = others.hit(ray); if (h && h.d < bd) { ui.meet(h.id); return; } const a = areas.hit(ray); if (a && a.d < bd) { bd = a.d; id = null; if (a.at) { if (near?.id === a.id && !near.hold) { use(near); return; } going = a.id; world.walkTo(...a.at); return; } } for (const s of avenue.slots) { const q = s.group && ray.intersectObject(s.group, true)[0]; if (q && q.distance < bd) { ui.stand(s.id); return; } } }
-    const g = V(0, 0, 0); if (id) { const b = me.biz[id]; if (b && !b.open) { const f = world.fixSpots().find((x) => x.id === id); going = null; world.walkTo(f.x, f.z); return; } const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
+    const g = V(0, 0, 0); if (id) { const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
   };
   view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
   view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(8, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
@@ -298,7 +314,7 @@ async function boot() {
       if (near?.hold && holding) {
         world.player.target = null; world.player.path = []; world.player.work = 0.12; world.player.face = Math.PI; const was = Math.floor(holdT * 5); holdT += dt / 1.15; pb.querySelector('.prog').style.transform = `scaleX(${Math.min(1, holdT)})`;
         if (Math.floor(holdT * 5) !== was) { sound.play('hammer'); world.burst(V(near.spot.x, 1.4, near.spot.z - 0.9), ['#d9c7a8', '#ffffff', '#a7794c'], 5, { speed: 2.6, up: 3, life: 0.5, size: 0.14 }); }
-        if (holdT >= 1) { holdT = 0; const { spot, id } = near; const broke = spot.kind === 'broken'; world.burst(V(spot.x, 1.2, spot.z), ['#ffc83d', '#ffffff', '#22c58b'], 22, { up: 7 }); nearKey = null; holding = false; sound.play('perfect'); me.act('fixShop', id).then((r) => { if (r.err) { ui.no(r.err); return; } if (broke) { sound.play('win'); pop(V(spot.x, 2.6, spot.z), r.tip ? `Fixed! +${fmt(r.tip)}` : 'Fixed!', 'gold'); } }); }
+        if (holdT >= 1) { holdT = 0; const { spot, id } = near; world.burst(V(spot.x, 1.2, spot.z), ['#ffc83d', '#ffffff', '#22c58b'], 22, { up: 7 }); nearKey = null; holding = false; sound.play('perfect'); me.act('fixShop', id).then((r) => { if (r.err) { ui.no(r.err); return; } sound.play('win'); pop(V(spot.x, 2.6, spot.z), r.tip ? `Fixed! +${fmt(r.tip)}` : 'Fixed!', 'gold'); }); }
       } else if (holdT > 0 && near) { holdT = Math.max(0, holdT - dt * 2); const pr = pb.querySelector('.prog'); if (pr) pr.style.transform = `scaleX(${holdT})`; }
     }
     for (let i = pops.length - 1; i >= 0; i--) { const o = pops[i]; o.t -= dt; const q = project(o.pos); if (o.t <= 0 || !q) { o.el.remove(); pops.splice(i, 1); } else o.el.style.transform = `translate(${q[0]}px,${q[1]}px)`; }

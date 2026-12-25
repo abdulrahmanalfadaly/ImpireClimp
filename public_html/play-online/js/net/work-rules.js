@@ -3,6 +3,7 @@ export const WAIT = 10; export const SHIFT = 100; export const TEAM = 6; // seco
 const D = -64;
 export const YARDS = { pizza: { x: 48.5, z: D }, toys: { x: 71, z: D }, farm: { x: 127.4, z: D } };
 export const HALF = [10, 9]; export const BOARD = [0, 10.6]; // where a shift starts, seen from the middle of a yard
+export const lotOf = (job) => ({ x: YARDS[job].x, z: YARDS[job].z - 16, w: 18, d: 10 }); // the building behind the yard
 export const boardAt = (job) => [YARDS[job].x + BOARD[0], YARDS[job].z + BOARD[1]];
 export const TOPS = ['cheese', 'pep', 'mush']; export const TOP_NAMES = { cheese: 'Cheese', pep: 'Pepperoni', mush: 'Mushroom' };
 export const PARTS = ['box', 'wheel', 'paint', 'cell']; export const PART_NAMES = { box: 'body', wheel: 'wheels', paint: 'paint', cell: 'battery' };

@@ -5,7 +5,7 @@ import { RANKS, RIDES, DAY_START, DAY_END, ITEMS, CONDITIONS, FLOORS, PAINTS } f
 import { VALUES } from './values.js';
 import { isEgg, hatch, HATCH } from './pets-rules.js';
 import { JOB_PAY, JOBS, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
-import { POCKET } from './money-rules.js';
+import { POCKET, RATES } from './money-rules.js';
 import { HOUSES, charm, houseWorth, homeOf, workX } from './homes-rules.js';
 import { BIZ, BIZ_ORDER, demand, sharesOf, sharePrice, nameOf, companiesMax } from './company-rules.js';
 
@@ -14,7 +14,6 @@ export * from './company-rules.js';
 export const DAY_SECONDS = 480; // one city day is eight real minutes
 export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
 export const SAVINGS_CAP = 10000; // interest is only paid on this much, so money keeps moving
-export const INTEREST = 0.01;
 export const SHOW_MAX = 3; // things on your stand
 export const STALL_MAX = 4; // things you can have for sale at the market
 export const HAIR_LIST = ['short', 'long', 'curly', 'cap', 'hijab'];
@@ -117,13 +116,13 @@ export class Resident extends Game {
   settle() {
     const s = this.s;
     this.live();
-    if (s.rides.includes('car')) this.bill(90, 'treats');
+    if (s.rides.includes('car')) this.bill(RIDES.car.upkeep, 'treats');
     let repaid = 0;
     if (s.loan > 0) {
-      this.bill(cents(s.loan * 0.04), 'interest');
+      this.bill(cents(s.loan * RATES.loan / 100), 'interest');
       repaid = this.repay(cents(Math.min(s.loan, Math.max(5, s.loan * 0.1))));
     }
-    const interest = cents(Math.min(s.savings, SAVINGS_CAP) * INTEREST);
+    const interest = cents(Math.min(s.savings, SAVINGS_CAP) * RATES.saving / 100);
     if (interest > 0) { s.savings = cents(s.savings + interest); s.stats.interest = cents(s.stats.interest + interest); this.book('in', 'interest', interest); if (s.stats.interest > 1) this.learn('compound'); }
     const sum = (o) => cents(Object.values(o).reduce((a, b) => a + b, 0));
     const profit = cents(sum(s.ledger.in) - sum(s.ledger.out));

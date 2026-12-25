@@ -199,7 +199,7 @@ const PLACES = {
     if (level > 2) bulbs(k, 12, 7.1, 4.9, 20);
     add(sign('NEON ARCADE', { w: 7.4, h: 1.7, fg: '#ffffff', glow: k.grime < 0.4 }), 0, 4.7, 4.62);
   },
-  flats(k, g, add, level) {
+  hotel(k, g, add, level) {
     const fl = 5; const h = 2.5; k.box(12.4, 0.3, 9.4, '#d9d3c7'); k.box(11.4, 3, 8.4, '#c94f4f', 0, 0.3, 0);
     for (let f = 0; f < fl; f++) { const y = 3.3 + f * h; k.box(11.4, h, 8.4, f % 2 ? '#f0a07c' : '#f4b08d', 0, y, 0); k.box(11.7, 0.18, 8.7, '#ffffff', 0, y, 0); for (let i = 0; i < 4; i++) { const x = -4.2 + i * 2.8; k.window(1.3, 1.45, x, y + 0.6, 4.2); if ((i + f) % 2 || level > 2) { k.box(2, 0.12, 1, '#ffffff', x, y + 0.18, 4.7); k.box(2, 0.6, 0.08, level > 2 ? '#22c58b' : '#4a5a86', x, y + 0.3, 5.18); k.ball(0.2, '#3fa35b', x + 0.7, y + 0.75, 4.95, { seg: 7, rows: 5 }); } } for (const s of [-1, 1]) for (const z of [-2.2, 1.6]) k.box(0.1, 1.4, 1.3, '#ffffff', s * 5.7, y + 0.6, z, { g: Math.random() < 0.6 ? 'winA' : 'winB' }); }
     const top = 3.3 + fl * h; k.box(11.9, 0.5, 8.9, '#ffffff', 0, top, 0, { round: 0.1 });
@@ -220,7 +220,7 @@ const PLACES = {
     add(sign('SKYLINE', { w: 4.6, h: 1, fg: '#ffffff', glow: k.grime < 0.4 }), 0, 14, 3.4);
   },
 };
-export const SIZE = { garage: [11.6, 9], scrap: [14, 9], bank: [12.6, 10], lemon: [4, 2.4], coffee: [8.4, 3], bikes: [11.8, 8.4], arcade: [12.8, 9.2], flats: [12, 9], studio: [13, 9.6] };
+export const SIZE = { garage: [11.6, 9], scrap: [14, 9], bank: [12.6, 10], lemon: [4, 2.4], coffee: [8.4, 3], bikes: [11.8, 8.4], arcade: [12.8, 9.2], hotel: [12, 9], studio: [13, 9.6] };
 
 export function makePlace(id, { level = 1, grime = 0 } = {}) {
   const k = new Kit(grime);
