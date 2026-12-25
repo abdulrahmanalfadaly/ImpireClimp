@@ -1,7 +1,7 @@
 // Market Square: everyone's own stand, auctions between players, the museum and the gift shop.
 import { has, no, amt, pick } from '../tools.js';
 import { STANDS, STAND_COLORS, STAND_DAYS, BUNDLE, LOTS_EACH, LOT_SECONDS, LOT_EXTRA, LOT_FEE, nextBid, CASES, LENT_MAX, visitPay } from '../../public_html/play-online/js/net/square-rules.js';
-import { cleanOffer, offerCount, goodsName, goodsValue, thingValue, valueOf, emptyOffer, saneText, cents, nice, fmt, FINISH, ITEMS, DAY_START } from '../../public_html/play-online/js/net/rules.js';
+import { cleanOffer, offerCount, goodsName, inWords, goodsValue, thingValue, valueOf, emptyOffer, saneText, cents, nice, fmt, FINISH, ITEMS, DAY_START } from '../../public_html/play-online/js/net/rules.js';
 import { FURNITURE } from '../../public_html/play-online/js/content.js';
 
 const seen = (c) => { c.fresh.square = true; };
@@ -22,7 +22,7 @@ function finish(c) {
   if (!r) { if (seller) { c.hand(seller, goods, 'The auction house', 'Nobody bid this time, so here it is back.'); c.send(seller.id, { t: 'fx', type: 'lotBack', data: { what } }); c.push(seller); } return; }
   held(c, r, -bid); r.book('out', 'stall', bid); const got = goods || { ...emptyOffer(), items: [c.rare(lot.house.type, lot.house.finish, bid)] }; const placed = c.hand(r, got, 'The auction house', 'You had no room, so we kept it safe for you.', bid); r.learn('limit'); r.gainXp(10); r.changed(); c.send(r.id, { t: 'fx', type: 'lotWon', data: { what, price: bid, placed } }); c.push(r);
   const fee = seller ? Math.round(bid * LOT_FEE) : bid; c.fund = cents(c.fund + fee); if (seller) { seller.link(); seller.earn(bid - fee, 'stall', 'card'); c.send(seller.id, { t: 'fx', type: 'lotSold', data: { what, price: bid, fee, name: r.s.player.name } }); c.push(seller); }
-  c.note({ kind: 'auction', from: lot.by, to: r.id, what, price: bid }); c.news('star', `${r.s.player.name} won ${what.toLowerCase()} for ${fmt(bid)}`, r.id); c.fresh.people = true;
+  c.note({ kind: 'auction', from: lot.by, to: r.id, what, price: bid }); c.news('star', `${r.s.player.name} won ${inWords(what)} for ${fmt(bid)}`, r.id); c.fresh.people = true;
 }
 // Lets somebody offer up to four finished things at once, for the market and for auctions.
 export function parcel(r, raw) {

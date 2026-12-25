@@ -234,6 +234,8 @@ export function offerValue(r, o) {
 export const goodsCount = (g) => ['items', 'style', 'fur', 'pets', 'rides'].reduce((a, k) => a + (g[k]?.length || 0), 0);
 export function goodsValue(g) { const sum = (l, f) => (l || []).reduce((a, x) => a + f(x), 0); return Math.round(sum(g.items, thingValue) + sum(g.pets, (p) => petValue(p)) + sum(g.style, styleValue) + sum(g.fur, furValue) + sum(g.rides, rideValue)); }
 export function goodsName(g) { const n = goodsCount(g); const one = g.items?.length ? itemName(g.items[0]) : g.pets?.length ? petTitle(g.pets[0]) : g.rides?.length ? RIDES[g.rides[0]].name : g.style?.length ? STYLE[g.style[0]].name : g.fur?.length ? FURNITURE[g.fur[0]].name : 'Nothing'; return n > 1 ? `${one} and ${n - 1} more` : one; }
+// The same name inside a sentence: "a bike", "an eye patch and 2 more". Pets keep their own name, and things like "shades" need no word in front.
+export const inWords = (name) => (/ the /.test(name) ? name : /s$/.test(name.split(' and ')[0]) ? name.toLowerCase() : `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name.toLowerCase()}`);
 // Why this person cannot take what is offered, or null when they can.
 export function cannotTake(to, give, get) {
   const s = to.s;

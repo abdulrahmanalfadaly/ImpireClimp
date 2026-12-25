@@ -1,4 +1,5 @@
 // Work Town as you see it: four open yards, what everybody carries, and a ring around the next thing to do.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, sign } from '../kit.js';
 import { fmt } from '../state.js';
@@ -10,9 +11,9 @@ import { workThing, cropIn } from './work-things.js';
 const PI = Math.PI; const at = (job, id) => STATIONS[job].find((s) => s.id === id); const LOOK = { pizza: ['#ffcf8a', '#12a871', '#ffe9c9', '#ffd9a0'], toys: ['#7fb6ff', '#ffc83d', '#dbeaff', '#c5dcff'], fire: ['#ff5d47', '#ffc83d', '#d9dde6', '#cbd1dd'], farm: ['#d6402b', '#ffffff', '#b98a5c', '#b98a5c'] };
 const FIRE_Y = [0.8, 1.7, 0.9, 1.7, 0.8, 1.7, 1.9, 1.7];
 
-export class Work {
+export class Work extends Timed {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'work'; this.data = { on: {}, best: {}, names: {}, now: 0 }; this.t = 0; this.stamp = 0; this.held = new Map(); this.made = {}; this.wait = 0;
+    super(); Object.assign(this, ctx); this.name = 'work'; this.data = { on: {}, best: {}, names: {}, now: 0 }; this.stamp = 0; this.held = new Map(); this.made = {}; this.wait = 0;
     this.me.on('workEnd', (d) => this.end(d)); this.scenery(); this.set(this.data);
   }
   now() { return this.data.now + (this.t - this.stamp) * 1000; }
@@ -57,7 +58,7 @@ export class Work {
     const was = this.mine(); this.data = data; this.stamp = this.t; const s = this.mine(); if (s && was && s.good > was.good) this.snd.play('coin'); if (s && was && s.bad > was.bad) this.snd.play('no'); if (s?.phase === 'go' && was?.phase === 'wait') this.snd.play('perfect'); if (!s && was) { this.bar('work', ''); this.busy = false; } if (Object.keys(data.on).join() !== this.onKey) { this.onKey = Object.keys(data.on).join(); this.ui.refresh(); }
   }
   update(dt) {
-    this.t += dt; const f = this.world.focus; const far = Math.hypot(f.x - 88, f.z + 66); this.root.visible = far < 150; if (!this.root.visible) return; const t = this.now(); const { on } = this.data;
+    const f = this.world.focus; const far = Math.hypot(f.x - 88, f.z + 66); this.root.visible = far < 150; if (!this.root.visible) return; const t = this.now(); const { on } = this.data;
     const p = on.pizza; for (let i = 0; i < 3; i++) { const s = at('pizza', `oven${i}`); const o = p?.ovens[i]; const age = o ? (t - o.at) / 1000 : 0; const m = this.show(`oven${i}`, o ? (age > TIMES.BURN ? 'burnt' : `hot:${o.k}`) : null, s.x + 0.55, 0.82 + (o && age >= TIMES.BAKE ? 0.1 + Math.abs(Math.sin(this.t * 5)) * 0.18 : 0), s.z, 0.95); if (m && age > TIMES.BURN - 4 && Math.random() < dt * 9) this.world.burst(new THREE.Vector3(s.x + 1.4, 2.6, s.z), ['#59617c', '#8b93a8'], 1, { speed: 0.4, up: 1.4, life: 1, size: 0.24, gravity: -0.6 }); }
     const till = at('pizza', 'till'); for (let i = 0; i < 6; i++) { const o = p?.orders[i]; const m = this.show(`order${i}`, o ? `hot:${o.k}` : null, till.x - 2.5 + i, 2.3 + Math.sin(this.t * 2 + i) * 0.06, till.z + 1.6, 0.72); if (m) m.rotation.set(0.9, 0, 0); } for (let i = 0; i < 3; i++) this.show(`shelf${i}`, p?.shelf[i] ? `hot:${p.shelf[i]}` : null, till.x - 1.6 + i * 1.6, 1.18, till.z + 1.6, 0.8);
     for (let i = 0; i < 2; i++) { const s = at('toys', `mach${i}`); const m = on.toys?.mach[i]; const ready = m?.at && (t - m.at) / 1000 >= TIMES.BUILD; const o = this.show(`toy${i}`, m ? `toy:${m.k}` : null, s.x, ready ? 1.35 + Math.abs(Math.sin(this.t * 5)) * 0.2 : 3.1, s.z - (ready ? 0.7 : 1.8), ready ? 1.25 : 0.9); if (o) o.rotation.y = this.t * 1.2; for (let j = 0; j < 3; j++) { const need = m && !m.at ? TOYS[m.k][j] : null; this.show(`need${i}${j}`, need && !m.got.includes(need) ? need : null, s.x - 1.35 + j * 1.35, 0.55, s.z - 0.75, 0.75); } }

@@ -14,7 +14,7 @@ export class Home {
   fits(it, skip) { return this.game.fits(it, skip); }
   mine(id) { return !FURNITURE[id].out; }
   measure() { this.n = this.m = this.game.roomSize(); }
-  frame(tall) { return { dist: this.n * (tall ? 3.5 : 1.9) + 5, y: 0.62, look: tall ? -0.6 : -0.5 }; }
+  frame(tall) { return { dist: tall ? Math.max(this.n * 3.5 + 5, (this.n * 2.45 + 1.3) * (innerHeight / innerWidth)) : this.n * 1.9 + 5, /* on a narrow phone every corner has to be in view */ y: 0.62, look: tall ? -0.6 : -0.5 }; }
   start(done) {
     this.done = done; this.sel = null; this.drag = null; const s = this.game.s; this.measure(); this.el.hidden = false; this.el.className = 'job-home'; this.el.innerHTML = '<div class="job-top"><button class="btn small ghost" data-h="leave">Back to the street</button><div class="job-stats num"></div></div><div class="job-tray homebar"></div>'; this.bar = this.el.querySelector('.homebar'); this.statEl = this.el.querySelector('.job-stats');
     this.el.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; this.snd.play('tap'); this[`h_${b.dataset.h}`](b.dataset.v); }; this.el.onpointerdown = (e) => { this.snd.wake(); if (!e.target.closest('.homebar, .job-top')) this.down(e); }; this.el.onpointermove = (e) => this.move(e); this.el.onpointerup = this.el.onpointercancel = () => this.up();

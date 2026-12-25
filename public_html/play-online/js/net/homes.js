@@ -22,7 +22,7 @@ export class Garden extends Home {
   stand() { this.me.position.set(-0.1, 0.12, 2.3); if (this.pet) this.pet.position.set(0.75, 0.12, 2.7); }
   draw() { this.statEl.innerHTML = `<div><small>Charm</small><b>${charm(this.game.s.house)}</b></div>`; this.tray('Get garden things', ''); }
   h_shop() { this.ui().homeShop(true); }
-  frame(tall) { return { dist: tall ? 34 : 20, y: 0.6, look: -1.2 }; }
+  frame(tall) { return { dist: tall ? Math.max(34, 27 * (innerHeight / innerWidth)) : 20, y: 0.6, look: -1.2 }; }
 }
 
 export class Homes {

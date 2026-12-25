@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import {
   Resident, STEPS, MINUTE_RATE, SLICES, MAX_SLICES, NEED_SLICES, SELL_BACK, SHOW_MAX, STALL_MAX, AWAY_DAYS, PHRASES, EMOTES, FINISH,
   newShop, sold, slicePrice, upgradeCost, repairCost, topPrice, unitCost, wageOf, demand, towerFloors, towerNext,
-  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
+  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, inWords, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
   fmt, nice, BIZ, BIZ_ORDER, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
 import { WEATHER, PAINTS, RIDES, RANKS } from '../public_html/play-online/js/data.js';
@@ -396,7 +396,7 @@ const ACTIONS = {
   // the market stall
   list(c, r, raw, price) {
     const p = parcel(r, Number.isInteger(raw) ? { items: [raw] } : raw); if (p.err) return p; const max = STALL_MAX + (r.s.stand ? STAND_EXTRA : 0); if (c.stall.filter((x) => x.by === r.id).length >= max) return no(r.s.stand ? `You can have ${max} things for sale at once.` : `You can have ${max} things for sale at once. With your own stand at Market Square you can have more.`);
-    const usual = p.o.items.reduce((a, u) => a + r.worth(item(r, u)), 0); const goods = c.take(r, p.o, 'stall'); delete goods.slices; const n = Math.max(1, Math.min(Math.round(Math.max(usual, goodsValue(goods)) * 4), Math.round(amt(price)))); c.stall.push({ id: `s${c.nextId++}`, by: r.id, name: r.s.player.name, goods, price: n }); r.changed(); c.fresh.city = true; c.news('coin', `${r.s.player.name} is selling ${goodsName(goods).toLowerCase()} for ${fmt(n)}`, r.id); return { price: n };
+    const usual = p.o.items.reduce((a, u) => a + r.worth(item(r, u)), 0); const goods = c.take(r, p.o, 'stall'); delete goods.slices; const n = Math.max(1, Math.min(Math.round(Math.max(usual, goodsValue(goods)) * 4), Math.round(amt(price)))); c.stall.push({ id: `s${c.nextId++}`, by: r.id, name: r.s.player.name, goods, price: n }); r.changed(); c.fresh.city = true; c.news('coin', `${r.s.player.name} is selling ${inWords(goodsName(goods))} for ${fmt(n)}`, r.id); return { price: n };
   },
   unlist(c, r, id) { const i = c.stall.findIndex((x) => x.id === id && x.by === r.id); if (i < 0) return no('It is not there any more.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...c.stall[i].goods }); if (why) return no(`${why}.`); c.give(r, c.stall.splice(i, 1)[0].goods, 'stall', false); r.changed(); c.fresh.city = true; return {}; },
   buyListed(c, r, id) {

@@ -1,4 +1,5 @@
 // Things that happen for everyone at the same moment: coin rain, street races and auctions.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, free } from '../kit.js';
 import { fmt, nice } from '../state.js';
@@ -7,8 +8,8 @@ import { icon, esc } from '../ui.js';
 
 const GOLD = '#ffc83d'; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export class Live {
-  constructor(o) { Object.assign(this, o); this.el = document.querySelector('#live'); this.ev = null; this.t = 0; this.group = new THREE.Group(); this.world.scene.add(this.group); this.el.addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (!b || b.disabled) return; this.snd.wake(); this.snd.play('tap'); this[`do_${b.dataset.l}`]?.(b.dataset.v); }); }
+export class Live extends Timed {
+  constructor(o) { super(); Object.assign(this, o); this.el = document.querySelector('#live'); this.ev = null; this.group = new THREE.Group(); this.world.scene.add(this.group); this.el.addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (!b || b.disabled) return; this.snd.wake(); this.snd.play('tap'); this[`do_${b.dataset.l}`]?.(b.dataset.v); }); }
   get racing() { return this.ev?.kind === 'race' && this.t >= this.ev.start && this.mine > 0 && this.mine < this.ev.gates.length; }
   set(ev, was) {
     const old = this.ev; if (!ev) { this.ev = null; this.clear(); this.draw(); if (was) this.finish(was); return; }
@@ -25,10 +26,10 @@ export class Live {
   }
   target() { const e = this.ev; if (e?.kind !== 'race' || this.mine >= e.gates.length || (!this.mine && this.t > e.start + 25)) return null; const [x, z] = e.gates[this.mine]; return { x, z, h: 4.4 }; }
   update(dt) {
-    this.t += dt; const e = this.ev; if (!e) return; const p = this.world.player?.root.position; const t = this.t;
+    const e = this.ev; if (!e) return; const p = this.world.player?.root.position; const t = this.t;
     if (e.kind === 'rain' && this.coins) {
       const m = this.m ||= new THREE.Matrix4(); const q = this.q ||= new THREE.Quaternion(); const eu = this.eu ||= new THREE.Euler(); const pos = this.pos ||= V(0, 0, 0); const sc = this.sc ||= V(1, 1, 1); const fall = t - e.start;
-      e.coins.forEach(([x, z, big], i) => { const y = Math.max(0.95, 22 + i * 0.35 - Math.max(0, fall) * 9); const s = this.gone.has(i) || fall < 0 ? 0 : big ? 1.9 : 1; this.coins.setMatrixAt(i, m.compose(pos.set(x, y + (big ? 0.5 : 0), z), q.setFromEuler(eu.set(0, t * 3 + i, 0)), sc.set(s, s, s))); if (s && p && fall > 0.5 && !this.tried[i] && y < 2 && Math.hypot(p.x - x, p.z - z) < (big ? 1.9 : 1.35)) { this.tried[i] = 1; this.g.act('grab', i).then((r) => { if (r.pay) { this.snd.tone(big ? 660 : 880 + (i % 6) * 90, 0, 0.12, { type: 'square', v: 0.07 }); this.pop(V(x, 1.6, z), `+${fmt(r.pay)}`, 'gold'); this.world.burst(V(x, 1, z), [GOLD, '#ffdf80'], big ? 24 : 6, { speed: 2.4, up: 5, life: 0.6, size: 0.14 }); } }); } }); this.coins.instanceMatrix.needsUpdate = true;
+      e.coins.forEach(([x, z, big], i) => { const y = Math.max(0.95, 22 + i * 0.35 - Math.max(0, fall) * 9); const s = this.gone.has(i) || fall < 0 ? 0 : big ? 1.9 : 1; this.coins.setMatrixAt(i, m.compose(pos.set(x, y + (big ? 0.5 : 0), z), q.setFromEuler(eu.set(0, t * 3 + i, 0)), sc.set(s, s, s))); if (s && p && fall > 0.5 && !this.tried[i] && y < 2 && Math.hypot(p.x - x, p.z - z) < (big ? 1.9 : 1.35)) { this.tried[i] = 1; this.g.act('grab', i).then((r) => { if (r.err === 'Too far') this.tried[i] = 0; if (r.pay) { this.snd.tone(big ? 660 : 880 + (i % 6) * 90, 0, 0.12, { type: 'square', v: 0.07 }); this.pop(V(x, 1.6, z), `+${fmt(r.pay)}`, 'gold'); this.world.burst(V(x, 1, z), [GOLD, '#ffdf80'], big ? 24 : 6, { speed: 2.4, up: 5, life: 0.6, size: 0.14 }); } }); } }); this.coins.instanceMatrix.needsUpdate = true;
     }
     if (e.kind === 'race' && this.gates) {
       this.gates.forEach((g, i) => { g.visible = i === this.mine || i === this.mine + 1; const s = 1 + Math.sin(t * 4 + i) * 0.05; g.scale.set(s, 1, s); g.children[0].material.opacity = i === this.mine ? 0.34 : 0.1; });

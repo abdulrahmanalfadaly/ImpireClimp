@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { City } from '../city.js';
 import { PETS } from '../../public_html/play-online/js/content.js';
 import { nextBid, STANDS, LOT_FEE } from '../../public_html/play-online/js/net/square-rules.js';
+import { inWords } from '../../public_html/play-online/js/net/rules.js';
 
 function setup(names = ['Omar', 'Zaid', 'Lina'], data = null) {
   let t = 1.7e12; const sent = []; const c = new City(data, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); e.r.s.cash = 1000; return e.r; });
@@ -46,4 +47,7 @@ test('the museum lends, pays and gives back', () => {
 
 test('gift shop things can only be given away', () => {
   const { c, r: [A, B], ids: [a, b] } = setup(); assert.ok(c.act(a, 'buyFur', ['teddy']).err); assert.ok(c.act(a, 'buyGift', [a, 'teddy', '']).err); assert.ok(c.act(a, 'buyGift', [b, 'sofa', '']).err); assert.ok(c.act(a, 'buyGift', [b, 'teddy', 'For you']).value); assert.equal(A.s.cash, 920); c.act(b, 'openGift', [c.gifts[0].id]); assert.ok(B.s.home.store.includes('teddy'));
+});
+test('names of things read well inside a sentence', () => {
+  assert.equal(inWords('Boombox'), 'a boombox'); assert.equal(inWords('Eye patch'), 'an eye patch'); assert.equal(inWords('Star glasses'), 'star glasses'); assert.equal(inWords('Bike and 2 more'), 'a bike and 2 more'); assert.equal(inWords('Biscuit the baby puppy'), 'Biscuit the baby puppy');
 });

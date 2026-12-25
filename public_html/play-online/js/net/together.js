@@ -1,4 +1,5 @@
 // What the whole city does together, as you see it: hidden stars, busy hours, the city goal, titles, crews and loans.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { titleText, crewText } from './nametag.js';
 import { Kit, sign } from '../kit.js';
@@ -8,9 +9,9 @@ import { STAR_SPOTS, STARS, starsOf, streakTickets, BUSY, GOALS_CITY, GOAL_TICKE
 
 const PI = Math.PI; const CUP = [7, 29.8]; const dot = (c) => `<i class="crewdot" style="background:${c}"></i>`;
 
-export class Together {
+export class Together extends Timed {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'club'; this.data = { day: 0, busy: null, goal: null, cup: null, crews: [] }; this.t = 0; this.tried = {}; const { me, ui, snd } = this; ui.together = this;
+    super(); Object.assign(this, ctx); this.name = 'club'; this.data = { day: 0, busy: null, goal: null, cup: null, crews: [] }; this.tried = {}; const { me, ui, snd } = this; ui.together = this;
     me.on('title', (d) => { snd.play('win'); ui.toast('trophy', `New title: ${d.title}`, 'Pick the title people see on your phone, under Today.'); }); me.on('goalDone', (d) => { snd.play('big'); this.hooks.cheer(); ui.toast('trophy', 'The city reached its goal!', `You helped, so you get ${fmt(d.pay)} and ${d.tickets} tickets.`); });
     me.on('cup', (d) => { snd.play('big'); this.hooks.cheer(); ui.toast('trophy', `${d.crew} won the crew cup!`, `${d.n} points. You get ${d.tickets} tickets.`); }); me.on('cupWon', (d) => { snd.play('big'); this.hooks.cheer(); ui.toast('trophy', `You won the ${d.cup.toLowerCase()} cup of ${d.month}!`, `${d.tickets ? `You also get ${d.tickets} tickets. ` : ''}The cup is in your storage, ready for your room.`); }); me.on('crewNote', (d) => ui.toast('people', '', d.text)); me.on('crewAsk', (d) => { snd.play('message'); ui.toast('people', `${d.who} invited you`, `Join ${d.crew} on your phone, under Crews.`); });
     me.on('loanAsk', (d) => { snd.play('message'); this.offer = d; if (ui.open || this.hooks.busy?.()) ui.toast('coin', `${d.who} wants to lend you ${fmt(d.n)}`, 'Answer on your phone, under Money.'); else this.answer(); }); me.on('lent', (d) => { snd.play('coins'); ui.toast('coin', '', `${d.who} took your loan of ${fmt(d.n)}.`); }); me.on('loanDone', (d) => { snd.play('coins'); ui.toast('coin', 'All paid back', d.mine ? `${d.who} paid back everything, and a little more.` : `You owe ${d.who} nothing now.`); });
@@ -31,7 +32,7 @@ export class Together {
   }
   left() { return this.data.busy ? Math.max(0, this.data.busy.left - (this.t - this.at)) : 0; }
   update(dt) {
-    this.t += dt; if (!this.list) return; const got = this.got(); const p = this.world.player?.root.position; const f = this.world.focus; this.list.forEach((n, i) => {
+    if (!this.list) return; const got = this.got(); const p = this.world.player?.root.position; const f = this.world.focus; this.list.forEach((n, i) => {
       const o = this.stars[i]; const [x, z] = STAR_SPOTS[n]; const near = !got.includes(n) && Math.hypot(x - f.x, z - f.z) < 75; o.visible = near; if (!near) return; o.position.set(x, 1.5 + Math.sin(this.t * 2 + i) * 0.16, z); o.rotation.y = this.t * 1.8 + i;
       if (p && !this.tried[n] && !this.world.cine && Math.hypot(p.x - x, p.z - z) < 1.8) { this.tried[n] = true; this.me.act('star', n).then((r) => { if (r.err) { setTimeout(() => { this.tried[n] = false; }, 1500); return; } this.world.burst(new THREE.Vector3(x, 1.5, z), ['#ffc83d', '#ffffff'], 22, { up: 7 }); this.snd.play(r.all ? 'big' : 'perfect'); if (r.all) this.hooks.cheer(); this.ui.toast('star', r.all ? 'You found every star!' : `Star ${r.n} of ${STARS}`, r.all ? `${plural(r.streak, 'day')} in a row. You get ${r.tickets} tickets.` : `You get ${fmt(r.pay)} and a ticket.`); }); }
     });

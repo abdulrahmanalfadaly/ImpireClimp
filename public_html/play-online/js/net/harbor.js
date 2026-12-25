@@ -1,4 +1,5 @@
 // The harbor, the sea and Treasure Island as you see them, and what you do on a boat.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, sign } from '../kit.js';
 import { fmt } from '../state.js';
@@ -12,8 +13,8 @@ import { DOCK, BOATHOUSE, ISLE, BERTHS, BOATS, ROCKS, SHOAL_R, BITE, BIG_R, onDo
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z); const key = (l) => ` <kbd>${l}</kbd>`;
 
 // Being on a boat, as the captain or as somebody aboard.
-class Sail {
-  constructor(h, captain) { this.h = h; this.w = h.world; this.scene = this.w.scene; this.camera = this.w.camera; this.inWorld = true; this.captain = captain; this.t = 0; this.fish = null; this.said = ''; this.until = 0; }
+class Sail extends Timed {
+  constructor(h, captain) { super(); this.h = h; this.w = h.world; this.scene = this.w.scene; this.camera = this.w.camera; this.inWorld = true; this.captain = captain; this.fish = null; this.said = ''; this.until = 0; }
   start(kind) {
     const w = this.w; const p = w.player; p.path = []; p.target = null; p.v.set(0, 0, 0); this.old = [w.dist, w.pitch]; w.dist = 24; w.pitch = 0.42; if (w.pet) w.pet.m.visible = false; w.sitting = true; if (this.captain) { w.afloat = () => {}; w.snap = true; w.setRide(); return; }
     w.loan = kind; w.setRide(); w.afloat = (q) => float(q, RIDES[kind].wide); const at = p.root.position; const l = onIsle(at.x, at.z, 3) ? [[ISLE.x + ((at.x - ISLE.x) / Math.hypot(at.x - ISLE.x, at.z - ISLE.z)) * (ISLE.r + 4), ISLE.z + ((at.z - ISLE.z) / Math.hypot(at.x - ISLE.x, at.z - ISLE.z)) * (ISLE.r + 4)]] : BERTHS; const used = Object.keys(this.h.data.boats).map((id) => this.h.hooks.person(id)).filter(Boolean); const [x, z] = l.find(([a, b]) => !used.some((q) => Math.hypot(q.x - a, q.z - b) < 5)) || l[l.length - 1]; p.root.position.set(x, -0.6, z); p.face = onIsle(at.x, at.z, 3) ? Math.atan2(x - ISLE.x, z - ISLE.z) : 0; w.yaw = p.face + PI; w.snap = true;
@@ -28,7 +29,7 @@ class Sail {
   }
   show(f) { if (this.model) this.h.root.remove(this.model); this.model = makeFish(f); this.shown = this.t; this.h.root.add(this.model); this.w.burst(this.h.bob.position.clone(), ['#ffffff', '#bfeaff'], 16, { up: 6 }); }
   update(dt, mv) {
-    const { h, w } = this; this.t += dt; const p = w.player; const { data, me } = h; const pos = p.root.position; const big = data.big; const near = data.shoals.find((s) => Math.hypot(s.x - pos.x, s.z - pos.z) < SHOAL_R); const fishing = !!this.fish || (big && Math.hypot(big.x - pos.x, big.z - pos.z) < BIG_R);
+    const { h, w } = this; const p = w.player; const { data, me } = h; const pos = p.root.position; const big = data.big; const near = data.shoals.find((s) => Math.hypot(s.x - pos.x, s.z - pos.z) < SHOAL_R); const fishing = !!this.fish || (big && Math.hypot(big.x - pos.x, big.z - pos.z) < BIG_R);
     if (this.captain) { const o = h.hooks.person(this.captain); const b = data.boats[this.captain]; w.update(dt, { x: 0, y: 0 }, true, null); if (o && b) { const f = h.hooks.turn(this.captain); const [y, sx, sz] = RIDES[b.kind].sits[b.crew.indexOf(me.id) + 1] || [0.3, 0, 0]; pos.set(o.x + Math.cos(f) * sx + Math.sin(f) * sz, o.y + y, o.z - Math.sin(f) * sx + Math.cos(f) * sz); p.face = f; p.root.rotation.y = f; } } else {
       w.update(dt, fishing ? { x: 0, y: 0 } : mv, fishing, null); if (mv.y > 0.2 && !fishing) { let a = p.face + PI - w.yaw; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; w.yaw += a * Math.min(1, dt * 0.9); } if (Math.hypot(p.v.x, p.v.z) > 4 && Math.random() < dt * 24) w.burst(V(pos.x - Math.sin(p.face) * 2, -0.5, pos.z - Math.cos(p.face) * 2), ['#ffffff', '#d5f3ff'], 1, { speed: 1.2, up: 1.4, life: 0.8, size: 0.22 });
       const b = data.bottles.find((q) => Math.hypot(q.x - pos.x, q.z - pos.z) < 4.5); if (b && this.got !== b.id) { this.got = b.id; me.act('bottle', b.id).then((r) => { if (r.err) return; h.snd.play('win'); this.say(`A bottle with a treasure map! You have ${plural(r.maps, 'map')}. Take it to Treasure Island.`, 5); }); } }
@@ -43,9 +44,9 @@ class Sail {
   }
 }
 
-export class Harbor {
+export class Harbor extends Timed {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'sea'; this.data = { boats: {}, shoals: [], bottles: [], holes: [], big: null }; this.t = 0; const { me, ui, snd } = this;
+    super(); Object.assign(this, ctx); this.name = 'sea'; this.data = { boats: {}, shoals: [], bottles: [], holes: [], big: null }; const { me, ui, snd } = this;
     me.on('ashore', (d) => this.ashore(d)); me.on('bite', () => { if (this.sail?.fish) { this.sail.fish = 'bite'; this.sail.bit = this.sail.t; snd.play('message'); this.world.burst(this.bob.position.clone(), ['#ffffff', '#bfeaff'], 10, { up: 5 }); } }); me.on('aboard', (d) => ui.toast('heart', d.name, 'came aboard your boat.'));
     me.on('bigEnd', (d) => { if (d.won) { snd.play('big'); this.hooks.cheer(); this.sail?.say(`A giant tuna! You earned ${fmt(d.pay)}${d.n > 1 ? ` and so did ${plural(d.n - 1, 'friend')}` : ''}.`, 5); } else { snd.play('no'); this.sail?.say('The giant got away. Bring more friends next time.', 4); } }); me.on('chest', (d) => { this.world.confetti(V(d.x, 3, d.z)); }); me.on('chestOpen', (d) => this.chest(d)); me.on('helped', (d) => { snd.play('coins'); ui.toast('coin', 'Thanks for digging!', `${d.who} found a treasure. You earned ${fmt(d.pay)}.`); });
     this.world.shore = (p) => this.shore(p); this.world.isSea = atSea; this.scenery(); this.set(this.data);
@@ -75,7 +76,7 @@ export class Harbor {
     if (data.big && !was.big && this.sail) this.snd.play('message'); if (Object.keys(data.boats).join() !== this.boatKey) { this.boatKey = Object.keys(data.boats).join(); this.ui.refresh(); }
   }
   update(dt) {
-    this.t += dt; const p = this.world.focus; this.root.visible = p.z > -30; this.arrow.visible = false; if (!this.root.visible) return; const t = this.t; this.shoals.forEach((o, i) => { o.rotation.y = -t * 0.5 - i; }); this.bottles.forEach((o, i) => { o.position.y = -0.62 + Math.sin(t * 2 + i) * 0.1; o.rotation.set(Math.sin(t * 1.4 + i) * 0.25, t * 0.4, 0.2); });
+    const p = this.world.focus; this.root.visible = p.z > -30; this.arrow.visible = false; if (!this.root.visible) return; const t = this.t; this.shoals.forEach((o, i) => { o.rotation.y = -t * 0.5 - i; }); this.bottles.forEach((o, i) => { o.position.y = -0.62 + Math.sin(t * 2 + i) * 0.1; o.rotation.set(Math.sin(t * 1.4 + i) * 0.25, t * 0.4, 0.2); });
     for (const s of this.data.shoals) if (Math.hypot(s.x - p.x, s.z - p.z) < 60 && Math.random() < dt * 1.6) this.world.burst(V(s.x + (Math.random() - 0.5) * 8, -0.5, s.z + (Math.random() - 0.5) * 8), ['#ffffff', '#bfeaff'], 6, { up: 5, speed: 1.4 }); const b = this.data.big; if (b && Math.random() < dt * 14) this.world.burst(V(b.x + (Math.random() - 0.5) * 5, -0.4, b.z + (Math.random() - 0.5) * 5), ['#ffffff', '#38b6ff'], 6, { up: 9, speed: 3 });
     // looking for your own treasure
     if (this.sail || !this.world.player) return; const d = this.me.s.dig; const at = this.world.player.root.position; if (!d || !onIsle(at.x, at.z)) { this.bar('sea', ''); return; } const far = Math.hypot(d.x - at.x, d.z - at.z); const w = warmth(far); const go = () => this.dig('dig');

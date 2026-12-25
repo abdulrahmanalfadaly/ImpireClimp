@@ -3,7 +3,7 @@ import { no, near, pick } from '../tools.js';
 import { RIDES } from '../../public_html/play-online/js/data.js';
 import { FISH, STYLE, FURNITURE } from '../../public_html/play-online/js/content.js';
 import { nice, JOB_PAY } from '../../public_html/play-online/js/net/homes-rules.js';
-import { emptyOffer, itemName } from '../../public_html/play-online/js/net/rules.js';
+import { emptyOffer, itemName, inWords } from '../../public_html/play-online/js/net/rules.js';
 import { DOCK, BOATHOUSE, BOATS, SHOALS, SHOAL_R, SHOAL_TIME, BOTTLES, BITE, DIGS, BIG_TIME, BIG_R, bigSize, bites, seaSpot, digSpot, shoreFrom, onIsle, onDock, CHEST, LOOT } from '../../public_html/play-online/js/net/sea-rules.js';
 
 const seen = (c) => { c.fresh.sea = true; }; const people = (c) => { c.fresh.people = true; }; const base = (r) => JOB_PAY[r.topRank()]; const name = (r) => r.s.player.name;
@@ -27,7 +27,7 @@ function openChest(c, r, spot) {
   let u = Math.random() * 100; const kind = CHEST.find(([, w]) => (u -= w) <= 0)?.[0] || 'cash'; const s = r.s; const out = { kind, cash: nice(base(r) * (kind === 'cash' ? 2.6 : 1)) }; paid(c, r, out.cash, 25);
   if (kind === 'fur') { out.id = pick(LOOT.fur); s.home.store.push(out.id); out.name = FURNITURE[out.id].name; } if (kind === 'style') { out.id = LOOT.style.find((x) => !s.style.includes(x)); if (out.id) { s.style.push(out.id); out.name = STYLE[out.id].name; } else { out.kind = 'fur'; out.id = 'chestbox'; s.home.store.push(out.id); out.name = FURNITURE[out.id].name; } }
   if (kind === 'item') { const it = c.rare(pick(r.unlockedItems().slice(-3)), Math.random() < 0.7 ? 'gold' : 'crystal'); out.id = `${it.type}-${it.finish}`; out.name = itemName(it); c.hand(r, { ...emptyOffer(), items: [it] }, 'Treasure Island', 'Your shelf was full, so we kept it safe for you.', 0); } if (kind === 'ship') { if (s.rides.includes('pirate')) { const more = nice(base(r) * 4); paid(c, r, more, 0); out.kind = 'cash'; out.cash += more; } else { s.rides.push('pirate'); out.id = 'pirate'; out.name = RIDES.pirate.name; } }
-  s.chests = (s.chests || 0) + 1; c.did(r, 'chest'); r.changed(); c.push(r); c.dirty = true; if (out.name) c.news('star', `${name(r)} found a ${out.name.toLowerCase()} in a treasure chest!`, r.id);
+  s.chests = (s.chests || 0) + 1; c.did(r, 'chest'); r.changed(); c.push(r); c.dirty = true; if (out.name) c.news('star', `${name(r)} found ${inWords(out.name)} in a treasure chest!`, r.id);
   const help = [...spot.by].filter((id) => id !== r.id && c.on.has(id)); for (const id of help) { const h = c.people[id]; const n = nice(base(h) * 0.7); paid(c, h, n, 15); c.send(id, { t: 'fx', type: 'helped', data: { who: name(r), pay: n } }); } for (const [id, o] of c.on) if (Math.hypot(o.pos.x - spot.x, o.pos.z - spot.z) < 60) c.send(id, { t: 'fx', type: 'chest', data: { x: spot.x, z: spot.z } }); return { chest: { ...out, help: help.map((id) => name(c.people[id])) } };
 }
 

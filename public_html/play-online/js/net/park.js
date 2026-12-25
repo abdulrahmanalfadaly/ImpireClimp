@@ -1,4 +1,5 @@
 // The Fun Park as you see it: the kart track, the colour floor, the Game Arena, the prize stand and the big wheel.
+import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, free, sign, mats } from '../kit.js';
 import { fmt } from '../state.js';
@@ -15,14 +16,14 @@ const NAMES = { style: STYLE, fur: FURNITURE, ride: RIDES, pet: PETS };
 const WHEEL = { x: 125, z: -32.6, y: 12.6, r: 10, n: 10 };
 
 // Racing: takes over the camera and the controls until you are done.
-class Race {
-  constructor(park) { this.p = park; this.inWorld = true; this.w = park.world; this.scene = this.w.scene; this.camera = this.w.camera; this.t = 0; this.sent = 0; this.turn = 0; this.cool = [0, 0, 0, 0]; }
+class Race extends Timed {
+  constructor(park) { super(); this.p = park; this.inWorld = true; this.w = park.world; this.scene = this.w.scene; this.camera = this.w.camera; this.sent = 0; this.turn = 0; this.cool = [0, 0, 0, 0]; }
   start(i) { const w = this.w; const [x, z] = gridSpot(i); w.loan = 'kart'; w.setRide(); const p = w.player; p.path = []; p.target = null; p.v.set(0, 0, 0); p.root.position.set(x, 0.14, z); p.face = PI / 2; if (w.pet) w.pet.m.visible = false; this.dist = w.dist; w.dist = 14; w.yaw = -PI / 2; this.pitch = w.pitch; w.pitch = 0.5; w.lift = 0.6; w.snap = true; this.angle = this.where(); }
   stop() { const w = this.w; w.loan = false; w.boostT = 0; w.setRide(); w.dist = this.dist; w.pitch = this.pitch; w.lift = undefined; w.yaw = 0; if (w.pet) w.pet.m.visible = true; this.p.hooks.jump(...SPOT.karts); this.p.say(''); }
   where() { const p = this.w.player.root.position; return Math.atan2((p.z - TRACK.z) / TRACK.rz, (p.x - TRACK.x) / TRACK.rx) - START; }
   key() {}
   update(dt, mv) {
-    const { p: park, w } = this; const e = park.data.race; this.t += dt; const me = e?.ids.find((q) => q.id === park.me.id); if (!me && !this.done) { if (this.t > 1.5) { park.endRace(); if (!e && this.sent) park.ui.toast('flag', 'Time is up', 'The race is over.'); return; } } const go = e?.phase === 'go' && !this.done; const pos = w.player.root.position;
+    const { p: park, w } = this; const e = park.data.race; const me = e?.ids.find((q) => q.id === park.me.id); if (!me && !this.done) { if (this.t > 1.5) { park.endRace(); if (!e && this.sent) park.ui.toast('flag', 'Time is up', 'The race is over.'); return; } } const go = e?.phase === 'go' && !this.done; const pos = w.player.root.position;
     w.update(dt, go ? mv : { x: 0, y: 0 }, !go, null);
     // The barriers: you can scrape along them, but it costs speed.
     const a0 = Math.atan2(pos.z - TRACK.z, pos.x - TRACK.x); const mid = 1 / Math.hypot(Math.cos(a0) / TRACK.rx, Math.sin(a0) / TRACK.rz); const d = Math.hypot(pos.x - TRACK.x, pos.z - TRACK.z); const lim = TRACK.half - 0.75; if (Math.abs(d - mid) > lim) { const k = (mid + Math.sign(d - mid) * lim) / d; pos.x = TRACK.x + (pos.x - TRACK.x) * k; pos.z = TRACK.z + (pos.z - TRACK.z) * k; w.player.v.multiplyScalar(1 - Math.min(1, dt * 2.4)); }
@@ -48,9 +49,9 @@ class Ride {
   stop() { const w = this.w; w.cine = null; w.snap = true; w.player.root.visible = true; if (w.pet) w.pet.m.visible = true; this.p.hooks.jump(...SPOT.wheel); this.p.say(''); }
 }
 
-export class Park {
+export class Park extends Timed {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'park'; this.data = { best: null, race: null, floor: null, quiz: null }; this.t = 0; this.at = {}; this.spin = 0; const { me, ui, snd } = this;
+    super(); Object.assign(this, ctx); this.name = 'park'; this.data = { best: null, race: null, floor: null, quiz: null }; this.at = {}; this.spin = 0; const { me, ui, snd } = this;
     me.on('floorOut', (d) => { snd.play('no'); this.hooks.jump(SPOT.floor[0] + (Math.random() - 0.5) * 6, SPOT.floor[1]); ui.toast('star', 'Whoops!', `You made it to round ${d.round}.`); });
     me.on('floorEnd', (d) => { if (d.place === 1 && d.n > 1) { snd.play('big'); this.hooks.cheer(); } else snd.play('win'); if (d.place === 1) this.hooks.jump(...SPOT.floor); ui.toast('trophy', d.n > 1 ? (d.place === 1 ? 'You were the last one standing!' : `${place(d.place)} place`) : `You lasted ${plural(d.rounds, 'round')}`, `You get ${plural(d.tickets, 'ticket')}.`); });
     me.on('quizEnd', (d) => { this.quizzing = false; snd.play(d.place === 1 && d.score ? 'big' : 'win'); if (d.place === 1 && d.n > 1) this.hooks.cheer(); ui.show(`<header><i class="wrap">${icon('trophy')}</i><div><h2>${d.n > 1 ? `${place(d.place)} place` : 'Quiz done'}</h2><p>${plural(d.score, 'point')}, and you get ${plural(d.tickets, 'ticket')}.</p></div></header><div class="stack">${d.n > 1 ? `<ol class="list box ladder">${d.top.map(([n, s], i) => `<li><b class="pos num">${i + 1}</b><span class="grow"><b>${esc(n)}</b></span><b class="num">${s}</b></li>`).join('')}</ol>` : ''}<button class="btn gold wide" data-a="again">Play again</button><button class="btn wide" data-a="prizes">See the prizes</button></div>`, { again: () => this.join(), prizes: () => this.prizes() }); });
@@ -95,7 +96,7 @@ export class Park {
     const q = data.quiz; if (this.quizzing && q) { if (q.phase === 'show' && was.quiz?.phase === 'ask') this.snd.play(q.q.said[this.me.id] === q.q.right ? 'perfect' : 'no'); this.quiz(); } this.ui.refresh();
   }
   update(dt) {
-    this.t += dt; const p = this.world.focus; const far = Math.hypot(p.x - 116, p.z + 5); this.root.visible = far < 175; if (this.root.visible && !this.ride) { this.spin += dt * 0.09; this.turnWheel(); } const f = this.data.floor; const n = Math.ceil(this.left('floor'));
+    const p = this.world.focus; const far = Math.hypot(p.x - 116, p.z + 5); this.root.visible = far < 175; if (this.root.visible && !this.ride) { this.spin += dt * 0.09; this.turnWheel(); } const f = this.data.floor; const n = Math.ceil(this.left('floor'));
     if (far < 90) { let moved = false; for (let i = 0; i < this.sink.length; i++) { const to = f?.phase === 'drop' && f.tiles[i] !== f.color ? 1 : 0; if (this.sink[i] !== to) { this.sink[i] = to ? Math.min(1, this.sink[i] + dt * 5) : Math.max(0, this.sink[i] - dt * 6); moved = true; } } if (moved) this.setTiles(); if (!f) this.board('COLOUR FLOOR', '#1b2747', '#ffc83d'); else if (f.phase === 'wait') this.board(`STARTS IN ${n}`, '#1b2747'); else this.board(FLOOR_COLORS[f.color][0].toUpperCase(), FLOOR_COLORS[f.color][1], f.color === 3 ? '#1b2747' : '#ffffff'); }
     if (this.race || this.ride) return; const me = this.world.player?.root.position; let h = ''; if (f && me) { const [name, c] = FLOOR_COLORS[f.color ?? 0]; if (f.phase === 'wait' && far < 60) h = `${icon('star')}<span><b>Colour floor</b><small>${onFloor(me.x, me.z, 0.3) ? 'You are in. Stay on the floor!' : 'Stand on the floor to play'}</small></span><em class="num">${n}</em>`; else if (f.ids.includes(this.me.id) && f.phase !== 'wait') h = `<i class="swatch" style="--c:${c}"></i><span><b>${f.phase === 'pick' ? `Go to ${name.toLowerCase()}!` : 'Safe!'}</b><small>Round ${f.round}${f.n > 1 ? `, ${f.ids.length} left` : ''}</small></span><em class="num hot">${f.phase === 'pick' ? n : ''}</em>`; } this.say(h);
     if (this.quizzing) { if (!this.ui.open) { this.quizzing = false; this.me.act('quizLeave'); } const s = Math.ceil(this.left('quiz')); if (s !== this.qs) { this.qs = s; const e = this.ui.sheet.querySelector('#qt'); if (e) e.textContent = s; } }
