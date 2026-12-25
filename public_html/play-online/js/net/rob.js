@@ -1,6 +1,7 @@
 // Robbery as you see it: the button behind somebody's back, the warning, the chase with the red bag, and Sly the raccoon.
 // The city decides everything. This only shows it, and tells the city when you hold on and when you let go.
 import * as THREE from 'three';
+import { nameTag } from './nametag.js';
 import { Kit, free } from '../kit.js';
 import { fmt } from '../state.js';
 import { icon, esc } from '../ui.js';
@@ -73,7 +74,7 @@ export class Rob {
 
   // ---- Sly ----
   slyAt(d) {
-    if (!d) { if (this.sly) { free(this.sly.m); this.sly.tag.remove(); this.sly = null; } return; } if (!this.sly) { const m = makeSly(); m.traverse((q) => { if (q.isMesh) q.castShadow = true; }); const tag = document.createElement('div'); tag.className = 'who wanted'; tag.innerHTML = '<div><b>Sly</b></div>'; this.tags.append(tag); this.world.scene.add(m); this.sly = { m, tag, x: d.x, z: d.z, f: d.f, v: 0 }; }
+    if (!d) { if (this.sly) { free(this.sly.m); this.sly.tag.remove(); this.sly = null; } return; } if (!this.sly) { const m = makeSly(); m.traverse((q) => { if (q.isMesh) q.castShadow = true; }); const tag = document.createElement('div'); tag.className = 'who'; tag.innerHTML = `<div><div class="tagname">${nameTag({ name: 'Sly', wanted: true })}</div></div>`; this.tags.append(tag); this.world.scene.add(m); this.sly = { m, tag, x: d.x, z: d.z, f: d.f, v: 0 }; }
     // Positions come twice a second, so he walks to where he will be when the next one comes.
     const s = this.sly; s.to = [d.x + Math.sin(d.f) * d.v * 0.5, d.z + Math.cos(d.f) * d.v * 0.5]; s.left = 0.5; s.tf = d.f; s.go = d.v; if (Math.hypot(s.x - d.x, s.z - d.z) > 9) { s.x = d.x; s.z = d.z; }
   }

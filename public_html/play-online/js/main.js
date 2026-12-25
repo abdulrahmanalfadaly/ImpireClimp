@@ -4,7 +4,7 @@ import { fmt } from './state.js';
 import { World, STAND, LOTS } from './world.js';
 import { CityUI } from './net/cityui.js';
 import { Me, Net, local } from './net/net.js';
-import { Others, Bubbles, overHead, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
+import { Others, Bubbles, overHead, NAME_GAP, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
 import { Restart, cameBack } from './net/restart.js';
@@ -182,7 +182,7 @@ async function boot() {
   const mine = { talk: new Bubbles(), emote: null, el: null }; let sent = null; let sendT = 0;
   function drawMe() {
     const p = world.player; const e = mine.emote; if (e) { restEmote(p.person, p.rideId); if (world.t < e.until) poseEmote(p.person, e, world.t, p.rideId); else mine.emote = null; }
-    const s = mine.talk.tick(world.t) && project(overHead(p.root, p.person, world.camera, V(0, 0, 0))); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div></div>'; mine.el.firstChild.append(mine.talk.el); tags.append(mine.el); } mine.el.hidden = false; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
+    const s = mine.talk.tick(world.t) && project(overHead(p.root, p.person, world.camera, V(0, 0, 0))); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div></div>'; mine.el.firstChild.append(mine.talk.el); tags.append(mine.el); } mine.el.hidden = false; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - NAME_GAP).toFixed(1)}px)`;
   }
   function tell(dt) {
     sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);

@@ -9,6 +9,7 @@ import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
 import { FURNITURE } from '../content.js';
 import { makeFurniture } from '../furniture.js';
+import { nameTag } from './nametag.js';
 
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
@@ -51,10 +52,13 @@ export function cityThumbs(base) {
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
 
-// The point right above somebody's head, as the camera sees it: from the middle of the head straight up the screen. A fixed point in the air would drift away sideways when the camera turns.
+// The top of somebody's head as the camera sees it: from the middle of the head straight up the screen. A fixed point in the air would drift away sideways when the camera turns, and leave a bigger gap up close.
+const ROUND = 0.14; export const NAME_GAP = 8; // how round the corners of a head are, and the pixels between a head and a name
 export function overHead(root, person, camera, out) {
-  const head = person.userData.head; const tall = head.userData.tall ??= Math.max(...head.children.map((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.y; })) - 0.26;
-  out.copy(person.position); out.y += 1.5; out.applyQuaternion(root.quaternion).add(root.position); const e = camera.matrixWorld.elements; const up = tall + 0.14; out.x += e[4] * up; out.y += e[5] * up; out.z += e[6] * up; return out;
+  const { head } = person.userData; const box = head.userData.box ||= head.children.reduce((q, m) => { m.geometry.computeBoundingBox(); return q.union(m.geometry.boundingBox); }, new THREE.Box3());
+  const e = camera.matrixWorld.elements; const c = Math.cos(root.rotation.y); const s = Math.sin(root.rotation.y); const half = (k) => (box.max[k] - box.min[k]) / 2 - ROUND;
+  const up = half('x') * Math.abs(e[4] * c - e[6] * s) + half('y') * Math.abs(e[5]) + half('z') * Math.abs(e[4] * s + e[6] * c) + ROUND + 0.05;
+  out.copy(person.position); out.y += 1.12 + (box.max.y + box.min.y) / 2; out.applyQuaternion(root.quaternion).add(root.position); out.x += e[4] * up; out.y += e[5] * up; out.z += e[6] * up; return out;
 }
 
 // What somebody said lately, over their head. The newest is at the bottom and pushes the older ones up, so nothing is lost when they type fast.
@@ -75,7 +79,7 @@ export class Others {
     this.list = list; const on = new Set();
     for (const p of list) {
       if (!p.online || p.id === this.me) continue; on.add(p.id); let o = this.who.get(p.id); if (!o) { o = { id: p.id, to: null, x: 0, z: 0, f: 0, v: 0, m: 0, seen: false, talk: new Bubbles(), tick: (this.who.size * 7) % 4 }; this.who.set(p.id, o); }
-      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); } if (o.name !== `${p.name}|${p.rank}`) { o.name = `${p.name}|${p.rank}`; if (o.tag) o.tag.querySelector('b').textContent = p.name; }
+      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); }
     }
     for (const [id, o] of this.who) if (!on.has(id)) { this.drop(o); o.tag?.remove(); this.who.delete(id); }
   }
@@ -114,7 +118,7 @@ export class Others {
   walkPet(o, dt) { const m = o.pet.position; const gx = o.x - Math.sin(o.f) * 1.5 + Math.cos(o.f) * 0.7; const gz = o.z - Math.cos(o.f) * 1.5 - Math.sin(o.f) * 0.7; const dx = gx - m.x; const dz = gz - m.z; const d = Math.hypot(dx, dz); const go = d > 0.4 ? Math.min(20, d * 4) : 0; if (go) { m.x += (dx / d) * Math.min(d, go * dt); m.z += (dz / d) * Math.min(d, go * dt); o.pet.rotation.y = Math.atan2(dx, dz); } m.y = o.y; posePet(o.pet, this.t, go); }
   drawTag(o, show) {
     const s = show && this.project(overHead(o.root, o.person, this.w.camera, this.v)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
-    if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><b></b><small></small></div>'; o.tag.firstChild.prepend(o.talk.el); o.tag.querySelector('b').textContent = o.p.name; this.el.append(o.tag); } const under = `${o.p.role?.[0] || ''}|${o.p.crew?.color || ''}|${o.p.crew?.name || ''}|${o.p.title || ''}|${o.p.wanted || ''}`; if (o.under !== under) { o.under = under; const q = o.tag.querySelector('small'); o.tag.classList.toggle('wanted', !!o.p.wanted); q.textContent = [o.p.wanted && 'Wanted', o.p.role?.[0], o.p.crew?.name, o.p.title].filter(Boolean).join(', '); q.hidden = !q.textContent; q.style.background = o.p.role ? '' : o.p.crew?.color || ''; } o.tag.hidden = false; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
+    if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><div class="tagname"></div></div>'; o.tag.firstChild.prepend(o.talk.el); this.el.append(o.tag); o.html = null; } const html = nameTag(o.p); if (o.html !== html) { o.html = html; o.tag.querySelector('.tagname').innerHTML = html; } o.tag.classList.toggle('far', o.d > 15); o.tag.hidden = false; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - NAME_GAP).toFixed(1)}px)`;
   }
 }
 

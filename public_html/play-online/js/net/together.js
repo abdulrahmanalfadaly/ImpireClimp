@@ -1,5 +1,6 @@
 // What the whole city does together, as you see it: hidden stars, busy hours, the city goal, titles, crews and loans.
 import * as THREE from 'three';
+import { titleText, crewText } from './nametag.js';
 import { Kit, sign } from '../kit.js';
 import { fmt, nice } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
@@ -75,5 +76,5 @@ export class Together {
   // Two buttons on somebody's card.
   cardButtons(p) { const w = this.crew(); return `${w && !p.crew && w.ids.length < CREW_MAX ? '<button class="btn ghost" data-a="crew">Invite to your crew</button>' : ''}${p.online ? '<button class="btn ghost" data-a="lend">Lend money</button>' : ''}`; }
   cardActs(id) { return { crew: () => this.invite(id), lend: () => this.lendTo(id) }; }
-  tagline(p) { return `${p.crew ? `${dot(p.crew.color)}${esc(p.crew.name)}` : ''}${p.crew && p.title ? ', ' : ''}${p.title ? esc(p.title) : ''}`; }
+  tagline(p) { return titleText(p.title) + crewText(p.crew); }
 }
