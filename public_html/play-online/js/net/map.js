@@ -1,27 +1,27 @@
 // The map: the whole city in one picture that you can drag, scroll and zoom, with a search for every place on it.
 import { icon, esc, plural } from '../ui.js';
 import { fmt } from '../state.js';
-import { BIZ, BREAKS } from '../data.js';
+import { BIZ } from '../data.js';
 import { JOBS, JOB_ORDER, PROJECTS } from '../content.js';
 import { LOTS, STAND } from '../world.js';
-import { NEED_SLICES, sold } from './rules.js';
+import { started, nameOf } from './rules.js';
 import { VIEWS } from './land.js';
 import { CITY, PHOTO, REACH, spot } from './photo.js';
 import { find } from './find.js';
 
-const PLACES = { garage: ['Garage', 'Fix and sell things'], scrap: ['Scrapyard', 'Buy broken things cheaply'], bank: ['Climb Bank', 'Save, invest, borrow'], tower: ['City tower', 'Go up to your room, or visit someone'], style: ['Threads & Paws', 'Outfits and pets'], market: ['Market stall', 'Buy from each other'], depot: ['Delivery Depot'], wash: ['Bubble Wash'], auction: ['Locker Auction'], site: ['Tower Crane'], pier: ['Fishing pier'] };
+const PLACES = { garage: ['Garage', 'Fix and sell things'], scrap: ['Scrapyard', 'Buy broken things cheaply'], bank: ['Climb Bank', 'Save and borrow money'], tower: ['City tower', 'How the whole city is doing, and gliding'], style: ['Threads & Paws', 'Outfits and pets'], market: ['Market stall', 'Buy from each other'], depot: ['Delivery Depot'], wash: ['Bubble Wash'], auction: ['Locker Auction'], site: ['Tower Crane'], pier: ['Fishing pier'] };
 // Where the name of each area stands, its picture, and other words people may look for.
 const AREAS = { city: [0, 1, 'flag', 'city centre center climb street main'], square: [0, -74, 'coin', 'stands shopping'], homes: [-100, -44, 'home', 'houses street maple lane'], park: [111, -16, 'star', 'rides games play'], work: [88, -66, 'job', 'jobs shifts earn'], sea: [22, 70, 'anchor', 'harbour sea beach boats water'] };
 // Other words for a place, for the search.
-const WORDS = { garage: 'my fix repair sell workshop', scrap: 'junk broken deals buy', bank: 'money savings loan invest stocks', tower: 'my room apartment flat home', style: 'clothes outfit pets shop hair', market: 'sell buy players', depot: 'delivery job parcels', wash: 'car job clean', auction: 'job storage', site: 'crane job building', pier: 'fish job', lemon: 'drinks', coffee: 'cafe drinks', bikes: 'bicycle', arcade: 'games', flats: 'apartments building', studio: 'music', skate: 'board', garden: 'plants', stage: 'music concert', light: 'light house', 'club-cup': 'trophy', auctionhall: 'bid', museum: 'rare things', giftshop: 'presents', 'park-karts': 'race cars track', 'park-floor': 'game dance', 'park-quiz': 'money quiz', 'park-prizes': 'tickets shop', 'park-wheel': 'ferris ride', 'work-pizza': 'food cook restaurant', 'work-toys': 'toy', 'work-farm': 'plants', 'work-fire': 'firefighter', 'sea-boats': 'boathouse dock', 'sea-isle': 'dig pirate' };
-const TALL = { garage: 6, scrap: 6, bank: 9, lemon: 4.6, coffee: 4.6, bikes: 8, arcade: 10, flats: 15, studio: 15, site: 9, light: 9, auctionhall: 11, museum: 12, giftshop: 10, 'park-wheel': 18, 'park-quiz': 5, 'sea-isle': 3 };
+const WORDS = { garage: 'my fix repair sell workshop', scrap: 'junk broken deals buy', bank: 'money savings loan', tower: 'city glider', style: 'clothes outfit pets shop hair', market: 'sell buy players', depot: 'delivery job parcels', wash: 'car job clean', auction: 'job storage', site: 'crane job building', pier: 'fish job', coffee: 'cafe drinks company shares', bikes: 'bicycle company shares', arcade: 'games company shares', hotel: 'room sleep home company shares', studio: 'music company shares', skate: 'board', garden: 'plants', stage: 'music concert', light: 'light house', 'club-cup': 'trophy', auctionhall: 'bid', museum: 'rare things', giftshop: 'presents', 'park-karts': 'race cars track', 'park-floor': 'game dance', 'park-quiz': 'money quiz', 'park-prizes': 'tickets shop', 'park-wheel': 'ferris ride', pizza: 'food cook restaurant company shares', toys: 'toy company shares', farm: 'plants company shares', 'sea-boats': 'boathouse dock', 'sea-isle': 'dig pirate' };
+const TALL = { garage: 6, scrap: 6, bank: 9, coffee: 4.6, bikes: 8, arcade: 10, hotel: 15, studio: 15, site: 9, light: 9, auctionhall: 11, museum: 12, giftshop: 10, 'park-wheel': 18, 'park-quiz': 5, 'sea-isle': 3 };
 const MOST = 17; // how close you can get: pixels for one metre
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function centre(g, ui) {
   const jobAt = Object.fromEntries(JOB_ORDER.map((j) => [JOBS[j].place, j])); return Object.keys(LOTS).map((id) => {
-    const l = LOTS[id]; const sh = g.city.shops[id]; const p = g.city.projects[id]; const j = jobAt[id]; let note = PLACES[id]?.[1]; let dim = false; if (BIZ[id]) { dim = !sh.open; note = sh.broken ? BREAKS[id] : sh.open ? `Level ${sh.level}. You own ${plural(g.slices(id), 'slice')}.` : `${sold(sh)} of ${NEED_SLICES} slices sold to get it going`; } else if (PROJECTS[id]) { dim = !p.built; note = p.built ? 'The city built this' : `${fmt(p.raised)} of ${fmt(PROJECTS[id].cost)} raised`; } else if (j) { dim = !g.jobOpen(j); note = dim ? JOBS[j].unlock : `${JOBS[j].name}, ${g.jobLeft(j)} left today`; }
-    return { view: 'city', id, x: l.x, z: l.z, at: STAND[id], pic: ui.img(BIZ[id] ? `place-${id}-${sh.level}` : `place-${id}`), cls: dim ? 'dim' : '', name: BIZ[id]?.name || PROJECTS[id]?.name || PLACES[id][0], note, find: `${WORDS[id] || ''} ${j ? JOBS[j].name : ''}` };
+    const l = LOTS[id]; const sh = g.city.shops[id]; const p = g.city.projects[id]; const j = jobAt[id]; let note = PLACES[id]?.[1]; let dim = false; if (BIZ[id]) { dim = !started(sh); note = ui.bizNote(id); } else if (PROJECTS[id]) { dim = !p.built; note = p.built ? 'The city built this' : `${fmt(p.raised)} of ${fmt(PROJECTS[id].cost)} raised`; } else if (j) { dim = !g.jobOpen(j); note = dim ? JOBS[j].unlock : `${JOBS[j].name}, ${g.jobLeft(j)} left today`; }
+    return { view: 'city', id, x: l.x, z: l.z, at: STAND[id], pic: BIZ[id] ? ui.bizPic(id) : ui.img(`place-${id}`), cls: dim ? 'dim' : '', name: (BIZ[id] && nameOf(id, sh)) || PROJECTS[id]?.name || PLACES[id][0], note, find: `${WORDS[id] || ''} ${j ? JOBS[j].name : ''}` };
   });
 }
 
