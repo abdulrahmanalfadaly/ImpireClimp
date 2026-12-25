@@ -63,7 +63,7 @@ const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () =
 const ASK = path.join(here, `.restart-${PORT}`); if (starter) { fs.rmSync(ASK, { force: true }); setInterval(() => {
   let ask; try { ask = JSON.parse(fs.readFileSync(ASK, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return; } try { fs.rmSync(ASK, { force: true }); } catch { return; }
   const secs = Math.round(Number(ask?.secs)); if (!(secs >= 0 && secs <= 3600) || !(Math.abs(Date.now() - ask.at) < 60000)) return;
-  const by = { id: null, name: 'This computer' }; if (ask.off) { if (restart.cancel()) dash.note(by, 'called off the restart'); return; } dash.note(by, 'restarted the city for an update'); restart.plan(secs, ask.words);
+  const by = { id: null, name: 'This computer' }; if (ask.close) { dash.note(by, 'moved the city into the server window'); bye('update', 0); return; } if (ask.off) { if (restart.cancel()) dash.note(by, 'called off the restart'); return; } dash.note(by, 'restarted the city for an update'); restart.plan(secs, ask.words);
 }, 1000).unref(); }
 
 // ---- the game's files ----
@@ -123,15 +123,25 @@ setInterval(() => { const t = Date.now(); const dt = Math.min(3, (t - then) / 10
 setInterval(() => { const list = city.positions(); if (list.length) { const text = JSON.stringify({ t: 'at', p: list }); for (const p of peers.values()) p.send(text); } }, 100);
 setInterval(() => { for (const p of live) p.ping(); }, 20000);
 setInterval(() => { if (city.dirty) try { save(); } catch (e) { console.error('Could not save the city', e); } }, 10000);
-let closing = false; const bye = (why = 'closed') => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, why); setTimeout(() => process.exit(why === 'update' ? AGAIN : 0), 300); };
+let closing = false; const bye = (why = 'closed', code = why === 'update' ? AGAIN : 0) => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, why); setTimeout(() => process.exit(code), 300); };
 for (const s of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(s, () => bye()); // the last one is closing the window
 if (process.stdin.isTTY || process.argv.includes('--enter')) { process.stdin.once('data', () => { console.log('Saving and closing the city...'); bye(); }); process.stdin.unref?.(); }
+
+// ---- the server window ----
+// window.js shows what goes on here, and its buttons end up here. This line exists only between these programs, so nobody else can use it.
+const tellWindow = () => { if (process.connected) process.send({ t: 'city', run: RUN, how: process.env.CITY_UPDATE || null, name: city.name, link: dash.link(), board: `http://${(lan && address) || 'localhost'}:${PORT}/dashboard`, wifi: !!(lan && address), password: !!dash.read().owner?.hash, people: [...peers.keys()].map((id) => city.people[id]?.s.player.name).filter(Boolean), total: Object.keys(city.people).length, plan: coming() }, () => {}); };
+if (process.send) {
+  for (const o of [process.stdout, process.stderr]) o.on('error', () => {}); const by = { id: null, name: 'The server window' };
+  process.on('message', (m) => {
+    if (m?.t === 'restart' && m.secs >= 0 && m.secs <= 3600) { dash.note(by, 'restarted the city for an update'); restart.plan(m.secs, m.words); } else if (m?.t === 'restartOff') { if (restart.cancel()) dash.note(by, 'called off the restart'); } else if (m?.t === 'close') { dash.note(by, 'closed the city'); bye(); } else return; tellWindow();
+  });
+}
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the city already running?` : e); process.exit(1); });
 server.listen(PORT, HOST, async () => {
   if (lan) await findAddress(); const at = `http://${address || 'localhost'}:${PORT}`;
-  console.log(`The city is open.\n\nLink for everyone to join:\n  ${at}/?city=${city.code}\n\nYour dashboard:\n  ${at}/dashboard`);
-  if (!dash.read().owner?.hash) console.log('  Open it on this computer the first time, to choose your password.');
-  if (lan && !address) console.log('\nThis computer is not on a home network right now, so only this computer can join.'); else if (!lan) console.log('\nOnly this computer can join. Start it with --lan to let people on your home network in.');
-  console.log('\nTo close the city, press Enter in this window. Everything is saved.');
+  if (process.send) console.log('The city is open.'); else console.log(`The city is open.\n\nLink for everyone to join:\n  ${at}/?city=${city.code}\n\nYour dashboard:\n  ${at}/dashboard`);
+  if (!process.send && !dash.read().owner?.hash) console.log('  Open it on this computer the first time, to choose your password.');
+  if (process.send) { /* the window shows this by itself */ } else if (lan && !address) console.log('\nThis computer is not on a home network right now, so only this computer can join.'); else if (!lan) console.log('\nOnly this computer can join. Start it with --lan to let people on your home network in.');
+  if (process.send) { tellWindow(); setInterval(() => { try { tellWindow(); } catch (e) { console.error('Could not reach the server window', e); } }, 1000).unref(); } else console.log('\nTo close the city, press Enter in this window. Everything is saved.');
 });

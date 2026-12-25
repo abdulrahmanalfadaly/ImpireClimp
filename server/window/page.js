@@ -1,0 +1,62 @@
+// What the server window shows. It asks window.js every second what is going on, and tells it which button was pressed.
+import { qr } from './qr.js';
+
+const $ = (id) => document.getElementById(id); const KEY = document.querySelector('meta[name=key]').content; const ID = Math.random().toString(36).slice(2);
+let v = null; let last = 0; let hi = true; let misses = 0; let got = 0; const all = [];
+const text = (el, t) => { if (el.textContent !== t) el.textContent = t; }; const some = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const people = (n) => (n === 1 ? '1 person' : `${n} people`); const names = (l) => (l.length > 4 ? `${l.slice(0, 3).join(', ')} and ${l.length - 3} others` : l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const long = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? 'less than a minute' : m < 60 ? some(m, 'minute') : m < 2880 ? some(Math.floor(m / 60), 'hour') : some(Math.floor(m / 1440), 'day'); };
+let hide; function toast(t, bad) { clearTimeout(hide); const el = $('toast'); el.textContent = t; el.className = bad ? 'on bad' : 'on'; hide = setTimeout(() => { el.className = ''; }, bad ? 6000 : 2500); }
+
+async function tell(what, ...a) {
+  const from = last; let r; try { r = await fetch('/do', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Key': KEY }, body: JSON.stringify({ do: what, a, from, id: ID, hi }), signal: AbortSignal.timeout(what === 'look' ? 70000 : 8000) }); } catch { if (++misses > 3) draw(); if (what) toast('That did not get through. Try again.', true); return false; }
+  if (r.status === 403) { location.reload(); return false; } // a newer window program took over, with a new key
+  const m = await r.json(); misses = 0; hi = false; if (m.phase) { v = m; got = Date.now(); for (const l of m.lines) if (l.n > last) { all.push(l); addLine(l); last = l.n; } if (m.old) { away(); return false; } draw(); } if (m.err) toast(m.err, true); return !m.err;
+}
+// Double-clicking the start file again opens a new window, and this older one goes away.
+let gone = false; function away() { gone = true; window.close(); v = null; draw(); }
+
+// The list stays at the newest line, unless somebody scrolled up to read.
+let low = true; $('lines').onscroll = (e) => { const b = e.target; low = b.scrollHeight - b.scrollTop - b.clientHeight < 30; };
+function addLine(l) {
+  const box = $('lines'); const li = document.createElement('li'); li.className = l.kind; const t = document.createElement('time'); t.textContent = new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); const p = document.createElement('span'); p.textContent = l.text; li.append(t, p); box.append(li); while (box.children.length > 400) box.firstChild.remove();
+}
+function list(el, items) { const k = JSON.stringify(items); if (el.dataset.k === k) return; el.dataset.k = k; el.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; })); }
+let drawn = null; function code(link) {
+  if (drawn === link) return; drawn = link; const m = link && qr(link); const el = $('qr'); el.toggleAttribute('hidden', !m); if (!m) return; const n = m.length; el.setAttribute('viewBox', `-2 -2 ${n + 4} ${n + 4}`); el.setAttribute('shape-rendering', 'crispEdges');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', m.map((r, y) => r.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')); p.setAttribute('fill', '#1b2747'); el.replaceChildren(p);
+}
+
+const SAY = {
+  open: (c) => ['The city is open', `${c.name}. Open for ${long(v.for)}.`], opening: () => ['Opening the city', 'This takes a few seconds.'], updating: () => ['Getting the newest version', 'The city opens again in a moment. Players are waiting.'], closing: () => ['Closing the city', 'Everything is being saved.'],
+  closed: () => ['The city is closed', 'Nobody can join until you open it. Everything is saved.'], elsewhere: () => ['The city is open in another window', 'It is still in the old black window. Move it here to get the buttons. Players wait a few seconds.'],
+  plan: (c) => [c.plan.in - (Date.now() - got) > 500 ? `Restarting in ${clock(c.plan.in - (Date.now() - got))}` : 'Restarting', c.plan.words ? `Players see: ${c.plan.words}` : 'Players see the same countdown.'], lost: () => (gone ? ['This window is old', 'There is a newer one. You can close this one.'] : ['This window lost its connection', 'Double-click Empire Climb on your desktop to get it back.']), wait: () => ['One moment', ''],
+};
+const SHOWS = { open: ['closed'], move: ['elsewhere'], callOff: ['plan'], play: ['open', 'plan'], board: ['open', 'plan'], restart: ['open'], close: ['open', 'plan'], safe: ['open', 'plan'] };
+function draw() {
+  const lost = gone || misses > 3; const c = v?.city; const phase = lost ? 'lost' : !v ? 'wait' : v.phase === 'open' && c.plan ? 'plan' : v.phase; const [title, sub] = SAY[phase](c); text($('title'), title); text($('sub'), sub); $('top').dataset.phase = phase; for (const k in SHOWS) $(k).hidden = !SHOWS[k].includes(phase); document.title = { open: 'Empire Climb is open', closed: 'Empire Climb is closed' }[phase] || 'Empire Climb'; document.querySelector('main').inert = lost; if (!v || lost) return;
+  $('oops').hidden = !v.problem; if (v.problem) { text($('oopsTitle'), v.phase === 'elsewhere' ? 'That did not work' : v.phase === 'closed' ? 'The city stopped because something went wrong' : 'The city stopped because something went wrong, and was opened again'); text($('oopsText'), v.problem); }
+  for (const e of document.querySelectorAll('#invite .inv')) e.hidden = !c; $('noInvite').hidden = !!c; if (c) { code(c.link); text($('link'), c.link); text($('inviteText'), c.wifi ? 'Anybody on your home Wi-Fi can scan this or open the link.' : 'This computer is not on a home network, so only this computer can join.'); }
+  const l = c?.people || []; list($('people'), l); text($('howMany'), l.length ? String(l.length) : ''); $('nobody').hidden = !!l.length; text($('nobody'), c ? `Nobody is playing right now. ${people(c.total)} ${c.total === 1 ? 'lives' : 'live'} here.` : 'The city is closed.');
+  for (const k in v.set) $(`set-${k}`).checked = v.set[k]; $('copiesNote').hidden = !(copiesTouched && c);
+  const n = v.news; const how = c?.how === 'back' ? 'The newest version did not start, so the city went back to the one before it.' : c?.how === 'failed' ? 'The newest version could not be fetched, so the city has the one before it.' : null;
+  text($('newsText'), n.busy ? 'Looking for updates...' : n.list.length ? `${how ? `${how} ` : ''}${some(n.list.length, 'update')} ready:` : how || (n.failed ? 'GitHub could not be reached, so there may be something newer.' : n.ago === null ? 'Not checked yet.' : `You have the newest version. Checked ${n.ago < 6e4 ? 'just now' : `${long(n.ago)} ago`}.`));
+  list($('news'), n.list); $('look').disabled = n.busy; $('update').hidden = !n.list.length || !['open', 'closed'].includes(phase); text($('update'), phase === 'closed' ? 'Update and open' : 'Update and restart'); if (low) $('lines').scrollTop = $('lines').scrollHeight;
+}
+
+// ---- buttons ----
+let copiesTouched = false; const yes = {}; const sure = (id, fn) => { yes[id] = fn; $(id).showModal(); };
+for (const d of document.querySelectorAll('dialog')) { d.querySelector('[data-no]').onclick = () => d.close(); d.querySelector('[data-yes]').onclick = () => { d.close(); yes[d.id](); }; d.onclick = (e) => { if (e.target === d) { const b = d.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) d.close(); } }; }
+const press = (id, fn) => { const b = $(id); b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } }; };
+for (const k of ['open', 'move', 'play', 'board']) press(k, () => tell(k)); press('callOff', () => tell('restartOff')); press('look', async () => { if (await tell('look') && !v.news.list.length) toast('You have the newest version.'); });
+$('close').onclick = () => { const l = v.city?.people || []; text($('closeText'), l.length ? `${names(l)} ${l.length === 1 ? 'is' : 'are'} playing right now and will be sent out. Everything is saved.` : 'Nobody is playing right now. Everything is saved.'); sure('dlgClose', () => tell('close')); };
+const restart = () => { const l = v.city?.people || []; $('warn').hidden = !l.length; document.querySelector(`[name=secs][value="${l.length ? 30 : 0}"]`).checked = true; sure('dlgRestart', () => tell('restart', Number(document.querySelector('[name=secs]:checked').value), $('words').value)); };
+$('restart').onclick = restart; press('update', async () => { if (v.phase === 'closed') await tell('update'); else restart(); });
+$('words').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('dlgRestart').querySelector('[data-yes]').click(); } };
+$('password').onclick = () => sure('dlgPassword', async () => { if (await tell('password')) toast(v.city ? 'Done. Press Dashboard to choose a new one.' : 'Done. Open the city, then press Dashboard to choose a new one.'); });
+for (const k of ['auto', 'again', 'copies']) $(`set-${k}`).onchange = (e) => { if (k === 'copies') copiesTouched = e.target.checked; tell('set', k, e.target.checked); };
+const copy = (what, done) => navigator.clipboard.writeText(what).then(() => toast(done), () => toast('Copying did not work. Select the text and copy it yourself.', true));
+$('copy').onclick = () => copy($('link').textContent, 'Link copied.'); $('copyLines').onclick = () => copy(all.map((l) => `${new Date(l.at).toLocaleTimeString()}  ${l.text}`).join('\n'), 'Copied.');
+
+(async () => { for (;;) { if (gone) return; await tell(); await new Promise((ok) => { setTimeout(ok, 1000); }); } })(); setInterval(() => { if (v?.city?.plan) draw(); }, 250);

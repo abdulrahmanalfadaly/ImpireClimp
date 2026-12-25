@@ -22,11 +22,19 @@ The game runs from its own small server in `server/`. It needs [Node](https://no
 1. Run `node server/start.js` in this folder. It prints a link with the city's invite code.
 2. Open the link and make a character. Anyone with the link can move in.
 
-To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It shows two links: one for everybody to join with, you included, and one for your dashboard. Press Enter in that window to stop.
+To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It opens the server window.
+
+### The server window
+
+A small window with buttons to open, restart and close the city, open the game or the dashboard, and copy the link. It also shows a code that phones can scan, who is playing, which updates are ready and what happened.
+
+The city runs in the background, not in that window. Closing the window closes nothing, and double-clicking the start file brings it back. Only **Close the city** closes the city, and it asks first. After a crash the city opens again by itself, which can be switched off there.
+
+`node server/window.js` opens the same window. Only this computer can reach it, at `http://127.0.0.1:8099`. Its settings are in `server/data/window.json`.
 
 ### Updating while people are playing
 
-On the dashboard, open **Settings** and press **Update and restart**. Players see a countdown, then a waiting screen, and go back in by themselves. While the city is closed it gets the newest version from GitHub with `git pull --ff-only`, then it opens again in the same window. If a new version does not start, it goes back to the one before. Closing the city with Enter shows players that it is closed instead of an error.
+On the dashboard, open **Settings** and press **Update and restart**. Players see a countdown, then a waiting screen, and go back in by themselves. While the city is closed it gets the newest version from GitHub with `git pull --ff-only`, then it opens again. If a new version does not start, it goes back to the one before. The server window has the same button. Closing the city shows players that it is closed instead of an error.
 
 `node server/restart.js` does the same from this computer, without the dashboard. `node server/restart.js 60 "Words"` sets the countdown and the words for players, and `node server/restart.js off` calls it off. It only works for a city that was opened with the start file.
 
@@ -60,6 +68,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `public_html/play-online/js/net/rules.js`: the rules that the game and the server share, such as wages, tips and how pets grow
 - `public_html/play-online/js/net/`: the rest of the code for playing together
 - `server/start.js`: starts the server, and starts it again for an update
+- `server/window.js` and `server/window/`: the server window and its page
 - `server/city.js`: the city itself. The server decides everything, so nobody can cheat from their browser.
 - `server/control.js`: every control of the dashboard, and who may use it
 - `server/dashboard.js`: signing in to the dashboard

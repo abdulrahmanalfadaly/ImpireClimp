@@ -1,5 +1,5 @@
 @echo off
-rem Double-click this to play with people on your home Wi-Fi. Press Enter in this window to stop.
+rem Double-click this for the server window. Its buttons open, restart and close the city.       
 title Empire Climb city
 cd /d "%~dp0"
 where node >nul 2>nul
@@ -8,7 +8,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node server\start.js  --lan --enter
-echo.
-echo The city is closed. Nobody can join until you start it again.
-pause
+node server\window.js              
+if errorlevel 1 pause
