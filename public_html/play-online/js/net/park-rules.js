@@ -3,11 +3,11 @@ import { ITEMS, RIDES } from '../data.js';
 import { FURNITURE, STYLE, PETS } from '../content.js';
 import { thingValue, itemName, valueOf, petStage, petValue, petTitle } from './rules.js';
 
-export const PARK = { x0: 119, z0: -57.4, x1: 161, z1: -8 };
-export const SPOT = { karts: [123, 8.6], floor: [147, -10.6], quiz: [127, -42.4], prizes: [126, -14.6], wheel: [147, -35.6] };
+export const PARK = { x0: 95, z0: -37.4, x1: 138, z1: -8 };
+export const SPOT = { karts: [99, 8.6], floor: [129, -8.6], quiz: [102, -23.2], prizes: [113.5, -14.6], wheel: [118, -23.4] };
 
 // ---- karts ----
-export const TRACK = { x: 140, z: 20.4, rx: 16.6, rz: 7.8, half: 2.7 };
+export const TRACK = { x: 116, z: 20.4, rx: 16.6, rz: 7.8, half: 2.7 };
 export const LAPS = 5; export const GATES = 8; export const RACE_MAX = 8;
 export const RACE_WAIT = 20; export const RACE_TIME = 110; // seconds
 export const START = -Math.PI / 2;
@@ -19,7 +19,7 @@ export const gridSpot = (i) => trackAt(START - 0.09 - Math.floor(i / 2) * 0.13, 
 export const BOOSTS = [[0.55, -1.3], [2.3, 1.3], [3.9, -1.3], [5.5, 1.3]]; // angle after the start, and which side
 
 // ---- the colour floor ----
-export const FLOOR = { x: 147, z: -20.6, n: 7, s: 2 };
+export const FLOOR = { x: 129, z: -17, n: 7, s: 2 };
 export const FLOOR_COLORS = [['Red', '#ff5d47'], ['Blue', '#2e9bff'], ['Green', '#22c58b'], ['Yellow', '#ffc83d'], ['Purple', '#8b5cf6'], ['Pink', '#ff8fc0']];
 export const FLOOR_WAIT = 15; export const pickTime = (round) => Math.max(1.7, 5 - round * 0.32); export const DROP_TIME = 1.7;
 export const onFloor = (x, z, m = 0) => Math.max(Math.abs(x - FLOOR.x), Math.abs(z - FLOOR.z)) <= (FLOOR.n * FLOOR.s) / 2 + m;

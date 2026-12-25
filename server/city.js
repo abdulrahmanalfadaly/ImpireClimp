@@ -21,7 +21,7 @@ const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on M
 const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event', 'museum']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
-const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -18], [-6, -26], [0, -33], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
+const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -16], [-10.5, -23], [30, -26], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
 
 export class City {
   constructor(data, { send = () => {}, drop = () => {}, now = Date.now, events = false } = {}) {

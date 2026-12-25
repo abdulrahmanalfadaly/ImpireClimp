@@ -6,6 +6,7 @@ import { BIZ_ORDER, RIDES } from './data.js';
 import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places2.js';
 import { makePet, posePet } from './pets.js';
 import { PROJECTS } from './content.js';
+import { DOCK } from './net/sea-rules.js';
 import { ROADS, WALKS, GROUND, BOUNDS, Paths, cut, onRoad } from './net/land.js';
 
 const PI = Math.PI;
@@ -17,22 +18,22 @@ export const LOTS = {
   garage: north('garage', -47), scrap: north('scrap', -31), bank: north('bank', -14.8),
   bikes: north('bikes', 14.8), arcade: north('arcade', 30.4), flats: north('flats', 46.4), studio: north('studio', 62.4),
   lemon: { x: -13, z: 14.5, w: 4, d: 2.4 }, coffee: { x: 14, z: 14.5, w: 8.4, d: 3 },
-  tower: { x: 0, z: -45, w: 13, d: 11 },
-  style: south('style', -62), auction: south('auction', -47), depot: south('depot', -31), wash: south('wash', 31), site: south('site', 48), pier: { x: 0, z: 33, w: 4.6, d: 1 },
+  tower: { x: 0, z: -30, w: 13, d: 11 },
+  style: south('style', -60), auction: south('auction', -47), depot: south('depot', -31), wash: south('wash', 31), site: south('site', 48), pier: { x: 0, z: 33, w: 4.6, d: 1 },
   skate: plot('skate', -40, 27.5), stage: plot('stage', 20, 28), garden: plot('garden', 38, 27.5), light: plot('light', 65, 28.5),
 };
 // Where you stand to use a place.
 export const STAND = {
   garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], flats: [46.4, -8], studio: [62.4, -7],
-  lemon: [-13, 18], coffee: [13.3, 18.3], tower: [0, -34],
-  style: [-62, 18.4], auction: [-47, 18.4], depot: [-31, 18.4], wash: [31, 18.4], site: [48, 18.9], pier: [0, 34.5],
+  lemon: [-13, 18], coffee: [13.3, 18.3], tower: [0, -19.4],
+  style: [-60, 18.4], auction: [-47, 18.4], depot: [-31, 18.4], wash: [31, 18.4], site: [48, 18.9], pier: [0, 34.5],
   skate: [-40, 23.6], stage: [20, 24.2], garden: [38, 23.6], light: [61.6, 24.6],
 };
 export const JOB_PLACES = ['depot', 'wash', 'pier', 'auction', 'site'];
 const PLACES_2 = [...JOB_PLACES, 'style'];
 const PLOTS = Object.keys(PROJECTS);
 // Openings between the park buildings, used to find a way round them.
-const GAPS = [-68, -56.5, -38.5, -22, -7.6, 7, 22.5, 39.4, 56];
+const GAPS = [-54, -38.5, -22, -7.6, 7, 22.5, 39.4, 56];
 
 const KEYS = [
   [8, '#57b2ff', '#ffe6c4', '#ffeccb', 2.7, 1.25], [12, '#3b9dff', '#c9ecff', '#fff6e6', 3.0, 1.35], [17, '#4f98f2', '#ffdcA6', '#ffd796', 2.8, 1.2],
@@ -112,14 +113,14 @@ export class World {
     k.box(334, 1, 176, '#a9d98a', 0, -1.12, -57); k.box(334, 1, 26, grass, 0, -1.03, 18); k.box(334, 1, 12, '#ffe2a6', 0, -1.08, 33); k.box(334, 0.5, 6, '#f3cf8d', 0, -0.95, 40, { r: [0.1, 0, 0] });
     const flat = ([x0, z0, x1, z1], color, top) => k.box(x1 - x0, 0.4, z1 - z0, color, (x0 + x1) / 2, top - 0.4, (z0 + z1) / 2);
     ROADS.forEach((r, i) => cut(r, ROADS.slice(0, i)).forEach((q) => flat(q, road, 0))); WALKS.forEach((r) => flat(r, walk, 0.14)); GROUND.forEach(([r, c]) => flat(r, c, 0.1));
-    k.box(56, 1, 5.6, walk, -32, -0.86, -7.8); k.box(82, 1, 5.6, walk, 45, -0.86, -7.8);
-    k.box(4, 1, 27, walk, -6, -0.86, -24); k.box(4, 1, 27, walk, 6, -0.86, -24);
-    k.box(158, 1, 4, walk, 0, -0.86, 7); k.box(28, 1, 15, walk, 0, -0.87, -45);
+    k.box(61, 1, 5.6, walk, -34.5, -0.86, -7.8); k.box(82, 1, 5.6, walk, 45, -0.86, -7.8);
+    k.box(4, 1, 8, walk, -6, -0.86, -14.5); k.box(4, 1, 8, walk, 6, -0.86, -14.5);
+    k.box(146, 1, 4, walk, 6, -0.86, 7);
     for (const [x0, z0, x1, z1] of ROADS.slice(2)) { const along = x1 - x0 > z1 - z0; const len = along ? x1 - x0 : z1 - z0; for (let u = 4; u < len - 4; u += 6) { const x = along ? x0 + u : (x0 + x1) / 2; const z = along ? (z0 + z1) / 2 : z0 + u; if (ROADS.filter(([a, b, c, d]) => x > a - 2 && x < c + 2 && z > b - 2 && z < d + 2).length < 2) k.box(along ? 2.4 : 0.22, 0.02, along ? 0.22 : 2.4, '#ffffff', x, 0.005, z); } }
     // plaza around the fountain
     k.cyl(11, 11, 0.12, '#f0e8da', 0, 0, 18, { seg: 48 }); k.cyl(8.6, 8.6, 0.13, '#e3d6c0', 0, 0, 18, { seg: 48 }); k.box(44, 0.1, 5, '#f0e8da', 0, 0, 18.6);
-    for (let i = 0; i < 64; i++) { const x = -158 + i * 5; if (Math.abs(x) > 6 && Math.abs(Math.abs(x) - 112) > 6) k.box(2.4, 0.02, 0.22, '#ffffff', x, 0.005, 0); }
-    for (let i = 0; i < 6; i++) k.box(0.22, 0.02, 2, '#ffffff', 0, 0.005, -10 - i * 4.4);
+    for (let i = 0; i < 64; i++) { const x = -148 + i * 5; if (x < 138 && Math.abs(x) > 6 && Math.abs(x + 100) > 6 && Math.abs(x - 88) > 6) k.box(2.4, 0.02, 0.22, '#ffffff', x, 0.005, 0); }
+    for (let i = 0; i < 2; i++) k.box(0.22, 0.02, 2, '#ffffff', 0, 0.005, -11 - i * 4);
     for (const x of [-8.4, 8.4]) for (let i = 0; i < 7; i++) k.box(2.6, 0.02, 0.7, '#ffffff', x, 0.006, -4.2 + i * 1.4);
     for (let i = 0; i < 6; i++) k.box(0.7, 0.02, 2.4, '#ffffff', -3.4 + i * 1.36, 0.006, -7.8);
     // fountain
@@ -128,25 +129,19 @@ export class World {
     // trees, lamps, benches
     const tree = (x, z, s = 1, c = '#4fb56a') => { k.cyl(0.18 * s, 0.26 * s, 1.7 * s, '#8a5a33', x, 0, z, { seg: 8 }); k.rock(1.35 * s, c, x, 2.5 * s, z, { detail: 1 }); k.rock(0.95 * s, '#66c97c', x + 0.5 * s, 3.4 * s, z + 0.2, { detail: 1 }); this.rounds.push([x, z, 0.5]); };
     const palm = (x, z) => { for (let i = 0; i < 5; i++) k.cyl(0.2, 0.26, 1.05, i % 2 ? '#a87a4a' : '#966a3d', x + i * i * 0.05, i, z, { seg: 8 }); for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; k.box(2.6, 0.08, 0.62, i % 2 ? '#3fa35b' : '#55bd72', x + 0.9 + Math.cos(a) * 1.2, 4.75, z - Math.sin(a) * 1.2, { r: [0, a, -0.38] }); } this.rounds.push([x, z, 0.5]); };
-    [[-54, 12], [-40.6, 12], [-24.6, 12], [-22.5, 24], [25.5, 21.5], [24.6, 12], [43, 21.5], [42, 12], [55, 21], [66, 12], [-54.5, 23], [-70, 23], [60, 13], [-146, -23.6], [-132, -23.6], [-91, -23.6], [-160.5, -23.6], [-146, -54.4], [-132, -54.6], [-120.5, -54.4], [-91, -54.4], [-80.6, -54.4], [-160.4, -54.4], ...Array.from({ length: 12 }, (_, i) => [-158 + i * 7 + (i > 5 ? 8 : 0), -92 - ((i * 7) % 4) * 5.4]), ...Array.from({ length: 26 }, (_, i) => [-160 + i * 12.6, -128 - ((i * 5) % 3) * 3])].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.18, i % 2 ? '#4fb56a' : '#3fa35b'));
+    [[-66, 27], [-40.6, 12], [-24.6, 12], [-22.5, 24], [25.5, 21.5], [24.6, 12], [43, 21.5], [42, 12], [55, 21], [66, 12], [-52, 22], [60, 13], // by the park
+      [-56, -33], [-44, -32], [-33, -34], [-21, -32], [21, -32], [32, -34], [44, -32], [55, -34], [66, -32], [-60, -14], [74, -14], [77, -28], // behind the shops
+      [-146, -32], [-133, -31], [-120, -32], [-110, -31], [-89, -31], [-78, -32], [-133.5, -99], [-106, -88], [-93, -88], [-79, -99], // Homes
+      ...Array.from({ length: 24 }, (_, i) => [-148 + i * 12.6, -108 - ((i * 5) % 3) * 3])].forEach(([x, z], i) => tree(x, z, 1 + (i % 3) * 0.18, i % 2 ? '#4fb56a' : '#3fa35b'));
     [[-54, 30], [-23, 31], [27.5, 31.5], [55, 30], [-69, 30]].forEach(([x, z]) => palm(x, z));
     this.lamps = [];
-    for (const [x, z] of [[-54, 8.4], [-38, 8.4], [-22, 8.4], [22, 8.4], [38, 8.4], [54, 8.4], [68, 8.4], [-39.7, -9.6], [-22.8, -9.6], [22.4, -9.6], [38.4, -9.6], [54.2, -9.6], [-7.4, -16], [7.4, -16], [-7.4, -30], [7.4, -30], [-9, 24], [9, 24]]) {
+    for (const [x, z] of [[-58, 8.4], [-38, 8.4], [-22, 8.4], [22, 8.4], [38, 8.4], [54, 8.4], [68, 8.4], [-42, -5.7], [-20.4, -5.7], [24.6, -5.7], [41.2, -5.7], [56.8, -5.7], [-9, -23.6], [9, -23.6], [-39.7, -28.4], [38.4, -28.4], [-9, 24], [9, 24]]) {
       k.cyl(0.09, 0.14, 4.2, '#2b3558', x, 0, z, { seg: 8 }); k.box(0.5, 0.6, 0.5, '#2b3558', x, 4.2, z, { round: 0.1 }); k.ball(0.27, '#fff0c2', x, 4.45, z, { g: 'neon', seg: 10, rows: 8 }); this.lamps.push([x, z]); this.rounds.push([x, z, 0.3]);
     }
     for (const [x, z] of [[-6, 24.5], [6, 24.5], [-32, 10.2], [32, 10.2], [50, 10.2]]) { k.box(2.4, 0.14, 0.7, '#c98a4e', x, 0.5, z, { round: 0.05 }); k.box(2.4, 0.6, 0.12, '#c98a4e', x, 0.75, z + 0.35, { r: [0.15, 0, 0] }); for (const s of [-0.9, 0.9]) k.box(0.14, 0.5, 0.6, '#2b3558', x + s, 0, z); }
     for (const [x, c] of [[-20, '#ff5d47'], [-12, '#2e9bff'], [10, '#ffc02e'], [49, '#22c58b']]) { k.cyl(0.06, 0.06, 2.4, '#ffffff', x, 0, 32); for (let i = 0; i < 8; i++) k.add(new THREE.ConeGeometry(1.9, 0.7, 1, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? '#ffffff' : c, { p: [x, 2.6, 32] }); k.box(0.9, 0.08, 2, c, x + 1.6, 0.05, 32); }
-    // hedges fill the gaps between lots
-    for (const [x, w] of [[-39.6, 2.2], [-22.6, 2.2], [22.3, 2.4], [38.6, 2.4], [54, 2.2], [-56, 5], [71, 4]]) k.box(w, 1.5, 1.4, '#4aa862', x, 0, -11.6, { round: 0.3 });
-    // backdrop buildings
-    const cols = ['#e9b48f', '#d9c7a8', '#a9bfd9', '#c98f8f', '#b7cfc0', '#d6d9e6', '#9aa9cf'];
+    // the skyline far behind the city, where nobody can walk
     let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 17; i++) {
-      const x = -72 + i * 9.2; if (Math.abs(x) < 20) continue;
-      const w = 8 + rnd() * 2; const h = 6 + rnd() * 9; const z = -36 - rnd() * 9; k.box(w, h, 9, cols[i % 7], x, 0, z); this.towers.push([x - w / 2, h, z - 4.5, x + w / 2, z + 4.5]); k.box(w + 0.3, 0.4, 9.3, '#ffffff', x, h, z);
-      for (let y = 2; y < h - 2; y += 2.6) for (let j = 0; j < 3; j++) k.window(1.3, 1.3, x - w / 3.2 + (j * w) / 3.2, y, z + 4.5, { frame: false });
-    }
-    for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const x = sd * (19.5 + i * 11); const z = -47 - i * 4; const h = 13 + i * 7; k.box(10, h, 9, cols[(i + 3 + sd) % 7], x, 0, z); this.towers.push([x - 5, h, z - 4.5, x + 5, z + 4.5]); for (let y = 2; y < h - 2; y += 2.6) for (let j = 0; j < 3; j++) k.window(1.4, 1.3, x - 3 + j * 3, y, z + 4.5, { frame: false }); }
     const far = ['#8fa8d6', '#7f98c9', '#9db3dc'];
     for (let i = 0; i < 46; i++) { const x = -190 + i * 8.6 + rnd() * 4; const h = 18 + rnd() * 34 + (Math.abs(x) < 60 ? 10 : 0); const z = -152 - rnd() * 44; const w = 7 + rnd() * 5; k.box(w, h, 8, far[i % 3], x, 0, z); for (let y = 4; y < h - 2; y += 4.4) k.box(w * 0.74, 1.1, 0.1, '#ffffff', x, y, z + 4.05, { g: rnd() < 0.5 ? 'winA' : 'winB' }); if (i % 5 === 0) k.cyl(0.1, 0.4, 9, far[0], x, h, z, { seg: 6 }); }
     this.static = k.build();
@@ -164,9 +159,8 @@ export class World {
     pools.frustumCulled = false;
     this.scene.add(pools);
 
-    // solid ground the player cannot walk through
-    for (const s of [-1, 1]) for (const [a, b, z1, z0] of [[8.2, 76.5, FRONT, -36], [14.5, 76.5, -36, -56]]) this.blocks.push(s < 0 ? [-b, z1, -a, z0] : [a, z1, b, z0]);
-    for (const id of ['lemon', 'coffee', 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2 - 0.3, l.z + l.d / 2 + 0.2, l.x + l.w / 2 + 0.3, l.z - l.d / 2 - 0.2]); }
+    // Every building is solid by itself, so you can walk through all the gaps between them.
+    for (const id of ['garage', 'scrap', 'bank', ...BIZ_ORDER, 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2]); }
   }
 
   sea() {
@@ -289,7 +283,7 @@ export class World {
   groundY(x, z) { if (this.isSea?.(x, z)) return -0.62 + Math.sin(this.t * 1.7 + x * 0.3) * 0.06; for (const p of this.pads) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y(this.t); return onRoad(x, z) ? 0 : 0.14; }
   // Corner points for walking somewhere without bumping into anything.
   route(x, z, from = this.player.root.position) {
-    const out = []; let { x: cx, z: cz } = from; const isle = (a, b) => Math.hypot(a + 52, b - 100) < 24; if (isle(cx, cz)) return isle(x, z) ? [V3(x, 0, z)] : []; const dock = (a, b) => b > 33 && Math.abs(a - 94) < 8; if (dock(cx, cz) || dock(x, z)) { const to = V3(Math.max(92.6, Math.min(95.4, x)), 0, z); if (dock(cx, cz) && dock(x, z)) return [to]; if (dock(cx, cz)) return [V3(94, 0, 30.4), ...this.route.call(this, x, z, { x: 94, z: 30.4 })]; return [...this.route(94, 30.4, from), to]; } if (isle(x, z)) return this.route(94, 30.4, from); const pier = (v) => v > 33; if (pier(cz) && pier(z)) return [V3(x, 0, z)]; if (pier(cz)) { out.push(V3(0, 0, 31)); cx = 0; cz = 31; } const [tx, tz] = pier(z) ? [0, 31] : [x, z];
+    const out = []; let { x: cx, z: cz } = from; const isle = (a, b) => Math.hypot(a + 52, b - 100) < 24; if (isle(cx, cz)) return isle(x, z) ? [V3(x, 0, z)] : []; const dock = (a, b) => b > 33 && Math.abs(a - DOCK.x) < 8; if (dock(cx, cz) || dock(x, z)) { const to = V3(Math.max(DOCK.x - 1.4, Math.min(DOCK.x + 1.4, x)), 0, z); if (dock(cx, cz) && dock(x, z)) return [to]; if (dock(cx, cz)) return [V3(DOCK.x, 0, 30.4), ...this.route.call(this, x, z, { x: DOCK.x, z: 30.4 })]; return [...this.route(DOCK.x, 30.4, from), to]; } if (isle(x, z)) return this.route(DOCK.x, 30.4, from); const pier = (v) => v > 33; if (pier(cz) && pier(z)) return [V3(x, 0, z)]; if (pier(cz)) { out.push(V3(0, 0, 31)); cx = 0; cz = 31; } const [tx, tz] = pier(z) ? [0, 31] : [x, z];
     this.paths ||= new Paths([...this.blocks, ...(this.more?.blocks || [])], [...this.rounds, ...(this.more?.rounds || [])]); for (const [a, b] of this.paths.find(cx, cz, tx, tz)) out.push(V3(a, 0, b)); if (pier(z)) out.push(V3(0, 0, 32), V3(x, 0, z)); return out;
   }
   walkTo(x, z) { const p = this.player; p.path = this.route(x, z); p.target = p.path.shift() || null; }
@@ -461,7 +455,7 @@ export class World {
       for (const o of this.cars) if (o !== c && block(o.m.position.x, o.m.position.z)) go = (o.m.position.x - m.x) * c.dir < 5.6 ? 0 : Math.min(go, o.s);
       for (const q of this.people) if (block(q.m.position.x, q.m.position.z, 1.7)) go = 0;
       c.s += (go - c.s) * Math.min(1, dt * 4); m.x += c.s * c.dir * dt;
-      if (m.x * c.dir > 176 && !this.cars.some((o) => o !== c && o.dir === c.dir && o.m.position.x * c.dir < -164)) m.x = -174 * c.dir;
+      const end = c.dir > 0 ? 152 : 164; const back = c.dir > 0 ? -162 : 150; if (m.x * c.dir > end && !this.cars.some((o) => o !== c && o.dir === c.dir && Math.abs(o.m.position.x - back) < 10)) m.x = back;
     }
   }
 

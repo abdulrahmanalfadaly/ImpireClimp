@@ -17,7 +17,7 @@ export function odds(id) { const { egg, season } = PETS[id]; const out = []; for
 export function hatch(id, x = Math.random()) { const l = odds(id); for (const [k, c] of l) { x -= c; if (x < 0) return k; } return l[0][0]; }
 // Places a pet likes to visit: where, and how it is said.
 export const WISHES = {
-  fountain: { at: [0, -71.5], name: 'the fountain', say: 'wants to splash in the fountain' }, sea: { at: [0, 34.5], name: 'the pier', say: 'wants to watch the sea' }, wash: { at: [31, 18.4], name: 'the car wash', say: 'wants a good wash' },
-  flowers: { at: [38, 23.6], name: 'the garden plot', say: 'wants to smell the flowers' }, treat: { at: [-62, 18.4], name: 'Threads & Paws', say: 'smells treats at Threads & Paws' }, sniff: { at: [-31, -8.6], name: 'the scrapyard', say: 'wants to sniff around the scrapyard' }, houses: { at: [-97, -6.8], name: 'Homes', say: 'wants to run around in Homes' },
+  fountain: { at: [0, -51.5], name: 'the fountain', say: 'wants to splash in the fountain' }, sea: { at: [0, 34.5], name: 'the pier', say: 'wants to watch the sea' }, wash: { at: [31, 18.4], name: 'the car wash', say: 'wants a good wash' },
+  flowers: { at: [38, 23.6], name: 'the garden plot', say: 'wants to smell the flowers' }, treat: { at: [-60, 18.4], name: 'Threads & Paws', say: 'smells treats at Threads & Paws' }, sniff: { at: [-31, -8.6], name: 'the scrapyard', say: 'wants to sniff around the scrapyard' }, houses: { at: [-85, -6.8], name: 'Homes', say: 'wants to run around in Homes' },
 };
 export const WISH_NEAR = 7; export const WISH_WAIT = 75; // seconds between two wishes

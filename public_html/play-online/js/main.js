@@ -156,7 +156,7 @@ async function boot() {
   me.on('notice', (d) => { sound.play('message'); ui.notice(d); });
   me.on('jump', (d) => { setTimeout(() => { if (world.player) { going = null; jumpTo(d.x, d.z); ui.toast('map', '', 'You were brought here.'); } }, 400); });
   net.on('invite', (m) => { invite.code = m.code; }); net.on('part', (m) => areas.part(m.name, m.data)); net.on('values', (m) => { me.values = useValues(m.values); ui.refresh(); dirty = true; });
-  net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -39)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
+  net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -24)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
   net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });

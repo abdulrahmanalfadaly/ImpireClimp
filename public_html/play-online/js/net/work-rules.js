@@ -1,7 +1,7 @@
 // Work Town: four yards where people do one job together. The rules here run on the server, and the browser asks them what you could do next.
 export const WAIT = 10; export const SHIFT = 100; export const TEAM = 6; // seconds, seconds, people
-const D = -84;
-export const YARDS = { pizza: { x: 56, z: D }, toys: { x: 90, z: D }, fire: { x: 130, z: D }, farm: { x: 151.4, z: D } };
+const D = -64;
+export const YARDS = { pizza: { x: 48.5, z: D }, toys: { x: 71, z: D }, fire: { x: 106, z: D }, farm: { x: 127.4, z: D } };
 export const HALF = [10, 9]; export const BOARD = [0, 10.6]; // where a shift starts, seen from the middle of a yard
 export const boardAt = (job) => [YARDS[job].x + BOARD[0], YARDS[job].z + BOARD[1]];
 export const TOPS = ['cheese', 'pep', 'mush']; export const TOP_NAMES = { cheese: 'Cheese', pep: 'Pepperoni', mush: 'Mushroom' };
