@@ -2,8 +2,8 @@
 import { FISH } from '../content.js';
 import { RIDES } from '../data.js';
 
-export const DOCK = { x: 94, w: 2, z0: 31, z1: 53 }; export const BOATHOUSE = [94, 29.4]; export const ISLE = { x: -52, z: 100, r: 17 }; export const WATER = { x0: -150, x1: 156, z0: 40, z1: 168 };
-export const BERTHS = [[99.5, 48], [88.5, 48], [99.5, 41], [88.5, 41], [94, 58], [104.5, 48]];
+export const DOCK = { x: 88, w: 2, z0: 31, z1: 53 }; export const BOATHOUSE = [88, 29.4]; export const ISLE = { x: -52, z: 100, r: 17 }; export const WATER = { x0: -150, x1: 156, z0: 40, z1: 168 };
+export const BERTHS = [[93.5, 48], [82.5, 48], [93.5, 41], [82.5, 41], [88, 58], [98.5, 48]];
 export const BOATS = Object.keys(RIDES).filter((id) => RIDES[id].sea);
 // What stands on the island: x, z and size.
 export const ROCKS = [[-59, 91, 2.6], [-43, 108, 2], [-64, 104, 1.6], [-47, 92, 0.6], [-56, 108.5, 0.6], [-40.5, 97, 0.6], [-62, 97.5, 0.6], [-50, 113, 0.6], [-52, 99, 1.7]];

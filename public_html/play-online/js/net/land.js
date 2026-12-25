@@ -1,23 +1,23 @@
 // The ground plan of the whole city: streets, pavements, areas, and the way from one place to another. There are no graphics in here.
 // Every rectangle is [x0, z0, x1, z1]. North is towards smaller z.
 export const ROADS = [
-  [-163, -5, 163, 5], [-4, -37.5, 4, -5], [-116, -100, -108, 23], [108, -112, 116, 23], [-163, -68, 163, -60], [-163, -35.5, -116, -28.5], [-108, -35.5, -80, -28.5],
+  [-151, -5, 139, 5], [-4, -17.5, 4, -5], [-104, -78, -96, 23], [84, -92, 92, 23], [-151, -48, 139, -40], [-151, -78, -104, -71], [-96, -78, -68, -71],
 ];
 export const onRoad = (x, z) => ROADS.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
 // Leaves out the parts of rectangle `r` that lie under any of `holes`.
 export function cut(r, holes) {
   let out = [r]; for (const [a, b, c, d] of holes) out = out.flatMap(([x0, z0, x1, z1]) => { if (a >= x1 || c <= x0 || b >= z1 || d <= z0) return [[x0, z0, x1, z1]]; const m0 = Math.max(z0, b); const m1 = Math.min(z1, d); return [[x0, z0, x1, b], [x0, d, x1, z1], [x0, m0, a, m1], [c, m0, x1, m1]].filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01); }); return out;
 }
-const W = 2.6; const PLAZA = [-37, -112, 37, -70.6];
+const W = 2.6; const PLAZA = [-37, -92, 37, -50.6];
 // Pavements run along both sides of the streets outside the old centre, which has its own.
-export const WALKS = [...[[-163, -5, -79, 5], [79, -5, 163, 5], ...ROADS.slice(2)].map(([a, b, c, d]) => [a - W, b - W, c + W, d + W]), [-163, 23, -79, 27], [79, 23, 163, 27], [-14, -58, -8, -36], [8, -58, 14, -36], [-14, -59, 14, -51]].flatMap((r) => cut(r, ROADS));
+export const WALKS = [...[[-151, -5, -67, 5], [79, -5, 139, 5], ...ROADS.slice(2)].map(([a, b, c, d]) => [a - W, b - W, c + W, d + W]), [-151, 23, -67, 27], [70, 23, 139, 27], [-14, -38, 14, -17.5], [-60, -27.5, -14, -24.5], [14, -27.5, 71, -24.5]].flatMap((r) => cut(r, ROADS));
 const solid = [...ROADS, ...WALKS, PLAZA];
 // Lawns and floors of the new areas, with the colour each one has.
-export const GROUND = [[[-163, -125, -79, 23], '#93d877'], [[79, -125, 163, 23], '#93d877'], [[-79, -125, 79, -57.4], '#93d877']].flatMap(([r, c]) => cut(r, solid).map((q) => [q, c]));
+export const GROUND = [[[-151, -105, -67, 23], '#93d877'], [[71, -105, 139, 23], '#93d877'], [[-67, -105, 71, -37.4], '#93d877']].flatMap(([r, c]) => cut(r, solid).map((q) => [q, c]));
 export const SQUARE = PLAZA;
-export const BOUNDS = { x0: -162, x1: 160.5, z0: -124, z1: 33 };
+export const BOUNDS = { x0: -150, x1: 138, z0: -104, z1: 33 };
 // How the phone's map cuts the city up. Each one is what the map shows: x, z, width, height.
-export const VIEWS = { city: ['Downtown', [-78, -56, 154, 108]], square: ['Market Square', [-42, -124, 84, 62]], homes: ['Homes', [-163, -97, 90, 130]], park: ['Fun Park', [105, -60, 60, 96]], work: ['Work Town', [42, -112, 122, 54]], sea: ['Harbor', [-125, 20, 270, 130]] };
+export const VIEWS = { city: ['Downtown', [-67, -40, 140, 92]], square: ['Market Square', [-42, -104, 84, 62]], homes: ['Homes', [-151, -101, 90, 132]], park: ['Fun Park', [81, -40, 60, 76]], work: ['Work Town', [36, -92, 104, 54]], sea: ['Harbor', [-125, 20, 270, 130]] };
 
 // Finds a way on foot. The city is cut into squares, and pavements are liked better than roads.
 export class Paths {

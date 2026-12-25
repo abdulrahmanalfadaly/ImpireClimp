@@ -3,8 +3,8 @@ import { nice } from '../state.js';
 import { JOB_PAY, FURNITURE } from '../content.js';
 
 // Four streets of five houses each. z is the middle of the house; the garden lies in front of it, towards +z.
-const ROWS = [['Climb Street', -18, 450], ['Maple Lane', -48, 300], ['North Street', -81, 300], ['Beach Lane', 13, 900]];
-export const PLOT_X = [-153, -139, -125, -98, -84];
+const ROWS = [['Climb Street', -18, 450], ['Maple Lane', -90.5, 300], ['North Street', -61, 300], ['Beach Lane', 13, 900]];
+export const PLOT_X = [-141, -127, -113, -86, -72];
 export const PLOTS = ROWS.flatMap(([street, z, price], r) => PLOT_X.map((x, i) => ({ id: `h${r}${i}`, no: i + 1, street, x, z, price })));
 export const plotAt = (id) => PLOTS.find((p) => p.id === id);
 export const plotName = (p) => `${p.no} ${p.street}`;

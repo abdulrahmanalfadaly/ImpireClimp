@@ -103,13 +103,15 @@ export class Others {
 }
 
 // ---- the avenue of stands, on the way up to the tower ----
-export const SPOTS = [[-7, -12.8, 1], [7, -12.8, -1], [-7, -20, 1], [7, -20, -1], [-7, -24.5, 1], [7, -24.5, -1], [-7, -34.4, 1], [7, -34.4, -1]];
+export const SPOTS = [[-7, -12.8, 1], [7, -12.8, -1], [-7, -19.4, 1], [7, -19.4, -1], [-11.8, -28, 1], [11.8, -28, -1], [-11.8, -34, 1], [11.8, -34, -1]];
 export class Avenue {
-  constructor(world) { this.w = world; this.slots = SPOTS.map(([x, z, side]) => ({ x, z, side, sig: null, group: null, id: null })); this.spin = []; SPOTS.forEach(([x, z]) => world.rounds.push([x, z, 0.75])); STAND.avenue = [5, -13]; }
+  constructor(world) { this.w = world; this.slots = SPOTS.map(([x, z, side]) => ({ x, z, side, sig: null, group: null, id: null })); this.spin = []; STAND.avenue = [5, -13]; }
   // People in the city now come first, then the ones with the most hearts. Your own is always there.
   set(people, me) {
     const list = people.filter((p) => p.show.length || p.id === me).sort((a, b) => (b.id === me) - (a.id === me) || b.online - a.online || b.hearts - a.hearts || (a.id < b.id ? -1 : 1)).slice(0, SPOTS.length); const keep = new Set(list.map((p) => p.id));
     for (const s of this.slots) if (s.id && !keep.has(s.id)) this.clear(s); for (const p of list) { const s = this.slots.find((q) => q.id === p.id) || this.slots.find((q) => !q.id); s.id = p.id; const sig = JSON.stringify([p.name, p.show.map((i) => [i.uid, i.finish]), p.hearts]); if (s.sig !== sig) { this.clear(s, true); s.sig = sig; this.build(s, p); } }
+    // Only a stand that is really there is in your way.
+    const key = this.slots.map((s) => (s.id ? 1 : 0)).join(''); if (key !== this.key) { this.key = key; this.w.solid('avenue', { rounds: this.slots.filter((s) => s.id).map((s) => [s.x, s.z, 0.75]) }); }
   }
   clear(s, keep) { if (s.group) { free(s.group); s.group = null; } this.spin = this.spin.filter((o) => o.slot !== s); s.sig = null; if (!keep) s.id = null; }
   build(s, p) {

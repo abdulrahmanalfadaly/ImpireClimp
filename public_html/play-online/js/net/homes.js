@@ -32,8 +32,8 @@ export class Homes {
     me.on('rentNew', (d) => { snd.play('coins'); ui.toast('home', `${d.who} moved into your house`, `They pay you ${fmt(d.pay)} every city day.`); }); me.on('rentIn', (d) => ui.toast('coin', '', `${d.who} paid ${fmt(d.pay)} rent.`)); me.on('rentFree', (d) => ui.toast('home', '', `${d.who} moved out of ${d.place}. It is free to rent again.`));
     me.on('rentLate', (d) => { snd.play('no'); ui.toast('home', 'The rent is late', `You need ${fmt(d.pay)}. If it is late again tomorrow, you have to move out.`); }); me.on('rentEnd', (d) => ui.toast('home', d.on ? 'Your rental ends tomorrow' : 'You can stay', d.on ? `The owner of ${d.place} wants the house back.` : `Your rental at ${d.place} goes on.`)); me.on('rentOver', (d) => { snd.play('message'); ui.toast('home', `You moved out of ${d.place}`, `${d.why === 'late' ? 'The rent was late twice. ' : ''}Everything from your garden is in your storage.`); });
     // Two gate signs by the street say where the homes begin.
-    const k = new Kit(); for (const z of [-7, 7]) { for (const s of [-1.5, 1.5]) { k.box(0.4, 3.4, 0.4, '#ffffff', -77.6, 0, z + s, { round: 0.06 }); k.ball(0.28, '#ffc83d', -77.6, 3.6, z + s, { g: 'shiny', seg: 10, rows: 8 }); } k.box(0.3, 1.2, 2.8, '#12a871', -77.6, 2, z, { round: 0.06 }); } const g = k.build();
-    for (const z of [-7, 7]) for (const s of [1, -1]) { const q = sign('HOMES', { w: 2.6, h: 0.95 }); q.position.set(-77.6 + s * 0.17, 2.6, z); q.rotation.y = (s * Math.PI) / 2; g.add(q); } this.world.scene.add(g); this.set(this.data);
+    const k = new Kit(); for (const z of [-7, 7]) { for (const s of [-1.5, 1.5]) { k.box(0.4, 3.4, 0.4, '#ffffff', -65.6, 0, z + s, { round: 0.06 }); k.ball(0.28, '#ffc83d', -65.6, 3.6, z + s, { g: 'shiny', seg: 10, rows: 8 }); } k.box(0.3, 1.2, 2.8, '#12a871', -65.6, 2, z, { round: 0.06 }); } const g = k.build();
+    for (const z of [-7, 7]) for (const s of [1, -1]) { const q = sign('HOMES', { w: 2.6, h: 0.95 }); q.position.set(-65.6 + s * 0.17, 2.6, z); q.rotation.y = (s * Math.PI) / 2; g.add(q); } this.world.scene.add(g); this.set(this.data);
   }
   // Every house that stands there: the ones people live in, and the ones waiting for somebody to rent them.
   house(plot) { return this.all.find((h) => h.plot === plot) || null; }
@@ -42,10 +42,10 @@ export class Homes {
 
   // ---- the street ----
   set(data) {
-    this.data = data; this.all = [...data.list, ...data.lets.map((l) => ({ ...l, id: null, let: l, owner: l.name, name: 'TO RENT', size: 'cabin', garden: [], likes: 0, notes: [] }))]; const blocks = []; const walls = []; const pads = []; const rounds = [-8.5, -5.5, 5.5, 8.5].map((z) => [-77.6, z, 0.25]);
+    this.data = data; this.all = [...data.list, ...data.lets.map((l) => ({ ...l, id: null, let: l, owner: l.name, name: 'TO RENT', size: 'cabin', garden: [], likes: 0, notes: [] }))]; const blocks = []; const walls = []; const pads = []; const rounds = [-8.5, -5.5, 5.5, 8.5].map((z) => [-65.6, z, 0.25]);
     for (const p of PLOTS) {
       const h = this.house(p.id); const sig = h ? JSON.stringify([h.name, h.size, h.wall, h.roof, h.door, h.garden, h.likes]) : null; const old = this.built[p.id]; if ((old?.sig || null) !== sig) this.todo.push(p.id); if (!h) continue;
-      const [w, d] = HOUSE_SIZE[h.size]; blocks.push([p.x - w / 2, p.z + d / 2, p.x + w / 2, p.z - d / 2], [p.x - 6.5, p.z + 10.2, p.x - 6.35, p.z + 3.6], [p.x + 6.35, p.z + 10.2, p.x + 6.5, p.z + 3.6], [p.x - 6.5, p.z + 10.25, p.x - 1.2, p.z + 10.05], [p.x + 1.2, p.z + 10.25, p.x + 6.5, p.z + 10.05]); walls.push([p.x - w / 2, HIGH[h.size], p.z - d / 2, p.x + w / 2, p.z + d / 2]);
+      const [w, d] = HOUSE_SIZE[h.size]; blocks.push([p.x - w / 2, p.z + d / 2, p.x + w / 2, p.z - d / 2]); walls.push([p.x - w / 2, HIGH[h.size], p.z - d / 2, p.x + w / 2, p.z + d / 2]);
       for (const it of h.garden) { const q = gardenSpot(it); const x0 = p.x + q.x - q.a / 2; const z0 = p.z + q.z - q.b / 2; if (it.id in PADS) { if (PADS[it.id]) pads.push({ x0, z0, x1: x0 + q.a, z1: z0 + q.b, y: PADS[it.id] }); } else blocks.push([x0 + 0.15, z0 + q.b - 0.15, x0 + q.a - 0.15, z0 + 0.15]); }
     }
     this.world.solid('homes', { blocks, walls, rounds, pads }); const key = this.free().map((p) => p.id).join(); if (key !== this.freeKey) { this.freeKey = key; this.empty(); } this.balloons(); this.ui.refresh();
@@ -77,7 +77,7 @@ export class Homes {
     let best = null; for (const p of PLOTS) { const h = this.house(p.id); const own = h?.id === this.me.id; if (h && !h.let && Math.abs(x - p.x) < 1.7 && z > p.z + 3.4 && z < p.z + 9.4) return { d: 0, id: `door-${p.id}`, label: own ? 'Go inside' : `Go inside ${esc(h.name)}'s house`, go: () => (own ? this.hooks.home() : this.ui.visit(h.id)) }; const [gx, gz] = gateOf(p); const d = Math.hypot(gx - x, gz - z); if (d < 2.7 && (!best || d < best.d)) best = { d, id: `plot-${p.id}`, label: own ? 'Your house' : h?.let ? (h.by === this.me.id ? 'Your house to rent' : 'A house to rent') : h ? `${esc(h.name)}'s house` : `Look at ${plotName(p)}`, go: () => this.open(p.id) }; } return best;
   }
   hit(ray) { let best = null; for (const id in this.built) { const { g } = this.built[id]; const q = g.visible && ray.intersectObject(g, true)[0]; if (q && (!best || q.distance < best.d)) { const p = plotAt(id); best = q.point.z > p.z + 4.2 && q.point.z < p.z + 9.8 ? { d: q.distance } : { d: q.distance, at: gateOf(p), id: `plot-${id}` }; } } return best; }
-  spot(id) { if (id !== 'homes') return null; const p = this.free().sort((a, b) => a.price - b.price || b.x - a.x)[0]; return p ? [gateOf(p)[0], gateOf(p)[1]] : [-76, -6.8]; }
+  spot(id) { if (id !== 'homes') return null; const p = this.free().sort((a, b) => a.price - b.price || b.x - a.x)[0]; return p ? [gateOf(p)[0], gateOf(p)[1]] : [-64, -6.8]; }
   pins() { return PLOTS.map((p) => { const h = this.house(p.id); return { view: 'homes', id: `plot-${p.id}`, x: p.x, z: p.z + 2, at: gateOf(p), icon: 'home', cls: !h ? 'dim' : h.id === this.me.id ? 'mine' : '', text: h ? (h.let ? 'To rent' : h.name) : '', name: h && !h.let ? `${h.name}'s house` : plotName(p), note: h?.let ? `To rent, ${fmt(h.rent)} a day` : h ? `${HOUSES[h.size].name}, ${plural(h.likes, 'like')}` : `For sale, ${fmt(p.price)}`, more: () => this.open(p.id) }; }); }
 
   // ---- screens ----

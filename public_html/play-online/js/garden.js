@@ -31,7 +31,7 @@ export function buildHouse(k, h) {
 // The fence and the path to the door.
 export function buildYard(k, lawn = '#7ed069') {
   k.box(12.9, 0.1, 6.5, lawn, 0, 0, 6.9); k.box(1.9, 0.05, 6.6, '#f0e3cd', 0, 0.09, 6.9); for (let i = 0; i < 5; i++) k.box(1.5, 0.03, 0.9, '#e0d0b4', 0, 0.13, 4.4 + i * 1.25, { round: 0.01 });
-  const post = (x, z) => { k.box(0.14, 0.95, 0.14, '#ffffff', x, 0, z); }; for (const s of [-1, 1]) { for (let i = 0; i <= 4; i++) post(s * (1.3 + i * 1.28), 10.15); for (let i = 1; i <= 5; i++) post(s * 6.42, 10.15 - i * 1.3); for (const y of [0.34, 0.68]) { k.box(5.1, 0.12, 0.07, '#ffffff', s * 3.86, y, 10.15); k.box(0.07, 0.12, 6.5, '#ffffff', s * 6.42, y, 6.9); } k.box(0.3, 1.2, 0.3, '#ffffff', s * 1.3, 0, 10.15, { round: 0.04 }); k.ball(0.17, GOLD, s * 1.3, 1.32, 10.15, { seg: 8, rows: 6 }); }
+  for (const s of [-1, 1]) { k.box(0.3, 1.2, 0.3, '#ffffff', s * 1.3, 0, 10.15, { round: 0.04 }); k.ball(0.17, GOLD, s * 1.3, 1.32, 10.15, { seg: 8, rows: 6 }); }
 }
 const leaf = (k, r, c, x, y, z) => k.rock(r, c, x, y, z, { detail: 1 });
 export const OUT = {

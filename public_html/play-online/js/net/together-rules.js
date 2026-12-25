@@ -3,7 +3,7 @@
 import { nice } from '../state.js';
 
 // ---- ten stars are hidden every day, in the same places for everybody ----
-export const STAR_SPOTS = [[-150, 24], [-118, 26], [-88, 24], [-66, 26], [-40, 25], [24, 24], [48, 26], [66, 25], [112, 26], [140, 25], [-112, -30], [-79, -30], [-112, -62], [-70, -64], [-160, -96], [-112, -98], [-72, -98], [-40, -70], [0, -72], [40, -72], [-36, -106], [0, -107], [36, -106], [-6, -91], [70, -72], [112, -72], [146, -72], [73, -106], [110, -106], [78, -36], [108, -34], [150, -34], [72, -8], [118, -8], [152, -8], [94, 40], [94, 51], [0, 44], [30, 6.5], [-30, 6.5]];
+export const STAR_SPOTS = [[-138, 24], [-106, 26], [-76, 24], [-62, 26], [-40, 25], [24, 24], [48, 26], [66, 25], [82, 20], [116, 25], [-94.5, -31], [-66, -30], [-100, -44], [-58, -44], [-146, -75], [-100, -82], [-66.5, -75], [-40, -52], [0, -51.5], [40, -52], [-36, -86], [0, -87], [36, -86], [-6, -71], [60, -52], [88, -52], [122, -52], [60.2, -80], [88, -86], [74, -31], [82, -31], [136, -23.6], [72, -8], [94, -8], [121, -8], [88, 40], [88, 51], [0, 44], [30, 6.5], [-30, 6.5]];
 export const STARS = 10;
 export const dayOf = (t) => Math.floor(t / 864e5);
 export function starsOf(day) { let a = (day * 2654435761) >>> 0; const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const l = STAR_SPOTS.map((_, i) => i); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, STARS); }
@@ -11,16 +11,16 @@ export const streakTickets = (n) => 10 + 5 * Math.min(7, Math.max(1, n));
 
 // ---- now and then one place pays more for a while ----
 export const BUSY = {
-  work: { x: 1.5, name: 'Rush hour in Work Town', note: 'Every shift pays half more', at: [73, -72], icon: 'job' },
-  sea: { x: 2, name: 'Golden tide', note: 'Every fish pays double', at: [94, 29.4], icon: 'anchor' },
-  park: { x: 2, name: 'Party in the Fun Park', note: 'Twice as many tickets', at: [73, -36], icon: 'flag' },
+  work: { x: 1.5, name: 'Rush hour in Work Town', note: 'Every shift pays half more', at: [60, -52], icon: 'job' },
+  sea: { x: 2, name: 'Golden tide', note: 'Every fish pays double', at: [88, 29.4], icon: 'anchor' },
+  park: { x: 2, name: 'Party in the Fun Park', note: 'Twice as many tickets', at: [108, -7], icon: 'flag' },
 };
 export const BUSY_TIME = 240;
 
 // ---- one goal for the whole city ----
 export const GOALS_CITY = [
-  { key: 'fish', each: 18, name: (n) => `Catch ${n} fish together`, at: [94, 29.4] }, { key: 'shift', each: 5, name: (n) => `Finish ${n} team shifts`, at: [73, -72] },
-  { key: 'sold', each: 8, name: (n) => `Fix and sell ${n} things`, at: null }, { key: 'star', each: 14, name: (n) => `Find ${n} hidden stars`, at: null }, { key: 'race', each: 4, name: (n) => `Finish ${n} kart races`, at: [73, -36] },
+  { key: 'fish', each: 18, name: (n) => `Catch ${n} fish together`, at: [88, 29.4] }, { key: 'shift', each: 5, name: (n) => `Finish ${n} team shifts`, at: [60, -52] },
+  { key: 'sold', each: 8, name: (n) => `Fix and sell ${n} things`, at: null }, { key: 'star', each: 14, name: (n) => `Find ${n} hidden stars`, at: null }, { key: 'race', each: 4, name: (n) => `Finish ${n} kart races`, at: [99, 8.6] },
 ];
 export const GOAL_TICKETS = 20;
 
