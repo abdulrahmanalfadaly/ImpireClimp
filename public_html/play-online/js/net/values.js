@@ -9,6 +9,8 @@ export const VALUES = {
     console: 225,      // Game console
     drone: 490,        // Drone
     moped: 1380,       // Moped
+    car: 8200,         // Classic car
+    plane: 37000,      // Small plane
   },
   // Rare finishes: how many times the normal value. Buyers at the garage pay by these too.
   finishes: { gold: 3, crystal: 5, galaxy: 9 },

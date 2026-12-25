@@ -136,14 +136,13 @@ export class Game {
     return cents(n + this.stocksValue());
   }
   rankIndex() {
-    const n = Math.max(this.net(), 0);
-    let i = 0;
-    RANKS.forEach((r, k) => { if (n >= r.at) i = k; });
-    return i;
+    return this.rankAt(this.net());
   }
+  // How far this much money gets you. The highest ranks also ask for deeds, and no rank can be skipped.
+  rankAt(n) { let i = 0; while (RANKS[i + 1] && n >= RANKS[i + 1].at && (RANKS[i + 1].deeds || []).every((d) => this.s.deeds?.includes(d))) i++; return i; }
   best() { return this.s.best; }
   // The best rank ever reached. A bad week never sends your clients away.
-  topRank() { let i = 0; RANKS.forEach((r, k) => { if (this.s.best >= r.at) i = k; }); return i; }
+  topRank() { return this.rankAt(this.s.best); }
   has(perk) { return this.s.perks.includes(perk); }
   rank() { return RANKS[this.rankIndex()]; }
   // Event prices scale with how rich you are, so a choice still matters late in the game.

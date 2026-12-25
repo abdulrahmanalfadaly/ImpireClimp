@@ -7,12 +7,13 @@ import {
   cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, inWords, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
   fmt, nice, BIZ, BIZ_ORDER, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
-import { WEATHER, PAINTS, RIDES, RANKS } from '../public_html/play-online/js/data.js';
+import { WEATHER, PAINTS, RIDES } from '../public_html/play-online/js/data.js';
 import { has, pick, rand, no, amt, near, code, hash, tidyCode } from './tools.js';
 import { PARTS } from './parts/index.js';
 import { gate, tidyWords, badName, roleOf, control, view } from './control.js';
 import { parcel } from './parts/square.js';
 import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
+import { helped, helpFor } from '../public_html/play-online/js/net/climb-rules.js';
 import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js';
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
@@ -303,10 +304,9 @@ export class City {
   // ---- everything a person can ask the city to do ----
   act(id, name, args) {
     const r = this.people[id]; if (!r || r.out || !has(ACTIONS, name)) return no('Unknown action'); if (!Array.isArray(args) || args.length > 8) args = [];
-    const shut = gate(this, r, name, args); if (shut) return no(shut); tidyWords(this, r, name, args); r.link(); const rank = r.topRank(); const out = ACTIONS[name](this, r, ...args) ?? {};
+    const shut = gate(this, r, name, args); if (shut) return no(shut); tidyWords(this, r, name, args); r.link(); const out = ACTIONS[name](this, r, ...args) ?? {};
     for (const d of r.checkSteps()) this.send(id, { t: 'fx', type: 'step', data: d });
-    if (r.topRank() > rank) this.news('up', `${r.s.player.name} is now ${/^[AEIOU]/.test(RANKS[r.topRank()].name) ? 'an' : 'a'} ${RANKS[r.topRank()].name}`, r.id);
-    this.dirty = true; if (!QUIET.has(name)) { this.push(r); this.fresh.people = true; } return out;
+    const up = this.climbed(r); this.dirty = true; if (up || !QUIET.has(name)) { this.push(r); this.fresh.people = true; } return out;
   }
 }
 
@@ -378,7 +378,9 @@ const ACTIONS = {
   rate(c, r, id, i) { const k = c.shifts.findIndex((x) => x.id === id && x.boss === r.id); const x = c.shifts[k]; if (!x || ![0, 1, 2].includes(i)) return no('That shift was already rated.'); const o = c.people[x.by]; const tip = tipFor(x.wage, i); if (tip && !r.spend(tip, 'tips')) return no('Tips are paid in cash, and you do not carry enough.'); c.shifts.splice(k, 1); o.link(); if (tip) o.earn(tip, 'tipped'); if (i === 2) o.s.work.great++; c.note({ kind: 'tip', from: r.id, to: o.id, value: tip }); c.send(o.id, { t: 'fx', type: 'rated', data: { name: r.s.player.name, i, tip, shop: x.shop } }); c.push(o); return { tip }; },
   setKeep(c, r, id, n) { if (!mustBoss(c, r, id)) return no('Only the boss can do that.'); c.shops[id].keep = [0, 20, 50].includes(n) ? n : 20; c.fresh.city = true; },
   chip(c, r, id, n) {
-    if (!has(PROJECTS, id)) return no('No such project.'); const p = c.projects[id]; if (p.built) return no('It is already built.'); n = Math.min(amt(n), cents(PROJECTS[id].cost - p.raised), r.own()); if (n < 1) return no('Not enough money of your own.'); r.spend(n, 'city'); p.raised = cents(p.raised + n); p.by[r.id] = cents((p.by[r.id] || 0) + n); r.s.given += n; r.gainXp(Math.min(60, 5 + Math.round((n / PROJECTS[id].cost) * 80))); r.learn('city'); c.checkProjects(); c.fresh.city = true; return { n, built: p.built };
+    if (!has(PROJECTS, id)) return no('No such project.'); const p = c.projects[id]; const late = p.built; if (late && helped(r, id)) return no('You already helped with this one.');
+    // Whoever comes late can still help. That money looks after the place and goes back to the city.
+    n = Math.min(amt(n), late ? cents(helpFor(id) - (p.by[r.id] || 0)) : cents(PROJECTS[id].cost - p.raised), r.own()); if (n < (late ? 0.01 : 1)) return no('Not enough money of your own.'); r.spend(n, 'city'); if (late) c.fund = cents(c.fund + n); else p.raised = cents(p.raised + n); p.by[r.id] = cents((p.by[r.id] || 0) + n); r.s.given += n; r.gainXp(Math.min(60, 5 + Math.round((n / PROJECTS[id].cost) * 80))); r.learn('city'); c.checkProjects(); c.fresh.city = true; return { n, built: p.built };
   },
   // looks, pets, home
   buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough money yet.'); },

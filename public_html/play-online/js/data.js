@@ -11,6 +11,10 @@ export const RANKS = [
   { at: 4000, name: 'Boss', living: 50 },
   { at: 20000, name: 'Mogul', living: 180 },
   { at: 100000, name: 'Empire Builder', living: 600 },
+  // From here on, money is not enough. The deeds are in net/climb-rules.js.
+  { at: 500000, name: 'Tycoon', living: 1500, deeds: ['bosses', 'grown'] },
+  { at: 2000000, name: 'Magnate', living: 4000, deeds: ['villa', 'cup', 'shifts'] },
+  { at: 10000000, name: 'City Legend', living: 10000, deeds: ['projects', 'star', 'rare'] },
 ];
 
 // Your tower gains one floor each time your net worth passes one of these for the first time.
@@ -23,8 +27,10 @@ export const ITEMS = {
   console: { name: 'Game console', ask: [75, 105], parts: 16, value: 225, unlock: 400, part: 'stick', decoys: ['speaker', 'propeller'] },
   drone: { name: 'Drone', ask: [170, 230], parts: 34, value: 490, unlock: 1500, part: 'propeller', decoys: ['bikewheel', 'battery'] },
   moped: { name: 'Moped', ask: [480, 640], parts: 80, value: 1380, unlock: 6000, part: 'battery', decoys: ['wheels', 'stick'] },
+  car: { name: 'Classic car', ask: [3000, 4000], parts: 500, value: 8200, unlock: 120000, part: 'carwheel', decoys: ['bikewheel', 'battery'] },
+  plane: { name: 'Small plane', ask: [14000, 18000], parts: 2200, value: 37000, unlock: 700000, part: 'bigprop', decoys: ['propeller', 'carwheel'] },
 };
-export const PART_NAMES = { wheels: 'Wheels', battery: 'Battery', speaker: 'Speaker', propeller: 'Propeller', bikewheel: 'Bike wheel', stick: 'Joystick' };
+export const PART_NAMES = { wheels: 'Wheels', battery: 'Battery', speaker: 'Speaker', propeller: 'Propeller', bikewheel: 'Bike wheel', stick: 'Joystick', carwheel: 'Car wheel', bigprop: 'Plane propeller' };
 export const CONDITIONS = {
   rough: { name: 'Rough', value: 0.88, parts: 1.8, ask: 0.8, grime: 9 },
   used: { name: 'Used', value: 1, parts: 1, ask: 1, grime: 7 },
@@ -47,31 +53,31 @@ export const BIZ = {
     upgrades: ['Bigger jugs and a new umbrella', 'String lights and a second counter'],
   },
   coffee: {
-    name: 'Coffee Truck', what: 'coffee', cost: 600, base: 155, top: 10, unit: 2, step: 0.5, start: 4, wage: 52, rent: 14,
+    name: 'Coffee Truck', what: 'coffee', cost: 600, base: 124, top: 10, unit: 2, step: 0.5, start: 4, wage: 42, rent: 11,
     weather: { sunny: 1, hot: 0.72, cloudy: 1.1, rain: 1.35 }, boss: 'Theo',
     pitch: 'The opposite of lemonade. Cold, wet days are busy days.',
     upgrades: ['Pastry shelf', 'Second espresso machine'],
   },
   bikes: {
-    name: 'Wheel House', what: 'repair', cost: 2000, base: 92, top: 60, unit: 15, step: 2.5, start: 25, wage: 165, rent: 45,
+    name: 'Wheel House', what: 'repair', cost: 2000, base: 55, top: 60, unit: 15, step: 2.5, start: 25, wage: 99, rent: 27,
     weather: { sunny: 1.1, hot: 1, cloudy: 1, rain: 0.7 }, boss: 'Ines',
     pitch: 'Your fixing skills, turned into a real shop that works without you.',
     upgrades: ['Test track out front', 'Custom paint booth'],
   },
   arcade: {
-    name: 'Neon Arcade', what: 'day pass', cost: 6000, base: 300, top: 40, unit: 5, step: 2.5, start: 15, wage: 480, rent: 120,
+    name: 'Neon Arcade', what: 'day pass', cost: 6000, base: 135, top: 40, unit: 5, step: 2.5, start: 15, wage: 216, rent: 54,
     weather: { sunny: 0.95, hot: 0.95, cloudy: 1.05, rain: 1.4 }, boss: 'Kofi',
     pitch: 'Everyone runs inside when it rains.',
     upgrades: ['VR room', 'Weekly tournaments'],
   },
   flats: {
-    name: 'Sunset Flats', what: 'night', cost: 18000, base: 80, top: 400, unit: 40, step: 10, start: 140, wage: 1300, rent: 380,
+    name: 'Sunset Flats', what: 'night', cost: 18000, base: 28, top: 400, unit: 40, step: 10, start: 140, wage: 455, rent: 133,
     weather: { sunny: 1, hot: 1, cloudy: 1, rain: 1 }, boss: 'Marisol',
     pitch: 'Property. Steady money, whatever the weather does.',
     upgrades: ['Rooftop garden', 'New lifts and balconies'],
   },
   studio: {
-    name: 'Skyline Studio', what: 'ticket', cost: 55000, base: 370, top: 300, unit: 50, step: 5, start: 100, wage: 3800, rent: 1100,
+    name: 'Skyline Studio', what: 'ticket', cost: 55000, base: 104, top: 300, unit: 50, step: 5, start: 100, wage: 1064, rent: 308,
     weather: { sunny: 1, hot: 0.95, cloudy: 1, rain: 1 }, boss: 'Jun',
     pitch: 'Live shows, streams and big nights. The top of the climb.',
     upgrades: ['Giant LED stage', 'World tour partners'],

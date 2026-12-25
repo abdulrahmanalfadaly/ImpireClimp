@@ -374,7 +374,8 @@ export class World {
   update(dt, move, frozen, target) {
     this.t += dt;
     const t = this.t; const s = this.g.s;
-    this.light(s.minute / 60, dt);
+    // During a city party it is evening for a while, whatever the clock says.
+    this.eve = Math.max(0, Math.min(1, (this.eve || 0) + (this.late ? dt : -dt) / 3)); const h = s.minute / 60; this.light(h + Math.max(0, 20.6 - h) * smooth(0, 1, this.eve), dt);
     this.movePlayer(dt, move, frozen);
     this.clouds.children.forEach((c, i) => { c.position.x += dt * (0.8 + (i % 3) * 0.3); if (c.position.x > 210) c.position.x = -210; });
     this.boat.position.x += dt * 1.6; if (this.boat.position.x > 120) this.boat.position.x = -120; this.boat.position.y = -0.6 + Math.sin(t * 1.4) * 0.15; this.boat.rotation.z = Math.sin(t * 1.1) * 0.06;

@@ -8,6 +8,16 @@ const pill = (w, l, r) => { const s = new THREE.Shape(); const a = w / 2; const 
 
 // ---------- the parts that go missing ----------
 const PART = {
+  // One wheel of the car, with a whitewall tyre and a chrome hubcap. It faces to the right.
+  carwheel(k) {
+    k.add(loft([[-0.13, 0.25, 0.25], [-0.1, 0.31, 0.31], [0.1, 0.31, 0.31], [0.13, 0.25, 0.25]], { seg: 28, steps: 1 }), '#22242e', { r: SIDE }); ring(24, (a) => k.box(0.2, 0.018, 0.03, '#14151d', 0, -0.009 + Math.cos(a) * 0.31, Math.sin(a) * 0.31, { r: [a, 0, 0] }));
+    for (const s of [-1, 1]) { k.torus(0.225, 0.03, '#fff6e6', s * 0.112, 0, 0, { r: [0, PI / 2, 0], seg: 28, rows: 6, s: [1, 1, 0.5] }); k.cyl(0.2, 0.2, 0.03, STEEL, s * 0.115, -0.015, 0, { r: SIDE, seg: 24, ...S }); k.ball(0.12, '#eef2f8', s * 0.125, 0, 0, { s: [0.45, 1, 1], seg: 18, rows: 10, ...S }); ring(8, (a) => k.ball(0.016, DARK, s * 0.132, Math.cos(a) * 0.16, Math.sin(a) * 0.16, { seg: 6, rows: 5 })); }
+  },
+  // The wooden propeller of the plane, with its nose cone.
+  bigprop(k) {
+    for (const s of [0, PI]) { k.add(loft([[0.04, 0.05, 0.03], [0.18, 0.085, 0.025], [0.42, 0.1, 0.018], [0.66, 0.08, 0.013], [0.76, 0.035, 0.008]], { seg: 12 }), '#a8642f', { r: [0, 0.3, s], ...S }); k.add(loft([[0.62, 0.088, 0.017], [0.7, 0.07, 0.014], [0.765, 0.036, 0.01]], { seg: 12 }), GOLD, { r: [0, 0.3, s], ...S }); }
+    k.cyl(0.11, 0.11, 0.07, STEEL, 0, -0.035, -0.02, { r: FRONT, seg: 20, ...S }); k.add(loft([[0, 0.12, 0.12], [0.08, 0.105, 0.105], [0.17, 0.06, 0.06], [0.21, 0.012, 0.012]], { seg: 20 }), '#ff5d47', { r: FRONT, ...S });
+  },
   // Two wheels on their axle, for the skateboard.
   wheels(k) {
     k.box(0.34, 0.05, 0.42, '#59617c', 0, 0.145, 0, { round: 0.02 }); k.add(loft([[-0.42, 0.045, 0.05], [-0.25, 0.075, 0.075], [0, 0.1, 0.12], [0.25, 0.075, 0.075], [0.42, 0.045, 0.05]], { seg: 12 }), STEEL, { p: [0, 0.01, 0], r: SIDE, ...S }); k.cyl(0.075, 0.075, 0.09, '#ff8a1f', 0, 0.05, -0.03, { seg: 14 }); k.cyl(0.03, 0.03, 1.02, STEEL, 0, -0.51, 0, { r: SIDE, seg: 8 });
@@ -144,8 +154,56 @@ const ITEM = {
     for (const s of [-1, 1]) { k.add(tube([[s * 0.285, 0.33, -0.35], [s * 0.315, 0.35, -0.8], [s * 0.25, 0.36, -1.2]], 0.014, { seg: 10, sides: 5 }), STEEL, S); for (let i = 0; i < 4; i++) k.box(0.012, 0.09, 0.025, DARK, s * 0.302, 0.17, -0.62 - i * 0.06, { r: [0.3, 0, 0] }); } k.add(loft([[-0.42, 0.05, 0.05], [-0.38, 0.08, 0.075], [0.1, 0.075, 0.07], [0.22, 0.035, 0.035], [0.5, 0.03, 0.03]], { seg: 14 }), STEEL, { p: [0.25, -0.33, -1.0], r: [PI / 2 - 0.1, 0, 0], ...S }); k.cyl(0.035, 0.035, 0.03, DARK, 0.25, -0.31, -1.42, { r: FRONT, seg: 10 }); k.add(tube([[-0.18, -0.08, -0.1], [-0.36, -0.68, -0.2]], 0.022, { seg: 1, sides: 6 }), '#59617c');
     k.box(0.4, 0.05, 0.3, '#14151d', 0, 0.045, 0.2, { round: 0.02 });
   },
+  // A little round car from long ago.
+  car(p, k) {
+    const lay = { r: FRONT }; const W = '#ffffff';
+    p.add(loft([[-1.53, 0.3, 0.08, 0, 0.0], [-1.47, 0.52, 0.2, 0, -0.02], [-1.22, 0.65, 0.31, 0, -0.05], [-0.6, 0.71, 0.33, 0, -0.04], [0, 0.72, 0.32, 0, -0.03], [0.6, 0.7, 0.33, 0, -0.04], [1.1, 0.62, 0.32, 0, -0.03], [1.38, 0.5, 0.25, 0, 0.0], [1.48, 0.32, 0.12, 0, 0.02]], { seg: 32, n: 2.9 }), W, lay);
+    k.add(loft([[0.2, 0.67, 0.98, 0, -0.34], [0.45, 0.62, 0.86, 0, -0.35], [0.7, 0.55, 0.72, 0, -0.37], [0.82, 0.5, 0.6, 0, -0.38]], { seg: 32, n: 3.6 }), '#22384d', S);
+    p.add(loft([[0.72, 0.565, 0.735, 0, -0.37], [0.8, 0.555, 0.71, 0, -0.375], [0.87, 0.46, 0.58, 0, -0.38], [0.9, 0.26, 0.34, 0, -0.38], [0.905, 0.05, 0.05, 0, -0.38]], { seg: 32, n: 3.4 }), W);
+    for (const s of [-1, 1]) {
+      p.add(tube([[s * 0.56, 0.25, 0.5], [s * 0.515, 0.5, 0.38], [s * 0.465, 0.76, 0.22]], 0.042, { seg: 6, sides: 8 }), W); p.add(tube([[s * 0.54, 0.22, -1.12], [s * 0.5, 0.5, -1.02], [s * 0.44, 0.76, -0.9]], 0.07, { seg: 6, sides: 8 }), W); p.add(tube([[s * 0.675, 0.25, -0.38], [s * 0.625, 0.5, -0.38], [s * 0.565, 0.76, -0.38]], 0.032, { seg: 6, sides: 8 }), W);
+      // Mudguards, running board, chrome strip, door lines and handle.
+      for (const z of [-0.95, 0.95]) p.add(loft([[-0.4, 0.05, 0.02], [-0.33, 0.13, 0.05], [0, 0.15, 0.07], [0.33, 0.13, 0.05], [0.4, 0.05, 0.02]].map(([u, a, b]) => [u, a, b, 0, -Math.cos(u * 3.4) * 0.3 - 0.06]), { seg: 14, steps: 4 }), W, { p: [s * 0.62, -0.34, z], ...lay });
+      k.box(0.14, 0.05, 1.05, DARK, s * 0.68, -0.33, 0, { round: 0.02 }); k.add(tube([[s * 0.5, 0.14, 1.28], [s * 0.655, 0.15, 0.9], [s * 0.722, 0.15, 0], [s * 0.69, 0.15, -0.8], [s * 0.5, 0.14, -1.42]], 0.014, { seg: 24, sides: 5 }), STEEL, S);
+      for (const [z, x] of [[0.42, 0.712], [-0.42, 0.722]]) k.box(0.012, 0.42, 0.014, '#30343f', s * x, -0.22, z); k.box(0.03, 0.03, 0.15, STEEL, s * 0.725, 0.08, -0.3, { round: 0.01, ...S });
+      k.add(tube([[s * 0.62, 0.28, 0.46], [s * 0.76, 0.36, 0.46]], 0.014, { seg: 1, sides: 6 }), STEEL, S); k.ball(0.075, STEEL, s * 0.79, 0.39, 0.46, { s: [1, 1, 0.5], seg: 14, rows: 9, ...S }); k.cyl(0.06, 0.06, 0.01, '#cfe8f5', s * 0.79, 0.385, 0.42, { r: FRONT, seg: 16, ...S });
+      // Eyes at the front, small red lights at the back.
+      k.torus(0.13, 0.026, STEEL, s * 0.42, 0.1, 1.4, { r: [-0.12, s * 0.2, 0], seg: 26, rows: 7, ...S }); k.ball(0.125, '#fff6c9', s * 0.42, 0.1, 1.4, { s: [1, 1, 0.5], r: [-0.12, s * 0.2, 0], seg: 18, rows: 10, ...N }); k.ball(0.042, '#ff8a1f', s * 0.44, -0.09, 1.42, { seg: 10, rows: 7, ...N }); k.ball(0.07, '#ff3b30', s * 0.45, 0.06, -1.44, { s: [1, 1.4, 0.5], seg: 12, rows: 8, ...N });
+      for (const z of [-1, 1]) k.box(0.05, 0.12, 0.06, STEEL, s * 0.3, -0.24, z > 0 ? 1.52 : -1.56, { round: 0.02, ...S });
+      k.add(tube([[s * 0.25, -0.3, -1.2], [s * 0.25, -0.31, -1.58]], 0.035, { seg: 1, sides: 9 }), STEEL, S); k.add(tube([[s * 0.1, 0.265, 0.62], [s * 0.34, 0.46, 0.47]], 0.01, { seg: 1, sides: 5 }), DARK);
+    }
+    // Bumpers, grille, badge, bonnet line, plates and what lies on the roof.
+    k.add(tube([[-0.64, -0.18, 1.2], [-0.5, -0.18, 1.45], [0, -0.18, 1.56], [0.5, -0.18, 1.45], [0.64, -0.18, 1.2]], 0.04, { seg: 24, sides: 8 }), STEEL, S); k.add(tube([[-0.62, -0.18, -1.28], [-0.5, -0.18, -1.52], [0, -0.18, -1.6], [0.5, -0.18, -1.52], [0.62, -0.18, -1.28]], 0.04, { seg: 24, sides: 8 }), STEEL, S);
+    for (let i = 0; i < 4; i++) k.box(0.36 - i * 0.04, 0.016, 0.03, STEEL, 0, 0.0 - i * 0.045, 1.475 - i * 0.004, S); k.cyl(0.055, 0.055, 0.03, GOLD, 0, 0.14, 1.44, { r: [PI / 2 - 0.5, 0, 0], seg: 18, ...S });
+    k.box(0.32, 0.12, 0.02, '#ffffff', 0, -0.17, -1.655, { round: 0.008 }); k.box(0.3, 0.1, 0.02, '#ffffff', 0, -0.2, 1.61, { round: 0.008 }); for (let i = 0; i < 4; i++) { k.box(0.03, 0.05, 0.01, NAVY, -0.09 + i * 0.06, -0.175, 1.622); k.box(0.03, 0.05, 0.01, NAVY, -0.09 + i * 0.06, -0.14, -1.667); }
+    for (const z of [-0.12, -0.64]) { k.add(tube([[-0.47, 0.86, z], [-0.45, 0.97, z], [0.45, 0.97, z], [0.47, 0.86, z]], 0.018, { seg: 14, sides: 6 }), STEEL, S); } for (let i = 0; i < 4; i++) k.box(0.05, 0.022, 0.8, '#c98a4e', -0.33 + i * 0.22, 0.98, -0.38, { round: 0.008 });
+    k.box(0.62, 0.22, 0.42, '#8a4b2a', -0.02, 1.0, -0.42, { round: 0.045, seg: 2 }); for (const x of [-0.2, 0.16]) k.box(0.05, 0.235, 0.435, '#5a2f1a', x, 0.996, -0.42, { round: 0.015 }); k.box(0.16, 0.035, 0.03, GOLD, -0.02, 1.1, -0.2, { round: 0.01, ...S });
+    k.box(0.95, 0.06, 2.3, DARK, 0, -0.4, 0, { round: 0.03 }); for (const [x, z] of [[-0.62, 0.95], [-0.62, -0.95], [0.62, -0.95]]) k.put([x, -0.35, z], PART.carwheel);
+  },
+  // A small plane with two pairs of wings.
+  plane(p, k) {
+    const lay = { r: FRONT }; const W = '#ffffff';
+    p.add(loft([[-1.6, 0.03, 0.06, 0, -0.16], [-1.3, 0.09, 0.12, 0, -0.13], [-0.7, 0.2, 0.22, 0, -0.06], [-0.1, 0.28, 0.3, 0, -0.03], [0.5, 0.31, 0.32, 0, 0], [0.9, 0.31, 0.31, 0, 0], [1.05, 0.29, 0.29, 0, 0]], { seg: 28, n: 2.3 }), W, lay);
+    const wing = (b, y, z, x, w, c, t = 0.035) => b.add(loft([[-x, 0.008, w * 0.5], [-x + 0.07, t * 0.8, w * 0.8], [-x + 0.2, t, w], [x - 0.2, t, w], [x - 0.07, t * 0.8, w * 0.8], [x, 0.008, w * 0.5]], { seg: 18, steps: 2 }), c, { p: [0, y, z], r: SIDE });
+    wing(p, 0.72, 0.4, 1.75, 0.34, W); wing(p, -0.2, 0.3, 1.6, 0.32, W); wing(p, 0.18, -1.38, 0.62, 0.2, W, 0.022);
+    p.add(loft([[0.1, 0.022, 0.24, 0, -1.4], [0.35, 0.024, 0.22, 0, -1.46], [0.55, 0.02, 0.14, 0, -1.52], [0.62, 0.008, 0.05, 0, -1.54]], { seg: 16 }), W);
+    // White tips and stripes, the line of the rudder and a star on the tail.
+    for (const s of [-1, 1]) { for (const [y, z, x, w] of [[0.72, 0.4, 1.35, 0.342], [-0.2, 0.3, 1.2, 0.322]]) { k.add(loft([[-0.09, 0.037, w], [0.09, 0.037, w]], { seg: 18, steps: 1, out: 0.003 }), '#ffffff', { p: [s * x, y, z], r: SIDE }); k.box(0.62, 0.004, 0.012, '#59617c', s * (x - 0.35), y + 0.028, z - w * 0.55); } k.box(0.004, 0.42, 0.012, '#59617c', s * 0.025, 0.14, -1.5);
+      const star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + PI / 2; const r = i % 2 ? 0.045 : 0.105; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } k.add(new THREE.ExtrudeGeometry(star, { depth: 0.006, bevelEnabled: false }), GOLD, { p: [s * 0.027, 0.36, -1.44], r: [0, s * PI / 2, 0] });
+      // Struts and wires between the wings.
+      for (const z of [0.18, 0.6]) { k.add(tube([[s * 1.05, -0.17, z - 0.09], [s * 1.12, 0.7, z]], 0.02, { seg: 1, sides: 7 }), '#c98a4e'); k.add(tube([[s * 0.24, 0.22, z], [s * 0.36, 0.7, z]], 0.018, { seg: 1, sides: 7 }), '#c98a4e'); } k.add(tube([[s * 0.36, 0.69, 0.4], [s * 1.05, -0.17, 0.3]], 0.006, { seg: 1, sides: 4 }), STEEL, S); k.add(tube([[s * 0.3, -0.12, 0.3], [s * 1.12, 0.69, 0.4]], 0.006, { seg: 1, sides: 4 }), STEEL, S);
+      // Wheels with their legs.
+      k.add(tube([[s * 0.2, -0.24, 0.62], [s * 0.42, -0.62, 0.72]], 0.026, { seg: 1, sides: 7 }), STEEL, S); k.add(tube([[s * 0.2, -0.24, 0.3], [s * 0.42, -0.62, 0.72]], 0.02, { seg: 1, sides: 7 }), STEEL, S); k.torus(0.15, 0.06, '#22242e', s * 0.48, -0.62, 0.72, { r: [0, PI / 2, 0], seg: 24, rows: 9 }); k.cyl(0.12, 0.12, 0.06, '#fff6e6', s * 0.48, -0.65, 0.72, { r: SIDE, seg: 20 }); k.ball(0.05, STEEL, s * 0.515, -0.62, 0.72, { s: [0.5, 1, 1], seg: 12, rows: 8, ...S });
+    }
+    k.cyl(0.018, 0.018, 0.96, STEEL, 0, -1.1, 0.72, { r: SIDE, seg: 8 }); k.add(tube([[0, 0.03, -1.35], [0, -0.1, -1.5]], 0.018, { seg: 1, sides: 6 }), STEEL, S); k.ball(0.055, '#22242e', 0, -0.12, -1.52, { s: [0.5, 1, 1], seg: 12, rows: 8 });
+    // The open cockpit: padded rim, seat, stick and windscreen.
+    k.ball(1, '#17181f', 0, 0.265, -0.18, { s: [0.2, 0.035, 0.29], seg: 22, rows: 8 }); k.torus(1, 0.13, '#6b3a20', 0, 0.285, -0.18, { r: [PI / 2, 0, 0], s: [0.205, 0.295, 0.25], seg: 28, rows: 7 }); k.box(0.26, 0.26, 0.07, '#8a4b2a', 0, 0.24, -0.36, { round: 0.03, seg: 2, r: [-0.2, 0, 0] }); k.cyl(0.012, 0.012, 0.14, STEEL, 0, 0.27, -0.08, { seg: 6 }); k.ball(0.028, '#ff3b30', 0, 0.42, -0.08, { seg: 10, rows: 7 });
+    k.box(0.32, 0.17, 0.012, '#a9dcf5', 0, 0.3, 0.13, { r: [-0.45, 0, 0], round: 0.005, ...S }); k.add(tube([[-0.165, 0.29, 0.16], [-0.155, 0.47, 0.08], [0.155, 0.47, 0.08], [0.165, 0.29, 0.16]], 0.012, { seg: 16, sides: 6 }), STEEL, S);
+    // The engine: a dark ring with nine cylinders and exhaust pipes.
+    k.cyl(0.27, 0.29, 0.1, '#30343f', 0, -0.05, 1.08, { r: FRONT, seg: 28 }); ring(9, (a) => { k.cyl(0.05, 0.055, 0.17, '#8b98b5', Math.sin(a) * 0.25, Math.cos(a) * 0.25 - 0.085, 1.16, { r: [0, 0, -a], seg: 12, ...S }); for (const q of [0.2, 0.25, 0.3]) k.cyl(0.066, 0.066, 0.012, '#59617c', Math.sin(a) * q, Math.cos(a) * q - 0.006, 1.16, { r: [0, 0, -a], seg: 12 }); }); k.cyl(0.13, 0.17, 0.16, STEEL, 0, -0.08, 1.18, { r: FRONT, seg: 20, ...S }); k.torus(0.31, 0.022, GOLD, 0, 0, 1.03, { seg: 30, rows: 7, ...S }); for (const s of [-1, 1]) k.add(tube([[s * 0.24, -0.16, 1.08], [s * 0.31, -0.2, 0.9], [s * 0.31, -0.19, 0.62]], 0.03, { seg: 8, sides: 8 }), '#59617c', S);
+  },
 };
-const AT = { skateboard: ['wheels', [0, -0.22, 0.85]], boombox: ['speaker', [0.8, -0.1, 0.37]], bike: ['bikewheel', [0.98, -0.25, 0]], console: ['stick', [-0.55, 0.06, 0.44], [-PI / 2 + 0.19, 0, 0]], drone: ['propeller', [1, 0.225, 1]], moped: ['battery', [0, 0.3, 0.2]] };
+const AT = { car: ['carwheel', [0.62, -0.35, 0.95]], plane: ['bigprop', [0, 0, 1.3], [0, 0, 0.55]], skateboard: ['wheels', [0, -0.22, 0.85]], boombox: ['speaker', [0.8, -0.1, 0.37]], bike: ['bikewheel', [0.98, -0.25, 0]], console: ['stick', [-0.55, 0.06, 0.44], [-PI / 2 + 0.19, 0, 0]], drone: ['propeller', [1, 0.225, 1]], moped: ['battery', [0, 0.3, 0.2]] };
 // Cuts long triangles into short ones along z, so that a flat shape can be bent.
 function cut(g) {
   const src = (g.index ? g.toNonIndexed() : g).attributes.position; let tris = []; for (let i = 0; i < src.count; i += 3) tris.push([0, 1, 2].map((j) => [src.getX(i + j), src.getY(i + j), src.getZ(i + j)]));
