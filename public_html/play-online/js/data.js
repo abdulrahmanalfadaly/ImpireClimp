@@ -7,12 +7,12 @@ export const MINUTES_PER_SECOND = 4.2; // one game day is about 200 real seconds
 // `living` is what a house owner pays every city day, and `debt` is the most the bank lets somebody owe.
 export const RANKS = [
   { at: 0, name: 'Dreamer', living: 10, debt: 100 },
-  { at: 1000, name: 'Hustler', living: 45, debt: 1000 },
-  { at: 50000, name: 'Boss', living: 600, debt: 20000 },
+  { at: 1000, name: 'Hustler', living: 40, debt: 1000 },
+  { at: 50000, name: 'Boss', living: 350, debt: 20000 },
   // From here on, money is not enough. The deeds are in net/climb-rules.js.
-  { at: 500000, name: 'Leader', living: 3500, debt: 150000, deeds: ['companies', 'grown'] },
-  { at: 2000000, name: 'Legend', living: 10000, debt: 500000, deeds: ['villa', 'cup', 'upgraded'] },
-  { at: 10000000, name: 'The GOAT', living: 25000, debt: 2000000, deeds: ['projects', 'star', 'rare'] },
+  { at: 500000, name: 'Leader', living: 1800, debt: 150000, deeds: ['companies', 'grown'] },
+  { at: 2000000, name: 'Legend', living: 5000, debt: 500000, deeds: ['villa', 'cup', 'upgraded'] },
+  { at: 10000000, name: 'The GOAT', living: 12000, debt: 2000000, deeds: ['projects', 'star', 'rare'] },
 ];
 
 // Your tower gains one floor each time your net worth passes one of these for the first time.
@@ -25,8 +25,8 @@ export const ITEMS = {
   console: { name: 'Game console', ask: [75, 105], parts: 16, value: 225, unlock: 400, part: 'stick', decoys: ['speaker', 'propeller'] },
   drone: { name: 'Drone', ask: [170, 230], parts: 34, value: 490, unlock: 1500, part: 'propeller', decoys: ['bikewheel', 'battery'] },
   moped: { name: 'Moped', ask: [480, 640], parts: 80, value: 1380, unlock: 6000, part: 'battery', decoys: ['wheels', 'stick'] },
-  car: { name: 'Classic car', ask: [3000, 4000], parts: 500, value: 8200, unlock: 120000, part: 'carwheel', decoys: ['bikewheel', 'battery'] },
-  plane: { name: 'Small plane', ask: [14000, 18000], parts: 2200, value: 37000, unlock: 700000, part: 'bigprop', decoys: ['propeller', 'carwheel'] },
+  car: { name: 'Classic car', ask: [3000, 4000], parts: 500, value: 6500, unlock: 120000, part: 'carwheel', decoys: ['bikewheel', 'battery'] },
+  plane: { name: 'Small plane', ask: [14000, 18000], parts: 2200, value: 27000, unlock: 700000, part: 'bigprop', decoys: ['propeller', 'carwheel'] },
 };
 export const PART_NAMES = { wheels: 'Wheels', battery: 'Battery', speaker: 'Speaker', propeller: 'Propeller', bikewheel: 'Bike wheel', stick: 'Joystick', carwheel: 'Car wheel', bigprop: 'Plane propeller' };
 export const CONDITIONS = {
@@ -55,43 +55,43 @@ export const BIZ = {
     upgrades: ['Pastry shelf', 'Second espresso machine'],
   },
   pizza: {
-    name: 'Pizza Kitchen', kind: 'Pizza kitchen', what: 'pizza', cost: 10000, base: 170, top: 24, unit: 6, step: 1, start: 12, wage: 120, pay: 130, job: 'team', color: '#12a871',
+    name: 'Pizza Kitchen', kind: 'Pizza kitchen', what: 'pizza', cost: 10000, base: 145, top: 24, unit: 6, step: 1, start: 12, wage: 100, pay: 115, job: 'team', color: '#12a871',
     weather: { sunny: 1, hot: 0.85, cloudy: 1.05, rain: 1.2 }, boss: 'Nadia',
     pitch: 'Everybody likes pizza. A good team makes it much faster.',
     upgrades: ['A bigger oven', 'Pizza delivery'],
   },
   hotel: {
-    name: 'Sunset Hotel', kind: 'Hotel', what: 'night', cost: 10000, base: 22, top: 120, unit: 20, step: 5, start: 60, wage: 100, pay: 0, fee: 15, job: 'stay', color: '#ff8a4c',
+    name: 'Sunset Hotel', kind: 'Hotel', what: 'night', cost: 10000, base: 20, top: 120, unit: 20, step: 5, start: 60, wage: 90, pay: 0, fee: 15, job: 'stay', color: '#ff8a4c',
     weather: { sunny: 1.05, hot: 1.05, cloudy: 0.95, rain: 0.95 }, boss: 'Marisol',
     pitch: 'Players without a house can stay here. The more of them, the more it earns.',
     upgrades: ['Rooftop garden', 'New lifts and balconies'],
   },
   farm: {
-    name: 'City Farm', kind: 'Farm', what: 'basket', cost: 25000, base: 195, top: 40, unit: 8, step: 1, start: 20, wage: 240, pay: 260, job: 'team', color: '#d6402b',
+    name: 'City Farm', kind: 'Farm', what: 'basket', cost: 25000, base: 146, top: 40, unit: 8, step: 1, start: 20, wage: 180, pay: 210, job: 'team', color: '#d6402b',
     weather: { sunny: 1.1, hot: 0.9, cloudy: 1, rain: 1.05 }, boss: 'Ama',
     pitch: 'Fresh vegetables for the whole city. Seeds first, money later.',
     upgrades: ['A greenhouse', 'A new tractor'],
   },
   bikes: {
-    name: 'Wheel House', kind: 'Bike shop', what: 'repair', cost: 50000, base: 100, top: 140, unit: 35, step: 5, start: 75, wage: 370, pay: 420, job: 'fix', color: '#2e9bff',
+    name: 'Wheel House', kind: 'Bike shop', what: 'repair', cost: 50000, base: 60, top: 140, unit: 35, step: 5, start: 75, wage: 220, pay: 300, job: 'fix', color: '#2e9bff',
     weather: { sunny: 1.1, hot: 1, cloudy: 1, rain: 0.8 }, boss: 'Ines',
     pitch: 'Your fixing skills, turned into a real shop that works without you.',
     upgrades: ['Test track out front', 'Custom paint booth'],
   },
   toys: {
-    name: 'Toy Factory', kind: 'Toy factory', what: 'toy', cost: 100000, base: 370, top: 60, unit: 14, step: 2, start: 30, wage: 560, pay: 700, job: 'team', color: '#ffc83d',
+    name: 'Toy Factory', kind: 'Toy factory', what: 'toy', cost: 100000, base: 185, top: 60, unit: 14, step: 2, start: 30, wage: 280, pay: 420, job: 'team', color: '#ffc83d',
     weather: { sunny: 1, hot: 1, cloudy: 1, rain: 1 }, boss: 'Bo',
     pitch: 'Every toy needs three parts, and every team gets quicker.',
     upgrades: ['Faster machines', 'A robot packer'],
   },
   arcade: {
-    name: 'Neon Arcade', kind: 'Arcade', what: 'day pass', cost: 250000, base: 690, top: 50, unit: 6, step: 1, start: 24, wage: 1080, pay: 1400, job: 'rush', color: '#8b5cf6',
+    name: 'Neon Arcade', kind: 'Arcade', what: 'day pass', cost: 250000, base: 290, top: 50, unit: 6, step: 1, start: 24, wage: 450, pay: 650, job: 'rush', color: '#8b5cf6',
     weather: { sunny: 0.95, hot: 0.95, cloudy: 1.05, rain: 1.3 }, boss: 'Kofi',
     pitch: 'Everyone runs inside when it rains.',
     upgrades: ['VR room', 'Weekly tournaments'],
   },
   studio: {
-    name: 'Skyline Studio', kind: 'Studio', what: 'ticket', cost: 2000000, base: 455, top: 400, unit: 60, step: 10, start: 200, wage: 4900, pay: 6500, job: 'show', color: '#e0559b',
+    name: 'Skyline Studio', kind: 'Studio', what: 'ticket', cost: 2000000, base: 160, top: 400, unit: 60, step: 10, start: 200, wage: 1700, pay: 2500, job: 'show', color: '#e0559b',
     weather: { sunny: 1, hot: 0.95, cloudy: 1, rain: 1 }, boss: 'Jun',
     pitch: 'Live shows, streams and big nights. The top of the climb.',
     upgrades: ['Giant LED stage', 'World tour partners'],
