@@ -16,7 +16,7 @@ export class Restart {
   // m has how many milliseconds are left, and the owner's own words. Nothing means there is no restart, or not any more.
   set(m) {
     clearInterval(this.timer); const box = $('#restart'); if (!m) { box.hidden = true; return; } const till = performance.now() + m.in; let rang = m.in <= 10000;
-    box.querySelector('small').textContent = `${m.words ? `${m.words}\n` : ''}Everything is saved. You come back by yourself.`; const em = box.querySelector('em'); this.snd.play('message');
+    box.querySelector('small').textContent = m.words; const em = box.querySelector('em'); this.snd.play('message');
     const tick = () => { const ms = till - performance.now(); em.textContent = timeLeft(ms); if (ms <= 10000 && !rang) { rang = true; this.snd.play('message'); } box.classList.toggle('soon', ms <= 10000); }; tick(); box.hidden = false; this.timer = setInterval(tick, 250);
   }
   async away(why) { if (this.gone) return; this.gone = true; this.set(null); const box = $('#away'); const [a, b] = AWAY[why]; box.querySelector('h2').textContent = a; box.querySelector('p').textContent = b; box.hidden = false; await backAgain(this.run); this.reload(); }
