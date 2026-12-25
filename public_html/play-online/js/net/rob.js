@@ -5,7 +5,6 @@ import { nameTag } from './nametag.js';
 import { Kit, free } from '../kit.js';
 import { fmt } from '../state.js';
 import { icon, esc } from '../ui.js';
-import { NEW_LEVEL } from './rules.js';
 import { REACH, SLOW, behind } from './money-rules.js';
 
 const PI = Math.PI; const RED = '#d8402b'; const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -27,7 +26,7 @@ function makeSly() {
 
 export class Rob {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'rob'; this.runs = []; this.bags = new Map(); this.sly = null; this.grab = null; this.warn = 0; this.html = '';
+    Object.assign(this, ctx); this.name = 'rob'; this.runs = []; this.bags = new Map(); this.sly = null; this.grab = null; this.warn = 0; this.html = ''; this.look = null; this.hints = new Map();
     const add = (id, tag = 'div') => { const el = document.createElement(tag); el.id = id; el.hidden = true; document.querySelector('#hud').append(el); return el; };
     this.box = add('chase'); this.btn = add('grab', 'button'); this.btn.type = 'button'; this.btn.innerHTML = '<i class="prog"></i><kbd>F</kbd><span></span>'; this.word = this.btn.querySelector('span'); this.bar = this.btn.querySelector('.prog');
     this.btn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.snd.wake(); this.btn.setPointerCapture(e.pointerId); this.hold(); }); for (const k of ['pointerup', 'pointercancel']) this.btn.addEventListener(k, () => this.letGo());
@@ -51,13 +50,22 @@ export class Rob {
   target() { const r = this.carrying(); if (r) return { x: r.hide.at[0], z: r.hide.at[1], h: 4, id: 'hide' }; const m = this.mine(); const p = m && this.where(m.thief); return p ? { x: p.x, z: p.z, h: 4, id: 'thief' } : null; }
 
   // ---- grabbing ----
-  // The person you could rob from where you stand.
-  victim() {
-    const { me, world } = this; const p = world.player?.root.position; if (!p || !this.hooks.canMeet() || this.ui.open || me.s.ride || me.s.level < NEW_LEVEL || me.city.off.includes('robbery') || this.runs.some((r) => r.thief === me.id)) return null;
-    let best = null; let bd = REACH; for (const o of this.others.who.values()) { if (!o.seen || !o.p.loot || o.m > 1 || !o.root?.visible) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd && behind(o, p.x, p.z)) { bd = d; best = o; } } return best;
+  // Whoever stands with their back to you, close enough to reach.
+  inReach(front = false) {
+    const { me, world } = this; const p = world.player?.root.position; if (!p || !this.hooks.canMeet() || this.ui.open || me.city.off.includes('robbery') || this.runs.some((r) => r.thief === me.id)) return null;
+    let best = null; let bd = REACH; for (const o of this.others.who.values()) { if (!o.seen || o.m === 3 || !o.root?.visible) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd && (front || behind(o, p.x, p.z))) { bd = d; best = o; } } return best;
+  }
+  // The city says whether you can rob them, and why not. Asked again every second, because it changes.
+  ask(o) {
+    if (!o) { this.look = null; return; } if (this.look?.id !== o.id) this.look = { id: o.id, name: o.p.name, from: this.t, next: 0, why: undefined }; const l = this.look; if (this.t < l.next) return; l.next = this.t + 1;
+    this.me.act('robLook', o.id).then((r) => { l.why = r.err || r.why; });
+  }
+  // The reason shows by itself for a few seconds when you stop behind somebody, and not again for a while. Pressing F always shows it.
+  reason() {
+    const l = this.look; if (!l?.why) return null; const k = `${l.id}/${l.why}`; const was = this.hints.get(k); if (was > this.t - 4) return l.why; if (was > this.t - 90 || this.t - l.from < 0.4 || (this.world.player.speed || 0) > 0.5) return null; this.hints.set(k, this.t); return l.why;
   }
   async hold() {
-    const o = this.prey; if (!o || this.grab || this.ui.open || !this.hooks.canMeet()) return; const g = this.grab = { id: o.id, name: o.p.name, from: this.t, time: 0 }; const r = await this.me.act('rob', o.id); if (this.grab !== g) { if (!r.err) this.me.act('robStop'); return; } if (r.err) { this.grab = null; this.ui.no(r.err); return; } g.from = this.t; g.time = r.time;
+    const o = this.prey; if (!o && !this.grab && this.inReach(true)) { this.ui.no('Get behind them first.'); return; } if (o && this.look?.why && !this.grab) { this.hints.set(`${o.id}/${this.look.why}`, this.t); this.snd.play('no'); return; } if (!o || this.grab || this.ui.open || !this.hooks.canMeet()) return; const g = this.grab = { id: o.id, name: o.p.name, from: this.t, time: 0 }; const r = await this.me.act('rob', o.id); if (this.grab !== g) { if (!r.err) this.me.act('robStop'); return; } if (r.err) { this.grab = null; this.ui.no(r.err); return; } g.from = this.t; g.time = r.time;
   }
   letGo() { const g = this.grab; if (!g) return; this.grab = null; if (g.time) this.me.act('robStop'); }
 
@@ -87,9 +95,9 @@ export class Rob {
 
   // ---- every frame ----
   update(dt) {
-    this.drawSly(dt); this.drawBags(); const o = this.grab ? null : this.victim(); this.prey = o;
+    this.drawSly(dt); this.drawBags(); const o = this.grab ? null : this.inReach(); this.prey = o; if (!this.grab) this.ask(o);
     if (this.grab?.time && this.ui.open) this.letGo();
-    const g = this.grab; const show = !!(g || o); if (this.btn.hidden === show) this.btn.hidden = !show; if (show) { const w = g ? `Taking ${esc(g.name)}'s cash` : `Hold to grab ${esc(o.p.name)}'s cash`; if (w !== this.said) { this.said = w; this.word.innerHTML = w; } this.bar.style.transform = `scaleX(${g?.time ? Math.min(1, (this.t - g.from) / g.time) : 0})`; }
+    const g = this.grab; const why = !g && o ? this.reason() : null; const show = !!(g || why || (o && this.look.why === null)); this.btn.classList.toggle('cannot', !!why); if (this.btn.hidden === show) this.btn.hidden = !show; if (show) { const w = why ? esc(why) : g ? `Taking ${esc(g.name)}'s cash` : `Hold to grab ${esc(o.p.name)}'s cash`; if (w !== this.said) { this.said = w; this.word.innerHTML = w; } this.bar.style.transform = `scaleX(${g?.time ? Math.min(1, (this.t - g.from) / g.time) : 0})`; }
     const n = Math.ceil(this.t * 2); if (n !== this.tock) { this.tock = n; if (this.runs.length || this.html || this.warn) this.draw(); }
   }
   // The red bag, on the back of whoever runs with it.

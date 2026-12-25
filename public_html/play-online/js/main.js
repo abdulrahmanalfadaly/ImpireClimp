@@ -193,7 +193,7 @@ async function boot() {
   }
 
   // With the game out of sight nobody can see a thief coming, so the city is told you are busy.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && sent) { sent = [...sent.slice(0, 5), 1]; net.at(sent); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sent) { sent = [...sent.slice(0, 5), 2]; net.at(sent); } });
 
   // ---- where to go and what you can do ----
   function target() {

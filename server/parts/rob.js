@@ -3,7 +3,7 @@
 import { no, near, pick, rand } from '../tools.js';
 import { cents, fmt, NEW_LEVEL, petStage } from '../../public_html/play-online/js/net/rules.js';
 import { nice, JOB_PAY, PLOTS } from '../../public_html/play-online/js/net/homes-rules.js';
-import { CITY_DAY, GRAB, WARN, REACH, RUN, HEAD_START, TOUCH, AGAIN, FINE, HIDE_R, SLY, atBank, atmAt, bagFrom, behind, hideoutFrom } from '../../public_html/play-online/js/net/money-rules.js';
+import { CITY_DAY, GRAB, WARN, REACH, RUN, HEAD_START, TOUCH, AGAIN, FINE, HIDE_R, SLY, atBank, atmAt, bagFrom, behind, hideoutFrom, robFrom } from '../../public_html/play-online/js/net/money-rules.js';
 
 const name = (r) => r.s.player.name; const posOf = (c, id) => c.on.get(id)?.pos; const tell = (c, id, type, data = {}) => c.send(id, { t: 'fx', type, data });
 const seen = (c) => { c.fresh.rob = c.fresh.people = c.dirty = true; }; const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -11,15 +11,19 @@ const atHome = (p) => PLOTS.some((q) => Math.abs(p.x - q.x) < 6.5 && p.z > q.z -
 const bag = (c, r) => bagFrom(r.s, r.topRank(), c.rules.share, c.rules.keep);
 const guarded = (c, id) => (c.crime.safe[id] || 0) > c.now();
 const running = (c, id) => c.runs.some((q) => q.thief === id && q.state === 'run'); const robbed = (c, id) => c.runs.some((q) => q.victim === id);
-// Why nobody can take this person's cash right now, or null when they can.
+// Why nobody can take this person's cash right now, or null when they can. A thief reads this on the screen, so it is short.
 function safeFrom(c, r) {
   const o = c.on.get(r.id); const p = o?.pos; if (!p) return 'They are not here.'; const n = name(r);
-  if (r.s.level < NEW_LEVEL) return `${n} is new here. Nobody can rob new people.`; if (guarded(c, r.id)) return `${n} was robbed not long ago, so nobody can do it again today.`;
+  if (r.s.level < NEW_LEVEL) return `${n} is not level ${NEW_LEVEL} yet, so nobody can rob them.`; if (guarded(c, r.id)) return `${n} was robbed not long ago. Try again later.`;
   if (atHome(p)) return 'Nobody can be robbed at their house.'; if (atBank(p.x, p.z) || atmAt(p.x, p.z)) return 'Nobody can be robbed at the bank or a cash machine.';
-  if (o.busy || p.m > 1 || c.tradeOf(r.id)?.state === 'open' || c.boats[r.id] || c.now() - (r.tmp.came || 0) < 20e3) return `${n} is busy right now.`; if (robbed(c, r.id) || running(c, r.id)) return 'Somebody else was quicker.';
-  return bag(c, r) ? null : `${n} does not carry enough cash.`;
+  if (o.away) return `${n} does not have the game on their screen.`; if (c.tradeOf(r.id)?.state === 'open') return `${n} is trading right now.`; if (p.m === 2 || c.boats[r.id]) return `${n} has to be on foot.`; if (o.busy || p.m > 1) return `${n} is busy in a menu or a game.`; if (c.now() - (r.tmp.came || 0) < 20e3) return `${n} just came in. Wait a few seconds.`; if (robbed(c, r.id) || running(c, r.id)) return 'Somebody else was quicker.';
+  return bag(c, r) ? null : `${n} carries too little cash. It takes ${fmt(robFrom(r.s, c.rules.share, c.rules.keep))} or more.`;
 }
-const mayRob = (c, r) => (r.s.level < NEW_LEVEL ? `You have to be level ${NEW_LEVEL} for that.` : null);
+// Why this thief cannot rob this person right now, wherever they stand. Null when they can.
+function whyNot(c, r, v) {
+  const t = c.now(); const p = posOf(c, r.id); if (r.s.level < NEW_LEVEL) return `You need level ${NEW_LEVEL} to rob somebody.`; if (c.runs.some((x) => x.thief === r.id)) return 'One at a time.'; if (r.s.ride || p.m > 0 || c.boats[r.id]) return 'You have to be on foot to rob somebody.';
+  return safeFrom(c, v) || ((c.crime.pairs[`${r.id}>${v.id}`] || 0) > t ? `You already got ${name(v)}. Leave them alone for a few days.` : t < (r.tmp.robAt || 0) ? 'Wait a moment. They are looking around.' : null);
+}
 
 // The bag is packed: the money leaves the victim's pocket, but it is still theirs until the thief gets home.
 function snatch(c, run) {
@@ -80,8 +84,8 @@ export default {
   load(c, d) { const q = d?.crime || {}; Object.assign(c, { runs: [], sly: null, nextSly: 150, crime: { safe: obj(q.safe), wanted: obj(q.wanted), pairs: obj(q.pairs), list: Array.isArray(q.list) ? q.list : [] } }); c.isWanted = (id) => (c.crime.wanted[id] || 0) > c.now(); c.carrying = (id) => running(c, id); c.stopRuns = (sly) => { for (const q of [...c.runs]) if (sly === undefined || (q.thief === 'sly') === sly) { if (q.state === 'run') end(c, q, 'dropped'); else stopGrab(c, q, 'It was stopped.'); } if (sly !== false && c.sly) slyLeave(c); }; },
   pack(c) { return { crime: c.crime }; },
   feed(c) { const t = c.now(); return { runs: c.runs.filter((q) => q.state === 'run').map((q) => ({ id: q.id, thief: q.thief, victim: q.victim, name: who(c, q), bag: q.bag, left: (q.until - t) / 1000, head: Math.max(0, q.touch - t) / 1000, hide: q.hide })), sly: !!c.sly }; },
-  // Who is wanted, who is protected, and who carries enough to be worth it.
-  profile(c, r) { return { wanted: c.isWanted(r.id), guarded: guarded(c, r.id), loot: !!c.rules.robbery && r.s.level >= NEW_LEVEL && !guarded(c, r.id) && bag(c, r) > 0 }; },
+  // Who is wanted, and who is protected.
+  profile(c, r) { return { wanted: c.isWanted(r.id), guarded: guarded(c, r.id) }; },
   join(c, r) { r.tmp.came = c.now(); },
   leave(c, r) { for (const q of [...c.runs]) if (q.thief === r.id || (q.victim === r.id && q.state === 'grab')) { if (q.state === 'run') end(c, q, 'dropped'); else stopGrab(c, q, 'They left.'); } },
   gone(c, r) { for (const q of [...c.runs]) if (q.victim === r.id || q.thief === r.id) { if (q.state === 'run') end(c, q, 'dropped'); else stopGrab(c, q, ''); } for (const k of ['safe', 'wanted']) delete c.crime[k][r.id]; for (const k in c.crime.pairs) if (k.split('>').includes(r.id)) delete c.crime.pairs[k]; },
@@ -91,14 +95,15 @@ export default {
     for (const k of ['safe', 'wanted', 'pairs']) for (const id in c.crime[k]) if (c.crime[k][id] <= t) { delete c.crime[k][id]; if (k !== 'pairs') c.fresh.people = c.dirty = true; }
     if (c.sly) stepSly(c, dt); else if (c.events && c.rules.sly) { c.nextSly -= dt; if (c.nextSly <= 0) c.nextSly = callSly(c) ? rand(240, 420) : 20; }
   },
-  quiet: ['rob', 'robStop'],
+  quiet: ['rob', 'robStop', 'robLook'],
   actions: {
     rob(c, r, id) {
-      const v = c.folkById(id); const p = posOf(c, r.id); const q = v && posOf(c, id); if (!v || v === r || !p || !q) return no('They are not here.'); const t = c.now(); const why = mayRob(c, r) || safeFrom(c, v); if (why) return no(why);
-      if (running(c, r.id) || c.runs.some((x) => x.thief === r.id)) return no('One at a time.'); if (r.s.ride || p.m > 0 || c.boats[r.id]) return no('You have to be on foot.'); if (t < (r.tmp.robAt || 0)) return no('Wait a moment. They are looking around.'); if ((c.crime.pairs[`${r.id}>${id}`] || 0) > t) return no(`You already got ${name(v)}. Leave them alone for a few days.`);
+      const v = c.folkById(id); const p = posOf(c, r.id); const q = v && posOf(c, id); if (!v || v === r || !p || !q) return no('They are not here.'); const t = c.now(); const why = whyNot(c, r, v); if (why) return no(why);
       if (!near(c, r, q.x, q.z, REACH + 0.4)) return no('Get closer first.'); if (!behind(q, p.x, p.z)) return no('They can see you. Get behind them.');
       const pal = v.s.pals.find((x) => x.uid === v.s.pal); const run = { id: `r${c.nextId++}`, thief: r.id, victim: id, state: 'grab', start: t, time: GRAB, warn: pal && petStage(pal) >= 2 ? 0 : WARN }; c.runs.push(run); check(c, run); return { time: GRAB / 1000 };
     },
+    // Asked while somebody stands behind another person, so the button can say what is wrong before they try.
+    robLook(c, r, id) { const v = c.folkById(id); if (!v || v === r || !posOf(c, r.id)) return no('They are not here.'); return { why: whyNot(c, r, v) }; },
     robStop(c, r) { const q = c.runs.find((x) => x.thief === r.id && x.state === 'grab'); if (q) stopGrab(c, q, ''); return {}; },
   },
 };

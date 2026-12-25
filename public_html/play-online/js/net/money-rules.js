@@ -47,6 +47,8 @@ export const HIDE_R = 5;
 export const keeps = (s, keep = KEEP) => (s.wear?.waist === 'zip' ? Math.max(ZIP_KEEP, keep) : keep);
 // What a thief would get from somebody right now. `rank` is the victim's: never more than about two shifts of their pay.
 export function bagFrom(s, rank, share = SHARE, keep = KEEP) { const n = Math.floor(Math.min((s.cash * share) / 100, s.cash - keeps(s, keep), JOB_PAY[rank] * 2)); return n >= ROB_MIN ? n : 0; }
+// How much cash somebody has to carry before anybody can take some.
+export const robFrom = (s, share = SHARE, keep = KEEP) => Math.ceil(Math.max(keeps(s, keep) + ROB_MIN, (ROB_MIN * 100) / Math.max(1, share)));
 // Whether (x, z) is behind somebody who stands at p and looks towards p.f.
 export const behind = (p, x, z) => { const dx = x - p.x; const dz = z - p.z; const d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(p.f) + dz * Math.cos(p.f)) / d < 0.2; };
 
