@@ -18,7 +18,7 @@ export const DEEDS = {
   companies: ['Own two companies', 2, (r) => mine(r).length, 'You own a company when you have the most shares of it.'],
   grown: ['Raise a pet to Grown', 1, (r) => (r.s.pals.some((p) => petStage(p) >= 2) ? 1 : 0), 'Feed it, play with it and walk it every day.'],
   villa: ['Live in a villa', 1, (r) => (HOUSE_ORDER.indexOf(r.s.house?.size) >= HOUSE_ORDER.indexOf('villa') ? 1 : 0), 'Buy a house and make it bigger, twice.'],
-  cup: ['Win a season cup', 1, (r) => (r.s.season?.cups > 0 || [...r.s.home.store, ...r.s.home.items.map((i) => i.id)].some((id) => PRIZES.has(id)) ? 1 : 0), 'Reach the weekly goal with your crew, or be the best of the season. See Leaders on your phone.'],
+  cup: ['Win a cup', 1, (r) => (r.s.did.cup > 0 || r.s.season?.cups > 0 || [...r.s.home.store, ...r.s.home.items.map((i) => i.id)].some((id) => PRIZES.has(id)) ? 1 : 0), 'Reach the weekly goal with your crew, or get enough points in the season. See Crews and Leaders on your phone.'],
   upgraded: ['Fully upgrade one company', 1, (r) => (mine(r).some((sh) => sh.level >= LEVELS.length) ? 1 : 0), 'As the boss you choose the upgrades. Half of the profit pays for them.'],
   projects: ['Help with all four city projects', 4, (r) => Object.keys(PROJECTS).filter((id) => helped(r, id)).length, 'Give at least 5% of what each one costs. You can still help after it is built.'],
   star: ['Raise a star pet', 1, (r) => (r.s.pals.some((p) => petStage(p) >= 3) ? 1 : 0), 'A Grown pet becomes a star when you keep caring for it.'],
