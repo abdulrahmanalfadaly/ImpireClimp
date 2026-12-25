@@ -1,19 +1,20 @@
 # Empire Climb
 
-A 3D browser game for many players. Everyone lives in one shared city, where you fix things up, run shops, trade, give presents and show off what you own.
+A 3D browser game for many players. Everyone lives in one shared city, where you fix things up, own companies, trade, give presents and show off what you own.
 
 ## What there is to do
 
-- **City centre:** repair and sell things, buy slices of shops, do jobs, and reach a weekly goal with a crew of two or three friends to get the cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
-- **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
+- **City centre:** repair and sell things, do street jobs, buy companies, and reach a weekly goal with a crew of two or three friends to get the cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
+- **Companies:** eight buildings with a FOR SALE sign, from a cafe for $3,000 to the Skyline Studio for $2,000,000. You buy one once, alone or together with others, and give it your own name and colour. It earns by itself every night, and more when players work there. Each company has 100 shares: sell them, give them away, or buy into somebody else's company. The price of a share follows how well the company does. Whoever has the most shares is the boss. Everybody can run one company at first, and one more with each rank.
+- **Homes:** everybody starts homeless, which costs nothing, but tired people earn 10% less. A room in the hotel is open once a player owns the hotel, and its guests earn 10% more. A house of your own can be decorated and visited, and collects likes, and its living costs climb with your rank.
 - **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop. Hide and seek starts there now and then: stand in the gold ring, and turn into a bush, a bin or a bench while somebody looks for you.
-- **A long climb:** nine ranks, from Dreamer to City Legend. The last three ask for deeds as well as money, such as being the boss of two shops or winning a season cup. "Your climb" on the phone shows what is next. A City Legend gets a golden statue by the fountain and a party for the whole city. The owner can also start a party on the dashboard, under Events.
+- **A long climb:** six ranks: Dreamer, Hustler, Boss, Leader, Legend and The GOAT. The last three ask for deeds as well as money, such as running two companies or winning a season cup. "Your climb" on the phone shows what is next. The GOAT gets a golden statue by the fountain and a party for the whole city. The owner can also start a party on the dashboard, under Events.
 - **Your own food truck:** buy it in your garage, drive it anywhere, park and open the window. Townspeople and other players come to eat, and you cook for them with your own name, colour and price. Some places are busier than others, and one is always very hungry.
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
-- **Work Town:** shifts as a team in a pizza kitchen, a toy factory and a farm. The fire station is here too.
+- **Work Town:** the pizza kitchen, the toy factory and the farm. When their owner is hiring, players work there as a team. The fire station is here too.
 - **City fires:** now and then a building burns. Get water at a red hydrant, put it out together, and everybody who helped is paid.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.
-- **Money:** your bank card pays for places and grows at night, and cash is for people. There are cash machines at Market Square and the harbor, and the bank is in the centre. Only cash can be stolen, and anybody can catch the thief and bring it back. From level 3 you can rob and be robbed, by holding F behind somebody, and F during the chase throws a smoke bomb. Robbery, fees and limits can be changed on the dashboard.
+- **Money:** your bank card pays for places, savings grow at night, and the bank gives loans, and cash is for people. There are cash machines at Market Square and the harbor, and the bank is in the centre. Only cash can be stolen (homeless people lose more of it), and anybody can catch the thief and bring it back. From level 3 you can rob and be robbed, by holding F behind somebody, and F during the chase throws a smoke bomb. Robbery, fees and limits can be changed on the dashboard.
 - **The beach:** jumping courses over the water. One belongs to the city and is free. You can rent a place, build your own course from nine kinds of pieces, finish it once to show that it can be done, and ask others for money to try it. Townspeople come too.
 - **Everywhere:** the space key jumps, with a round button for it on phones. There are pets to hatch and raise, trading, presents, ten hidden stars a day, a goal for the whole city, titles, crews, loans between friends, and a season every month with cups to win.
 
@@ -82,6 +83,8 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `server/control.js`: every control of the dashboard, and who may use it
 - `server/dashboard.js`: signing in to the dashboard
 - `public_html/play-online/js/admin/`: the pages of the dashboard
+- `server/parts/companies.js`, `js/net/company-rules.js` and `js/net/company.js`: companies, shares and hiring
+- `server/migrate.js`: turns a city saved before there were companies into one with companies
 - `server/parts/`: one file for each area of the city. Each has matching files in `js/net/`: its rules, and how it looks.
 
 Run the tests with `npm test` in the `server` folder.

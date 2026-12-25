@@ -30,13 +30,12 @@ const emptyLedger = () => ({ in: {}, out: {}, invested: 0 });
 
 function fresh() {
   return {
-    v: 2, player: null, day: 1, minute: DAY_START, cash: 50, savings: 0, autosave: 0, loan: 0, trust: 60,
+    v: 2, player: null, day: 1, minute: DAY_START, cash: 50, savings: 0, loan: 0, trust: 60,
     weather: 'sunny', forecast: 'sunny', trend: 'mint', offers: [], shelf: [], uid: 1,
-    biz: {}, rides: [], ride: null, subs: [], insured: 0, effects: [], pending: [], seen: {},
-    mission: 0, lessons: [], floors: 0, history: [{ day: 0, net: 50 }], ledger: emptyLedger(),
-    stats: { flips: 0, bestFlip: 0, sold: 0, saved: 0, interest: 0 }, settings: { music: true, sfx: true }, won: false, phase: 'day',
+    rides: [], ride: null, seen: {}, lessons: [], floors: 0, history: [{ day: 0, net: 50 }], ledger: emptyLedger(),
+    stats: { flips: 0, bestFlip: 0, sold: 0, saved: 0, interest: 0 }, settings: { music: true, sfx: true },
     best: 50, xp: 0, level: 1, perks: [], picks: 0, today: {}, goals: [], jobs: { used: {}, best: {}, stars: {}, done: 0 }, told: [],
-    market: null, home: { items: [{ id: 'mattress', x: 0, z: 0, r: 0 }], store: [], wall: 0, floor: 0 },
+    home: { items: [{ id: 'mattress', x: 0, z: 0, r: 0 }], store: [], wall: 0, floor: 0 },
     style: [], wear: {}, pets: [], pet: null, projects: [], fish: {}, murals: [], orders: [],
   };
 }
