@@ -93,6 +93,11 @@ export class CityUI extends GameUI {
       }, { raw: true, closable: false }); this.sheet.querySelectorAll('input').forEach((i) => { i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') this.acts.go(); }; });
     }; this.enterAgain = draw; draw(o.err);
   }
+  // Once, for people who played before there were companies.
+  whatsNew(then) {
+    const back = Math.round(this.g.s.changed.back || 0); const home = homeOf(this.g.s) === 'house';
+    this.show(`<header><div><h2>The city has changed</h2><p>Your money, your things and your level are still yours.</p></div></header><div class="stack"><ol class="how"><li><b>1</b><span>Shops are real companies now. Look for a FOR SALE sign and buy one, alone or with others. It earns money every night.</span></li><li><b>2</b><span>Every company has 100 shares. You can sell yours, give them away, or buy into somebody else's company.</span></li><li><b>3</b><span>${home ? 'You keep your house. It has living costs, and they climb with your rank.' : 'Without a house you are homeless. Buy one, or stay in the hotel as soon as somebody opens it.'}</span></li><li><b>4</b><span>There are six ranks now, up to The GOAT.</span></li></ol>${back ? `<p class="talk num">The bank does not invest any more, and houses are not rented out. You got <b class="good">${fmt(back)}</b> back on your card.</p>` : ''}<button class="btn gold wide" data-a="ok">Let's go</button></div>`, { ok: () => { this.close(); this.g.act('readNews'); then?.(); } });
+  }
   welcome(m) {
     const b = m.back;
     if (b) {

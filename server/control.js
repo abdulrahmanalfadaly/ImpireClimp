@@ -12,7 +12,7 @@ import { BUSY, GOALS_CITY, TITLES, CREW_COLORS, CREW_GOAL_MIN, CREW_GOAL_MAX, CR
 import { PLOTS, HOUSES, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, plotName, houseWorth } from '../public_html/play-online/js/net/homes-rules.js';
 import { DOCK } from '../public_html/play-online/js/net/sea-rules.js';
 import { emptyHouse, taken, owner, plotOf } from './parts/homes.js';
-import { closeDown, tidy } from './parts/companies.js';
+import { closeDown, setFee, tidy } from './parts/companies.js';
 import { lent, refund } from './parts/square.js';
 import { openRace, openFloor, openQuiz, stopPark } from './parts/park.js';
 import { openBig, off, bigEnd } from './parts/sea.js';
@@ -226,7 +226,7 @@ const CONTROLS = {
     r.s.house = { plot: place, size: 'cabin', paid: 0, wall: n % HOUSE_WALLS.length, roof: (n * 3) % HOUSE_ROOFS.length, door: n % HOUSE_DOORS.length, garden: [], likes: 0, notes: [] }; r.s.hotel = null; after(c, r); c.fresh.homes = true; tellOne(c, id, 'You have a house!', `${plotName(p)} is yours now.`); return `gave ${nameOf(r)} the house at ${plotName(p)}`;
   }],
   houseSize: ['homes', (c, by, id, size) => { const r = target(c, by, id); one(HOUSES, size, 'a size'); if (!r.s.house) stop('They have no house.'); r.s.house.size = size; after(c, r); c.fresh.homes = true; return `made the house of ${nameOf(r)} a ${HOUSES[size].name.toLowerCase()}`; }],
-  hotelFee: ['homes', (c, by, n) => { const s = c.shops.hotel; if (!started(s)) stop('Nobody owns the hotel yet.'); s.fee = int(n, 1, FEE_MAX, 'price'); c.fresh.city = true; for (const r of c.folk()) if (r.s.hotel) c.send(r.id, { t: 'fx', type: 'hotelFee', data: { fee: s.fee } }); if (s.boss) tellOne(c, s.boss, companyName('hotel', s), `A night costs ${fmt(s.fee)} now.`); return `set a night in the hotel to ${fmt(s.fee)}`; }],
+  hotelFee: ['homes', (c, by, n) => { const s = c.shops.hotel; if (!started(s)) stop('Nobody owns the hotel yet.'); setFee(c, int(n, 1, FEE_MAX, 'price')); if (s.boss) tellOne(c, s.boss, companyName('hotel', s), `A night costs ${fmt(s.fee)} now.`); return `set a night in the hotel to ${fmt(s.fee)}`; }],
   hotelOut: ['homes', (c, by, id) => { const r = target(c, by, id); if (!r.s.hotel) stop('They are not in the hotel.'); c.checkOut(r, 'left'); return `checked ${nameOf(r)} out of the hotel`; }],
   standOut: ['homes', (c, by, id) => { const r = target(c, by, id); if (!r.s.stand) stop('They have no stand.'); r.s.stand = null; after(c, r); return `took down the stand of ${nameOf(r)}`; }],
   saleOut: ['homes', (c, by, id) => { const i = c.stall.findIndex((x) => x.id === id); if (i < 0) stop('It is not there any more.'); const r = target(c, by, c.stall[i].by); const [l] = c.stall.splice(i, 1); const what = goodsName(l.goods).toLowerCase(); c.hand(r, l.goods, 'The market', 'Back from the market.'); after(c, r); c.fresh.city = true; return `took ${what} from ${nameOf(r)} off the market`; }],

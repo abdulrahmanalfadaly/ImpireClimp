@@ -42,11 +42,13 @@ export function trade(c, min) {
 }
 // How long somebody has been away counts in nights. After a while nothing more happens to them until they come back.
 const counts = (c, r) => !r.out && (c.on.has(r.id) || (r.s.away?.days || 0) < NIGHTS);
+// A new price for the night. Guests who are away keep the price they know until they are back.
+export function setFee(c, n, by) { const sh = c.shops.hotel; sh.fee = n; seen(c); for (const o of c.folk()) if (o.s.hotel && c.on.has(o.id)) { o.s.hotel.fee = n; if (o !== by) tell(c, o.id, 'hotelFee', { fee: n }); } }
 // Every guest pays for the night. Whoever cannot pay has to leave, but never with a debt.
 function hotelNight(c) {
   const sh = c.shops.hotel; let guests = 0; for (const r of Object.values(c.people)) {
-    const h = r.s.hotel; if (!h) continue; if (!started(sh)) { c.checkOut(r, 'closed'); continue; } if (!counts(c, r)) continue;
-    if (h.paid) h.paid = false; else if (r.canPay(sh.fee)) { r.spend(sh.fee, 'hotel'); sh.fees = cents((sh.fees || 0) + sh.fee); if (!c.on.has(r.id)) (r.s.away ||= { days: 0, amount: 0, cost: 0 }).cost += sh.fee; } else { c.checkOut(r, 'money'); continue; } if (r.id !== sh.boss) guests++;
+    const h = r.s.hotel; if (!h) continue; if (!started(sh)) { c.checkOut(r, 'closed'); continue; } if (!counts(c, r)) continue; const fee = c.on.has(r.id) ? sh.fee : Math.min(sh.fee, h.fee ?? sh.fee);
+    if (h.paid) h.paid = false; else if (r.canPay(fee)) { r.spend(fee, 'hotel'); sh.fees = cents((sh.fees || 0) + fee); if (!c.on.has(r.id)) (r.s.away ||= { days: 0, amount: 0, cost: 0 }).cost += fee; } else { c.checkOut(r, 'money'); continue; } if (r.id !== sh.boss) guests++;
   } return guests;
 }
 // Night: every company pays its bills first. Half of what is left goes to an upgrade, if the boss chose one, and the rest to everybody with shares.
@@ -112,7 +114,7 @@ export default {
     c.awayT = 0; for (const id of BIZ_ORDER) { const was = d.shops?.[id]; const sh = c.shops[id] = { ...newShop(id), ...(was?.shares ? was : {}) }; for (const k in sh.shares) if (k !== CITY && !c.people[k]) { sh.shares[CITY] = (sh.shares[CITY] || 0) + sh.shares[k]; delete sh.shares[k]; sh.sale[CITY] = sh.shares[CITY]; } for (const k in sh.pool) if (!c.people[k]) delete sh.pool[k]; if (Object.keys(sh.shares).every((k) => k === CITY)) c.shops[id] = { ...newShop(id), pool: sh.pool }; else tidy(c, id, true); }
   },
   tick(c, dt) { if ((c.awayT -= dt) > 0) return; c.awayT = 60; lookAway(c); const t = c.now(); for (const id of BIZ_ORDER) { const sh = c.shops[id]; const l = sh.asks.filter((a) => t < a.until); if (l.length !== sh.asks.length) { sh.asks = l; seen(c); } } },
-  join(c, r) { r.s.warned = false; if (r.s.leave < c.now()) r.s.leave = 0; /* a last visit before the trip does not take the note down */ const n = takeDown(c, r); if (n) tell(c, r.id, 'sharesBack', { n }); },
+  join(c, r) { r.s.warned = false; const h = r.s.hotel; const { fee } = c.shops.hotel; if (h) { if ((h.fee ?? fee) !== fee) tell(c, r.id, 'hotelFee', { fee }); h.fee = fee; } if (r.s.leave < c.now()) r.s.leave = 0; /* a last visit before the trip does not take the note down */ const n = takeDown(c, r); if (n) tell(c, r.id, 'sharesBack', { n }); },
   gone(c, r) { putUp(c, r); for (const id of BIZ_ORDER) { const sh = c.shops[id]; sh.asks = sh.asks.filter((a) => a.by !== r.id); if (sh.shares[r.id]) tidy(c, id); } },
   back(c, r) { takeDown(c, r); for (const id of BIZ_ORDER) if (c.shops[id].shares[r.id]) tidy(c, id); },
   actions: {
@@ -155,7 +157,7 @@ export default {
     },
     // ---- running it ----
     setPrice(c, r, id, p) { if (!mustBoss(c, r, id)) return no('Only the boss sets the price.'); const d = BIZ[id]; const n = Number(p); if (!Number.isFinite(n)) return no('That is not a price.'); const sh = c.shops[id]; sh.price = Math.max(d.step, Math.min(topPrice(id, sh), Math.round(n / d.step) * d.step)); if (sh.last) r.learn('price'); seen(c); return {}; },
-    setFee(c, r, n) { if (!mustBoss(c, r, 'hotel')) return no('Only the boss of the hotel can do that.'); n = Math.max(1, Math.min(FEE_MAX, Math.round(Number(n)) || 1)); const sh = c.shops.hotel; if (sh.fee === n) return {}; sh.fee = n; seen(c); for (const o of c.folk()) if (o.s.hotel && o !== r) tell(c, o.id, 'hotelFee', { fee: n }); return {}; },
+    setFee(c, r, n) { if (!mustBoss(c, r, 'hotel')) return no('Only the boss of the hotel can do that.'); n = Math.max(1, Math.min(FEE_MAX, Math.round(Number(n)) || 1)); const sh = c.shops.hotel; if (sh.fee !== n) setFee(c, n, r); return {}; },
     dress(c, r, id, text, color) { if (!mustBoss(c, r, id)) return no('Only the boss can do that.'); const n = saneText(text, NAME_MAX); if (n.length < 2) return no('Pick a name with at least 2 letters.'); if (badName(c, n)) return no('Please pick another name.'); if (!COMPANY_COLORS.includes(color) && color !== BIZ[id].color) return no('That is not a colour we have.'); const sh = c.shops[id]; sh.name = n === BIZ[id].name ? null : n; sh.color = color === BIZ[id].color ? null : color; seen(c); return {}; },
     upgrade(c, r, id) { if (!mustBoss(c, r, id)) return no('Only the boss chooses upgrades.'); const sh = c.shops[id]; const cost = upgradeCost(id, sh); if (sh.up) return no('One upgrade at a time.'); if (!cost) return no('It already has everything.'); sh.up = { cost, left: cost }; seen(c); return {}; },
     payUpgrade(c, r, id, n) { if (!mustBoss(c, r, id) || !c.shops[id].up) return no('There is nothing to pay for.'); const sh = c.shops[id]; n = Math.min(amt(n), sh.up.left); if (n <= 0 || !r.spend(n, 'invest')) return no('Not enough money yet.'); sh.up.left = cents(sh.up.left - n); if (sh.up.left <= 0) grow(c, id); r.changed(); seen(c); return { done: !sh.up }; },

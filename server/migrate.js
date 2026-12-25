@@ -6,7 +6,7 @@ const cents = (n) => Math.round(n * 100) / 100;
 // What a house cost back then. It keeps that worth, so nobody gets rich or poor because prices changed.
 const STREETS = { h0: 450, h1: 300, h2: 300, h3: 900 }; const SIZES = [['cabin', 0], ['family', 1500], ['villa', 12000], ['mansion', 60000]];
 const placeCost = (plot) => STREETS[String(plot).slice(0, 2)] || 300;
-const DEEDS = { bosses: 'companies', shifts: 'upgraded' }; // two tasks changed; whoever had done the old one has done the new one
+const DEEDS = ['bosses', 'shifts']; // these two tasks are gone, and the new ones about companies start from nothing, like all companies
 const GONE = ['market', 'biz', 'mission', 'effects', 'pending', 'subs', 'insured', 'autosave', 'lets', 'phase', 'won'];
 
 export function migrate(data) {
@@ -18,10 +18,11 @@ export function migrate(data) {
     if (back > 0) s.savings = cents((s.savings || 0) + back);
     if (s.house?.rent) { (s.home ||= { items: [], store: [], wall: 0, floor: 0 }).store.push(...(s.house.garden || []).map((i) => i.id)); s.house = null; } // nobody rents any more
     if (s.house) { s.house.paid ??= placeCost(s.house.plot) + SIZES.slice(0, SIZES.findIndex(([k]) => k === s.house.size) + 1).reduce((a, [, n]) => a + n, 0); }
-    s.deeds = [...new Set((s.deeds || []).map((d) => DEEDS[d] || d))]; s.peak = null; s.away = null;
+    s.deeds = (s.deeds || []).filter((d) => !DEEDS.includes(d)); s.peak = null; s.away = null;
+    // `changed` shows them a page about what is new, until they have read it.
     // The first steps are different now. Whoever was past the quick ones goes on with the big goals.
     s.step = s.jobs?.done > 0 || s.step > 5 ? 5 : Math.min(s.step || 0, 4); if (s.step === 5 && (s.rides || []).includes('truck')) s.step = 6;
-    s.goals = (s.goals || []).filter((g) => GOALS[g.id]); s.robbed ??= 0; for (const k of GONE) delete s[k];
+    s.goals = (s.goals || []).filter((g) => GOALS[g.id]); s.robbed ??= 0; s.changed = { back }; for (const k of GONE) delete s[k];
   }
   delete city.market; delete city.shops; city.shifts = []; city.plan = PLAN; return data;
 }

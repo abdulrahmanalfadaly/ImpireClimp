@@ -42,7 +42,7 @@ export const STEPS = [
   { title: 'Say hello to the city', hint: 'Press the speech button, write something and press Enter.', test: (r) => r.s.said > 0, reward: 5 },
   { title: 'Do a street job', hint: 'Deliveries, clean-ups, fishing, bids or cranes. The Jobs button shows where they are.', spot: 'jobs', test: (r) => r.s.jobs.done > 0, reward: 25 },
   // The two big goals after that. The bar shows how far you are.
-  { title: 'Buy your own food truck', hint: 'Do street jobs, sell what you fix, and save up. The truck is all yours.', spot: 'truck', big: () => RIDES.truck.cost, test: (r) => r.s.rides.includes('truck') || !!r.s.truck, reward: 60 },
+  { title: 'Buy your own food truck', hint: 'Do street jobs, sell what you fix, and save up. The truck is all yours.', spot: 'truck', big: () => RIDES.truck.cost, test: (r) => r.s.rides.includes('truck') || !!r.s.truck || r.owns() > 0, reward: 60 },
   { title: 'Buy your first company', hint: 'Look for a FOR SALE sign. A company earns money every night, also when you do nothing.', spot: 'company', big: () => Math.min(...BIZ_ORDER.map((id) => BIZ[id].cost)), test: (r) => r.owns() > 0, reward: 200 },
 ];
 
