@@ -12,7 +12,7 @@ export const OWNER_COLORS = ['#2e7bff', '#ff8a4c', '#12a871', '#8b5cf6', '#e0559
 const shares = (n) => plural(n, 'share');
 // A normal day of a company nobody owns yet, in words a new player understands.
 const usual = (id) => nice(normalProfit(id, newShop(id)));
-const WORK_PIC = { coffee: 'ing-cream', arcade: 'ing-topbun', bikes: 'item-bike', studio: 'style-headphones' };
+const WORK_PIC = { coffee: 'ing-espresso', arcade: 'ing-topbun', bikes: 'item-bike', studio: 'style-headphones' };
 const WORK = { rush: 'Serve people at the counter', team: 'Work as a team', fix: 'Fix what people bring in', show: 'Run the show', stay: '' };
 const spark = (h, color) => { if (h.length < 2) return ''; const a = Math.min(...h); const b = Math.max(...h); const pts = h.map((v, i) => `${((i / (h.length - 1)) * 82 + 4).toFixed(1)},${(31 - ((v - a) / (b - a || 1)) * 26).toFixed(1)}`); return `<svg class="spark" viewBox="0 0 90 36" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`; };
 

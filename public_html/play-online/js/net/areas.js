@@ -37,7 +37,8 @@ export class Areas {
   // The connection dropped. The city has already taken you out of races, boats and shifts, so the screen has to follow.
   drop() { for (const a of this.all) a.drop?.(); }
   best(list) { return list.filter(Boolean).sort((a, b) => a.d - b.d)[0] || null; }
-  near(x, z) { return this.best(this.all.map((a) => a.near?.(x, z))); }
+  // During a shift the only thing to do is the work, so your truck or a shop next door does not ask for the same button.
+  near(x, z) { if (this.get('work')?.mine()) return null; return this.best(this.all.map((a) => a.near?.(x, z))); }
   hit(ray) { return this.best(this.all.map((a) => a.hit?.(ray))); }
   // What the chase says about where to go, how fast you are, and what you cannot do now.
   target() { return this.get('rob').target(); }
