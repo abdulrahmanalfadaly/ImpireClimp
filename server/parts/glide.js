@@ -6,7 +6,7 @@ import { GLIDER, ROUTES, TIERS, FLIGHT_MAX, RING_PTS, XP, windAt, layFlight, lan
 const FAST = 26; // no glider is faster than this, in metres for each second
 const seen = (c) => { c.fresh.glide = true; }; const over = (c, id) => { if (!c.flights.delete(id)) return; c.fresh.people = true; };
 // Games and shifts that you cannot fly away from.
-const playing = (c, id) => [c.race, c.floor, c.quiz, c.hide?.phase === 'wait' ? null : c.hide, ...Object.values(c.yards || {})].some((g) => g?.ids?.includes(id));
+const playing = (c, id) => [c.race, c.floor, c.quiz, c.hide?.phase === 'wait' ? null : c.hide, c.fire, ...Object.values(c.yards || {})].some((g) => g?.ids?.includes(id));
 
 export default {
   name: 'glide',

@@ -1,7 +1,7 @@
-// Work Town: four yards where people do one job together. The rules here run on the server, and the browser asks them what you could do next.
+// Work Town: three yards where people do one job together. The rules here run on the server, and the browser asks them what you could do next.
 export const WAIT = 10; export const SHIFT = 100; export const TEAM = 6; // seconds, seconds, people
 const D = -64;
-export const YARDS = { pizza: { x: 48.5, z: D }, toys: { x: 71, z: D }, fire: { x: 106, z: D }, farm: { x: 127.4, z: D } };
+export const YARDS = { pizza: { x: 48.5, z: D }, toys: { x: 71, z: D }, farm: { x: 127.4, z: D } };
 export const HALF = [10, 9]; export const BOARD = [0, 10.6]; // where a shift starts, seen from the middle of a yard
 export const boardAt = (job) => [YARDS[job].x + BOARD[0], YARDS[job].z + BOARD[1]];
 export const TOPS = ['cheese', 'pep', 'mush']; export const TOP_NAMES = { cheese: 'Cheese', pep: 'Pepperoni', mush: 'Mushroom' };
@@ -12,16 +12,13 @@ export const JOBS = {
   pizza: { name: 'Pizza Kitchen', thing: 'pizza', things: 'pizzas', base: 10, more: 0.45, lesson: 'A burned pizza still costs you the dough and the cheese. Waste eats profit.' },
   toys: { name: 'Toy Factory', thing: 'toy', things: 'toys', base: 6, more: 0.9, lesson: 'When everyone brings one part, toys are ready much faster. That is how factories make things cheap.' },
   farm: { name: 'City Farm', thing: 'crop', things: 'crops', base: 15, more: 0.45, lesson: 'You put in seeds and water first and get paid later. That is what an investment is.' },
-  fire: { name: 'Fire Yard', thing: 'fire', things: 'fires', base: 18, more: 0.75, lesson: 'Nobody buys a fire crew. Everyone pays a little tax, so it is there when someone needs it.' },
 };
 export const goalFor = (job, n) => Math.round(JOBS[job].base * (1 + JOBS[job].more * (Math.max(1, n) - 1)));
 const BEDS = Array.from({ length: 12 }, (_, i) => [`bed${i}`, -5.4 + (i % 4) * 3.6, -5 + Math.floor(i / 4) * 3.5]);
-const FIRES = [[-4.6, -3.4], [-4.6, 0.6], [-2.2, 3.4], [2.2, 3.4], [4.6, 0.6], [4.6, -3.4], [2.2, -6], [-2.2, -6]];
 const PLAN = {
   pizza: [['dough', -7.6, 3.4], ['cheese', -6, -5.6], ['pep', -2, -5.6], ['mush', 2, -5.6], ['oven0', 7.4, -4.6], ['oven1', 7.4, -1], ['oven2', 7.4, 2.6], ['till', 0.6, 5], ['bin', -7.6, -1]],
   toys: [['box', -7.8, -5], ['wheel', -7.8, -1.6], ['paint', -7.8, 1.8], ['cell', -7.8, 5.2], ['mach0', 0, -4], ['mach1', 0, 2.6], ['truck', 7.2, 0]],
   farm: [['seeds', -8.4, 5.6], ['well', 8.2, 5.4], ...BEDS, ['crate', 0, 6.4]],
-  fire: [['tap0', -8.2, -1.4], ['tap1', 8.2, -1.4], ...FIRES.map(([x, z], i) => [`fire${i}`, x, z]), ['cat', -7, 6], ['safe', 2, 7.4]],
 };
 export const STATIONS = Object.fromEntries(Object.entries(PLAN).map(([job, l]) => [job, l.map(([id, x, z]) => ({ id, x: YARDS[job].x + x, z: YARDS[job].z + z }))]));
 export const REACH = 1.45; const BAKE = 5; const BURN = 17; const ORDER_FOR = 45; const GROW = 7; const BUILD = 1.5;
@@ -32,7 +29,7 @@ export const newToy = () => { const k = pick(Object.keys(TOYS)); return { k, got
 
 export function openShift(job, t) {
   const s = { job, phase: 'wait', until: t + WAIT * 1000, ids: [], pts: {}, hold: {}, good: 0, bad: 0, most: 0 };
-  if (job === 'pizza') Object.assign(s, { ovens: [null, null, null], orders: [], shelf: [], next: 0 }); if (job === 'toys') s.mach = [newToy(), newToy()]; if (job === 'farm') s.beds = BEDS.map(() => ({ s: 0 })); if (job === 'fire') Object.assign(s, { fires: FIRES.map(() => 0), next: 0, grow: 0, cat: false, catAt: t + 24000 }); return s;
+  if (job === 'pizza') Object.assign(s, { ovens: [null, null, null], orders: [], shelf: [], next: 0 }); if (job === 'toys') s.mach = [newToy(), newToy()]; if (job === 'farm') s.beds = BEDS.map(() => ({ s: 0 })); return s;
 }
 // What using a station would do for this person. With `go` it happens. Answers null when there is nothing to do there.
 export function use(s, id, st, t, go = false) {
@@ -57,15 +54,12 @@ export function use(s, id, st, t, go = false) {
     if (st.startsWith('bed')) { const b = s.beds[n]; if (kind(h) === 'seed' && b.s === 0) return did(3, 'Plant the seeds', () => { s.beds[n] = { s: 1, k: pick(CROPS) }; less(); }); if (kind(h) === 'water' && b.s === 1) return did(3, 'Water the dry beds', () => { b.s = 2; b.at = t; less(); }); if (ripe(b) && (!h || (kind(h) === 'crop' && +what(h) < 3))) return did(4, 'Pick what is ripe', () => { take(`crop:${(h ? +what(h) : 0) + 1}`); s.beds[n] = { s: 0 }; }); return null; }
     return kind(h) === 'crop' ? did(+what(h) > 2 || !s.beds.some(ripe) ? 5 : 2, 'Bring them to the crate', () => { s.good += +what(h); take(null); }, 2) : null;
   }
-  if (st.startsWith('tap')) return h ? null : did(s.fires.some(Boolean) ? 2 : 1, 'Fill a bucket', () => take('water:1'), 0);
-  if (st.startsWith('fire')) return h === 'water:1' && s.fires[n] ? did(3 + s.fires[n] / 10, 'Throw it on a fire', () => { s.fires[n]--; take(null); if (!s.fires[n]) s.good++; }) : null;
-  if (st === 'cat') return !h && s.cat ? did(4, 'Catch the cat', () => { s.cat = false; take('cat'); }) : null; return h === 'cat' ? did(5, 'Bring the cat to the blanket', () => { s.good += 2; take(null); }, 3) : null;
+  return null;
 }
 // Things that happen by themselves. Answers true when something changed.
 export function runShift(s, t) {
   const n = Math.max(1, s.ids.length); let ch = false;
   if (s.job === 'pizza') { const keep = s.orders.filter((o) => t - o.at < ORDER_FOR * 1000); if (keep.length !== s.orders.length) { s.bad += s.orders.length - keep.length; s.orders = keep; ch = true; } if (t >= s.next && s.orders.length < 6) { const k = pick(TOPS); const i = s.shelf.indexOf(k); if (i < 0) s.orders.push({ k, at: t }); else { s.shelf.splice(i, 1); s.good++; } s.next = t + (s.orders.length < 2 ? 1500 : 7600 / (1 + 0.55 * (n - 1))); ch = true; } }
-  if (s.job === 'fire') { if (t >= s.next) { const free = s.fires.map((f, i) => (f ? -1 : i)).filter((i) => i >= 0); if (free.length) { s.fires[pick(free)] = 1; ch = true; } s.next = t + 4600 / (1 + 0.5 * (n - 1)); } if (t >= s.grow) { if (s.grow) { const i = pick(s.fires.map((f, j) => (f && f < 3 ? j : -1)).filter((j) => j >= 0)); if (i !== undefined) { s.fires[i]++; ch = true; } } s.grow = t + 7500 / (1 + 0.5 * (n - 1)); } if (!s.cat && t >= s.catAt) { s.cat = true; s.catAt = t + 30000; ch = true; } }
   return ch;
 }
 // The best thing to do next: the most useful station, and the closest of those.

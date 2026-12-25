@@ -9,7 +9,7 @@ import { BOATHOUSE } from './sea-rules.js';
 import { FEE, FEE_MAX, SHARE, POOR, KEEP } from './money-rules.js';
 
 export const PERMS = {
-  events: ['Start events', 'Coin rain, races, games, busy hours, the city goal and hidden stars'],
+  events: ['Start events', 'Coin rain, races, games, fires, busy hours, the city goal and hidden stars'],
   say: ['Send messages', 'To everybody, or to one person'],
   chat: ['Look after the chat', 'Read it, delete messages, block words and mute people'],
   remove: ['Remove people', 'Time-outs, removing somebody and letting them back in'],
@@ -32,7 +32,7 @@ export const pageOpen = (page, by) => { const need = PAGES[page]?.[1]; return ne
 
 // ---- rules of the city that can be switched: normal value, and the permission that may change it (null is only the owner) ----
 export const RULES = {
-  rain: [true, 'events', 'Coin rain and street races'], busy: [true, 'events', 'Busy hours'], hide: [true, 'events', 'Hide and seek'], house: [true, 'events', 'A rare thing in the auction every day'],
+  rain: [true, 'events', 'Coin rain and street races'], busy: [true, 'events', 'Busy hours'], hide: [true, 'events', 'Hide and seek'], fires: [true, 'events', 'Fires in the city'], house: [true, 'events', 'A rare thing in the auction every day'],
   trades: [true, 'money', 'Trades between players'], gifts: [true, 'money', 'Presents'], loans: [true, 'money', 'Loans between friends'], trucks: [true, 'money', 'Food trucks'], market: [true, 'money', 'The market and auctions'], shares: [true, 'money', 'Buying, selling and giving shares'],
   sending: [true, 'money', 'Sending money by phone'], robbery: [true, 'money', 'Players can rob each other'], sly: [true, 'money', 'Sly the raccoon'],
   crews: [true, 'homes', 'Starting and joining crews'],

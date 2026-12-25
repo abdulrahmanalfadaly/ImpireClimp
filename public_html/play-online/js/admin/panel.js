@@ -83,7 +83,7 @@ export class Panel {
       + card('What happened last', rows(d.feed.map((f) => line(esc(f.text), when(f.at))), 'Quiet so far.'));
   }
   events(d) {
-    const go = [['rain', 'Coin rain'], ['street', 'Street race'], ['kart', 'Kart race'], ['floor', 'Colour floor'], ['quiz', 'Money quiz'], ['hide', 'Hide and seek'], ['party', 'City party'], ['giant', 'Giant fish'], ['sly', 'Sly the raccoon']];
+    const go = [['rain', 'Coin rain'], ['street', 'Street race'], ['kart', 'Kart race'], ['floor', 'Colour floor'], ['quiz', 'Money quiz'], ['hide', 'Hide and seek'], ['fire', 'City fire'], ['party', 'City party'], ['giant', 'Giant fish'], ['sly', 'Sly the raccoon']];
     return card('Start now', `<div class="r">${go.map(([k, n]) => this.btn(n, k, [], { cls: 'gold' })).join('')}</div>${d.calm ? '<p class="m">Things do not start by themselves while the city runs in calm mode.</p>' : ''}`, 'It starts right away, and everybody hears about it.')
       + card('Going on', rows([...d.now.map((e) => `${line(esc(e.name), e.left ? `${wait(e.left)} left` : '')}${this.btn('Stop', 'end', [e.id])}`), ...(d.sale ? [line(`Auction: ${esc(d.sale.name)}`, `Next bid ${fmt(d.sale.bid)}`)] : [])], 'Nothing right now.') + (d.waiting ? `<p class="m">${plural(d.waiting, 'auction')} waiting.</p>` : ''))
       + card('Busy hours', this.form(this.pick('busy', 'Which', Object.keys(BUSY).map((k) => [k, `${BUSY[k].name}. ${BUSY[k].note}`])), this.field('mins', 'How many minutes', { type: 'number', value: 4, min: 1 }), this.btn('Start', 'busy', ['$busy', '$mins'], { cls: 'gold' })))
