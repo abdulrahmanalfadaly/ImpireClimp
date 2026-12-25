@@ -9,7 +9,7 @@ const lent = (c) => c.folk().flatMap((r) => r.s.lent.map((it) => ({ by: r.id, na
 const held = (c, r, n) => { r.s.hold = Math.max(0, cents((r.s.hold || 0) + n)); };
 const things = (lot) => lot.goods || { ...emptyOffer(), items: [{ ...lot.house, stars: 3 }] };
 const show = (l) => ({ id: l.id, by: l.by, name: l.name, goods: things(l), value: l.value, start: l.start });
-const refund = (c) => { const s = c.sale; const r = s.top && c.people[s.top]; if (r) { r.s.cash = cents(r.s.cash + s.bid); held(c, r, -s.bid); c.push(r); } s.top = null; s.topName = null; };
+const refund = (c) => { const s = c.sale; const r = s.top && c.people[s.top]; if (r) { r.put(s.bid); held(c, r, -s.bid); c.push(r); } s.top = null; s.topName = null; };
 
 function begin(c) {
   let lot = c.lots.shift();
@@ -21,7 +21,7 @@ function finish(c) {
   const { lot, top, bid } = c.sale; const goods = lot.goods || null; const what = goodsName(things(lot)); c.sale = null; c.nextSale = 12; seen(c); const seller = lot.by && c.people[lot.by]; const r = top && c.people[top];
   if (!r) { if (seller) { c.hand(seller, goods, 'The auction house', 'Nobody bid this time, so here it is back.'); c.send(seller.id, { t: 'fx', type: 'lotBack', data: { what } }); c.push(seller); } return; }
   held(c, r, -bid); r.book('out', 'stall', bid); const got = goods || { ...emptyOffer(), items: [c.rare(lot.house.type, lot.house.finish, bid)] }; const placed = c.hand(r, got, 'The auction house', 'You had no room, so we kept it safe for you.', bid); r.learn('limit'); r.gainXp(10); r.changed(); c.send(r.id, { t: 'fx', type: 'lotWon', data: { what, price: bid, placed } }); c.push(r);
-  const fee = seller ? Math.round(bid * LOT_FEE) : bid; c.fund = cents(c.fund + fee); if (seller) { seller.link(); seller.earn(bid - fee, 'stall'); c.send(seller.id, { t: 'fx', type: 'lotSold', data: { what, price: bid, fee, name: r.s.player.name } }); c.push(seller); }
+  const fee = seller ? Math.round(bid * LOT_FEE) : bid; c.fund = cents(c.fund + fee); if (seller) { seller.link(); seller.earn(bid - fee, 'stall', 'card'); c.send(seller.id, { t: 'fx', type: 'lotSold', data: { what, price: bid, fee, name: r.s.player.name } }); c.push(seller); }
   c.note({ kind: 'auction', from: lot.by, to: r.id, what, price: bid }); c.news('star', `${r.s.player.name} won ${what.toLowerCase()} for ${fmt(bid)}`, r.id); c.fresh.people = true;
 }
 // Lets somebody offer up to four finished things at once, for the market and for auctions.
@@ -58,8 +58,8 @@ export default {
     },
     pullLot(c, r, id) { const i = c.lots.findIndex((l) => l.id === id && l.by === r.id); if (i < 0) return no('It is too late to take that back.'); const [l] = c.lots.splice(i, 1); c.hand(r, l.goods, 'The auction house', 'You had no room, so we kept it safe for you.'); r.changed(); seen(c); return {}; },
     bidLot(c, r, n, id) {
-      const s = c.sale; if (!s || s.lot.id !== id) return no('That auction is over.'); if (s.lot.by === r.id) return no('That one is yours.'); if (s.top === r.id) return no('You are already winning.'); const need = nextBid(s); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > Math.max(50, s.lot.value * 6)) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough cash for that bid.');
-      const was = s.top; refund(c); if (was) c.send(was, { t: 'fx', type: 'outbid', data: { name: r.s.player.name, bid: n, what: goodsName(things(s.lot)) } }); s.bid = n; s.top = r.id; s.topName = r.s.player.name; s.bids++; s.end = Math.max(s.end, c.now() + LOT_EXTRA * 1000); r.s.cash = cents(r.s.cash - n); held(c, r, n); seen(c); return {};
+      const s = c.sale; if (!s || s.lot.id !== id) return no('That auction is over.'); if (s.lot.by === r.id) return no('That one is yours.'); if (s.top === r.id) return no('You are already winning.'); const need = nextBid(s); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > Math.max(50, s.lot.value * 6)) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough money for that bid.');
+      const was = s.top; refund(c); if (was) c.send(was, { t: 'fx', type: 'outbid', data: { name: r.s.player.name, bid: n, what: goodsName(things(s.lot)) } }); s.bid = n; s.top = r.id; s.topName = r.s.player.name; s.bids++; s.end = Math.max(s.end, c.now() + LOT_EXTRA * 1000); r.draw(n); held(c, r, n); seen(c); return {};
     },
     // The museum keeps your thing behind glass with your name on it. It stays yours, and visitors pay a little every day.
     lend(c, r, uid) {
@@ -69,7 +69,7 @@ export default {
     unlend(c, r, uid) { const i = r.s.lent.findIndex((x) => x.uid === uid); if (i < 0) return no('The museum does not have that.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(r.s.lent.splice(i, 1)[0]); r.changed(); seen(c); return {}; },
     // Things from the gift shop can only be bought for somebody else.
     buyGift(c, r, who, id, note) {
-      const o = c.folkById(who); if (!o || o === r) return no('Pick someone to give it to.'); const f = has(FURNITURE, id) && FURNITURE[id]; if (!f?.gift) return no('The gift shop does not have that.'); if (c.gifts.filter((g) => g.to === who).length >= 20) return no(`${o.s.player.name} has a pile of presents to open first.`); if (!r.spend(f.cost, 'given')) return no('Not enough cash yet.');
+      const o = c.folkById(who); if (!o || o === r) return no('Pick someone to give it to.'); const f = has(FURNITURE, id) && FURNITURE[id]; if (!f?.gift) return no('The gift shop does not have that.'); if (c.gifts.filter((g) => g.to === who).length >= 20) return no(`${o.s.player.name} has a pile of presents to open first.`); if (!r.spend(f.cost, 'given')) return no('Not enough money yet.');
       const value = valueOf('furniture', id); const goods = { cash: 0, items: [], style: [], fur: [id], rides: [], pets: [] }; c.gifts.push({ id: `g${c.nextId++}`, to: who, from: r.id, name: r.s.player.name, note: saneText(note, 80), goods, value, at: c.now() }); r.s.given += value; r.gainXp(6); r.changed(); c.note({ kind: 'gift', from: r.id, to: who, value, fur: [id] }); c.send(who, { t: 'fx', type: 'gift', data: { name: r.s.player.name } }); c.push(o); c.news('gift', `${r.s.player.name} sent ${o.s.player.name} a present`, r.id); return { value };
     },
   },

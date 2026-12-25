@@ -5,6 +5,7 @@
 //   feed(c)     what everyone should know about it, sent again whenever c.fresh[name] is set
 //   profile(c, r)  what to add to a person's public profile
 //   tick(c, dt), day(c), join(c, r), leave(c, r), gone(c, r)   gone is for somebody the admin removed
+//   moved(c, id)   somebody took a step
 //   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
 import rules from '../control.js';
 import homes from './homes.js';
@@ -14,5 +15,7 @@ import park from './park.js';
 import work from './work.js';
 import sea from './sea.js';
 import together from './together.js';
+import money from './money.js';
+import rob from './rob.js';
 
-export const PARTS = [rules, homes, square, pets, park, work, sea, together];
+export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob];

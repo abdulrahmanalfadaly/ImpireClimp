@@ -5,6 +5,7 @@ import { HAIRS, SHIRTS, SKINS } from './models.js';
 import { RUSH, xpFor } from './content.js';
 
 export const I = {
+  shield: '<path d="M12 3l7.500 2.800v5.400c0 4.500-3 8-7.500 9.800-4.500-1.800-7.500-5.300-7.500-9.800V5.800zM12 8v4.500M12 15.800v.2"/>', cash: '<rect x="2.500" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.800"/><path d="M6 9.500v5M18 9.500v5"/>', bag: '<path d="M9 3h6l-1.500 4C17.500 9 20 12.500 20 16c0 3-2.500 5-8 5s-8-2-8-5c0-3.500 2.500-7 6.500-9zM9.500 7h5M12 11.500v5M10 14h4"/>',
   back: '<path d="M14.5 5 7.500 12l7 7"/>', map: '<path d="M3 6.500 9 4l6 2.5L21 4v13.500L15 20l-6-2.5L3 20zM9 4v13.500M15 6.500V20"/>', job: '<rect x="3" y="7.500" width="18" height="12" rx="2.5"/><path d="M9 7.500V5h6v2.5M3 13h18"/>', target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/>', perk: '<path d="M13 2.5 5 13.500h6l-1 8 8-11h-6z"/>', trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H4c0 3 1 4.500 3.400 4.700M17 5.500h3c0 3-1 4.500-3.400 4.700M12 14v3.500M8.500 20.500h7l-1-3h-5z"/>', book: '<path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13.500c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13.500"/>', gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>', coin: '<circle cx="12" cy="12" r="8.500"/><path d="M14.800 9.200c-.6-1-1.600-1.400-2.800-1.400-1.600 0-2.800.8-2.800 2.100 0 2.900 5.700 1.300 5.700 4.200 0 1.300-1.300 2.100-2.900 2.100-1.300 0-2.400-.5-2.900-1.5M12 6v12"/>', chart: '<path d="M4 4v16h16M7.500 15l4-5 3 3 5-7"/>', home: '<path d="M4 11.5 12 4l8 7.500V20h-5.500v-5.500h-5V20H4z"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>', flag: '<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>', phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>', bulb: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.8.8-1 1.5-1 2.5H9c0-1-.2-1.700-1-2.5z"/>',
   sunny: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.600 5.600l1 1M17.400 17.400l1 1M5.600 18.400l1-1M17.400 6.600l1-1"/>', hot: '<path d="M14 14.500V5a2 2 0 1 0-4 0v9.500a4 4 0 1 0 4 0zM12 9v8M18 5h2M18 9h2"/>', cloudy: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.500 3.500 0 0 1-.5 7z"/>', rain: '<path d="M7 14a4 4 0 0 1-.5-8A6 6 0 0 1 18 7a3.500 3.500 0 0 1-.5 7M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/>',
@@ -19,6 +20,11 @@ export const lessonBox = (id) => `<div class="lesson">${icon('bulb')}<div><b>${L
 export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const $ = (s) => document.querySelector(s);
 
+// Your money at a glance: the card is what is in the bank, the note under it is the cash on you.
+export const TIERS = ['sky', 'mint', 'coral', 'plum', 'ink', 'gold'];
+export const bankCard = (g, big = false) => { const s = g.s; return `<div class="bcard ${TIERS[g.rankIndex()]} ${big ? 'xl' : ''}"><div class="bc-top"><span>${CHEVRON}Climb Bank</span><i class="chip2"></i></div><small class="bc-lab">In the bank${s.loan > 0 ? `, owe ${fmt(s.loan)}` : ''}</small><b class="big num">${fmt(Math.floor(s.savings * 100) / 100)}</b><div class="bc-low"><span>${esc(s.player?.name || '')}</span><span class="lvl" aria-label="Level ${s.level}"><b>${s.level}</b><i><u style="width:${(s.xp / xpFor(s.level)) * 100}%"></u></i></span></div></div>`; };
+export const cashNote = (n) => `<div class="cnote"><i>$</i><span>Cash</span><b class="num">${fmt(Math.floor(n * 100) / 100)}</b></div>`;
+
 export class UI {
   constructor(game, sound, thumbs, hooks) {
     Object.assign(this, { g: game, snd: sound, thumbs, hooks });
@@ -28,7 +34,7 @@ export class UI {
       if (!b) { if (e.target === this.sheet && this.closable) this.close(); return; }
       if (b.disabled) return; this.snd.wake(); this.snd.play('tap'); if (b.dataset.a === 'close') this.close(); else this.acts[b.dataset.a]?.(b.dataset.v, b);
     });
-    $('#phone').onclick = () => { if (!this.open) this.phone(); };
+    $('#wallet').onclick = () => { if (!this.open) this.money?.(); }; $('#phone').onclick = () => { if (!this.open) this.phone(); };
     $('#mission').onclick = (e) => { e.currentTarget.blur(); hooks.lookAtTarget(); };
     game.on('mission', (m) => { this.snd.play('win'); this.toast('flag', m.title, m.reward ? `Done! You earned a ${fmt(m.reward)} bonus.` : 'Done!'); });
     game.on('lesson', (id) => this.quiet || this.toast('bulb', 'New money move', LESSONS[id][0]));
@@ -53,7 +59,7 @@ export class UI {
     const g = this.g; const s = g.s; const cash = Math.floor(s.cash * 100) / 100;
     if (this.lastCash !== undefined && cash > this.lastCash + 0.5) { const w = $('#wallet'); w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump'); }
     this.lastCash = cash;
-    $('#wallet').innerHTML = `<span class="big">${fmt(cash)}</span><small>${s.savings > 0 ? `Saved ${fmt(s.savings)}` : `${g.rank().name}`}${s.loan > 0 ? `, owe ${fmt(s.loan)}` : ''}</small><span class="lvl" aria-label="Level ${s.level}"><b>${s.level}</b><i><u style="width:${(s.xp / xpFor(s.level)) * 100}%"></u></i></span>`;
+    $('#wallet').innerHTML = `${bankCard(g)}${cashNote(s.cash)}`;
     const n = s.picks; $('#phone').innerHTML = icon('phone') + (n ? `<em>${n}</em>` : '');
     const m = g.mission(); const el = $('#mission'); el.hidden = !m; if (m) el.innerHTML = `${icon('flag')}<span><b>${m.title}</b><small>${m.hint(g)}</small></span>`;
     this.clock();
@@ -85,7 +91,7 @@ export class UI {
   // ---- buying, fixing, selling ----
   scrap() {
     const g = this.g; const s = g.s; g.ensureAffordable(); const full = s.shelf.length >= g.shelfMax();
-    this.show(`<header><div><h2>Scrapyard</h2><p>Work out your profit before you buy. Some sellers ask too much.</p></div></header><div class="deals">${s.offers.map((o) => { const t = ITEMS[o.type]; const c = CONDITIONS[o.cond]; const cost = o.ask + o.parts; return `<article class="deal">${this.img(`item-${o.type}`, t.name)}<div><h3>${t.name}</h3><div class="muted">${c.name} condition</div>${o.greedy && g.has('eye') ? '<div class="warn">Asking too much</div>' : s.orders.some((x) => x.type === o.type) ? '<div class="want">Someone ordered this</div>' : ''}</div><dl class="num"><div><dt>Asking</dt><dd>${fmt(o.ask)}</dd></div><div><dt>New parts</dt><dd>${fmt(o.parts)}</dd></div><div class="sum"><dt>Total cost</dt><dd>${fmt(cost)}</dd></div><div><dt>Usually sells for</dt><dd>about ${fmt(Math.round(g.worth(o)))}</dd></div></dl><button class="btn ${g.canPay(cost) && !full ? 'gold' : ''}" data-a="buy" data-v="${o.uid}" ${g.canPay(cost) && !full ? '' : 'disabled'}>${full ? 'Shelf is full' : cost ? `Buy for ${fmt(cost)}` : 'Take it, it is free'}</button></article>`; }).join('')}</div>`, {
+    this.show(`<header><div><h2>Scrapyard</h2><p>Work out your profit before you buy. Some sellers ask too much.</p></div></header><div class="deals">${s.offers.map((o) => { const t = ITEMS[o.type]; const c = CONDITIONS[o.cond]; const cost = o.ask + o.parts; return `<article class="deal">${this.img(`item-${o.type}`, t.name)}<div><h3>${t.name}</h3><div class="muted">${c.name} condition</div>${o.greedy && g.has('eye') ? '<div class="warn">Asking too much</div>' : s.orders.some((x) => x.type === o.type) ? '<div class="want">Someone ordered this</div>' : ''}</div><dl class="num"><div><dt>Asking</dt><dd>${fmt(o.ask)}</dd></div><div><dt>New parts</dt><dd>${fmt(o.parts)}</dd></div><div class="sum"><dt>Total cost</dt><dd>${fmt(cost)}</dd></div><div><dt>Usually sells for</dt><dd>about ${fmt(Math.round(g.worth(o)))}</dd></div></dl><button class="btn ${g.canPay(cost, 'stock') && !full ? 'gold' : ''}" data-a="buy" data-v="${o.uid}" ${g.canPay(cost, 'stock') && !full ? '' : 'disabled'}>${full ? 'Shelf is full' : cost ? `Buy for ${fmt(cost)}` : 'Take it, it is free'}</button></article>`; }).join('')}</div>`, {
       buy: (v) => { const it = g.buyOffer(+v); if (!it) return this.no('You cannot afford that one yet.'); this.snd.play('spend'); this.close(); this.toast('wrench', `${ITEMS[it.type].name} bought`, 'Take it to your garage and fix it.'); },
     }, { cls: 'large' });
   }
@@ -143,7 +149,7 @@ export class UI {
   receipt(r, next) {
     const names = { flips: 'Things you fixed and sold', shops: 'Shop sales', gifts: 'Bonuses and gifts', jobs: 'Jobs', shares: 'Gains on investments', interest: 'Bank interest' }; const costs = { stock: 'Broken stuff and parts', supplies: 'Shop supplies', wages: 'Wages', rent: 'Rent and power', living: 'Food and phone', repairs: 'Repairs', treats: 'Treats', events: 'Other choices', subs: 'Subscriptions', interest: 'Loan interest', lots: 'Auction losses', fees: 'Trading fees', home: 'Things for your room', pet: 'Your pet', city: 'City projects', shares: 'Losses on investments' };
     const li = (o, n, sg) => Object.keys(o).filter((k) => o[k] > 0.004).map((k) => `<li><span>${n[k] || k}</span><b class="num">${sg}${fmt(o[k])}</b></li>`).join('');
-    const tip = r.shops.find((x) => x.profit < 0) ? `Your ${BIZ[r.shops.find((x) => x.profit < 0).id].name} lost money today. Try a different price.` : r.profit < 0 ? 'More went out than came in today. One bad day is fine. Three in a row means change something.' : r.autosaved ? `${fmt(r.autosaved)} went straight into savings.` : this.g.s.savings < 1 ? 'You made money but saved nothing. The bank is open tomorrow.' : 'You ended the day with more than you started. That is the whole trick.';
+    const tip = r.shops.find((x) => x.profit < 0) ? `Your ${BIZ[r.shops.find((x) => x.profit < 0).id].name} lost money today. Try a different price.` : r.profit < 0 ? 'More went out than came in today. One bad day is fine. Three in a row means change something.' : this.g.s.savings < 1 ? 'You made money but saved nothing. The bank is open tomorrow.' : 'You ended the day with more than you started. That is the whole trick.';
     this.show(`<section class="receipt" role="dialog" aria-modal="true"><h2>Day ${r.day}</h2><p class="muted">Climb Street, closing time</p><ul>${li(r.in, names, '') || '<li><span>No income today</span><b>$0</b></li>'}<li class="rule"></li>${li(r.out, costs, '-')}<li class="rule"></li><li class="total"><span>${r.profit >= 0 ? 'Profit' : 'Loss'}</span><span class="num ${r.profit >= 0 ? 'good' : 'bad'}">${fmt(Math.abs(r.profit))}</span></li>${r.invested ? `<li><span>Put into your shops</span><b class="num">${fmt(r.invested)}</b></li>` : ''}${r.repaid ? `<li><span>Loan paid back</span><b class="num">${fmt(r.repaid)}</b></li>` : ''}<li><span>Net worth</span><b class="num">${fmt(r.net)}</b></li></ul><p>${tip}</p><p style="margin-top:8px">${icon(r.forecast)} Tomorrow looks ${WEATHER[r.forecast].name.toLowerCase() === 'heatwave' ? 'very hot' : WEATHER[r.forecast].name.toLowerCase()}.</p><button class="btn gold wide" data-a="next">Sleep</button></section>`, { next }, { raw: true, closable: false });
   }
   morning({ news, event }, done) {

@@ -11,12 +11,14 @@ import { Park } from './park.js';
 import { Work } from './work.js';
 import { Harbor } from './harbor.js';
 import { Together } from './together.js';
+import { Atms } from './atm.js';
+import { Rob } from './rob.js';
 
 export class Areas {
   constructor(ctx) {
     // One bar at the bottom for whatever you are playing or doing. Its button belongs to whoever shows it.
     const el = document.querySelector('#game'); let owner = null; let last = ''; let leave = null; ctx.bar = (who, html, quit) => { if (!html && owner !== who) return; owner = html ? who : null; leave = quit; if (html === last) return; last = html; el.hidden = !html; el.innerHTML = html; }; el.onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) { ctx.snd.play('tap'); leave?.(b.dataset.g); } };
-    this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx), new Park(ctx), new Work(ctx), new Harbor(ctx), new Together(ctx)]; ctx.ui.addApp('play', ['Play', 'flag', '#e0559b'], () => this.play(ctx));
+    this.all = [new Homes(ctx), new Square(ctx), new Pals(ctx), new Park(ctx), new Work(ctx), new Harbor(ctx), new Together(ctx), new Atms(ctx), new Rob(ctx)]; ctx.ui.addApp('play', ['Play', 'flag', '#e0559b'], () => this.play(ctx));
   }
   // One page with everything there is to do right now. What is waiting for you comes first.
   play({ ui, hooks }) { const l = this.all.flatMap((a) => a.games?.() || []).sort((a, b) => (b.where === 'Right now') - (a.where === 'Right now') || b.hot - a.hot); const row = (g, i) => `<li class="${g.hot ? 'hot' : ''}">${ui.img(g.pic)}<div class="grow"><b>${g.name}</b><small>${g.note}</small></div><button class="btn small ${g.hot ? 'gold' : 'ghost'}" data-a="go" data-v="${i}">Go there</button></li>`; const by = [...new Set(l.map((g) => g.where))]; return { html: by.map((w) => `<h3>${w}</h3><ul class="list box">${l.map((g, i) => (g.where === w ? row(g, i) : '')).join('')}</ul>`).join(''), more: { go: (i) => { ui.close(); hooks.busTo(...l[i].at); } } }; }
@@ -30,6 +32,12 @@ export class Areas {
   best(list) { return list.filter(Boolean).sort((a, b) => a.d - b.d)[0] || null; }
   near(x, z) { return this.best(this.all.map((a) => a.near?.(x, z))); }
   hit(ray) { return this.best(this.all.map((a) => a.hit?.(ray))); }
+  // What the chase says about where to go, how fast you are, and what you cannot do now.
+  target() { return this.get('rob').target(); }
+  pace() { return this.get('rob').pace(); }
+  blocked() { return this.get('rob').blocked(); }
+  // Whether you are in the middle of a game, so nobody can rob you.
+  busy() { return !document.querySelector('#game').hidden; }
   spot(id) { for (const a of this.all) { const s = a.spot?.(id); if (s) return s; } return null; }
   pins() { return this.all.flatMap((a) => a.pins?.() || []); }
 }

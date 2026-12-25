@@ -18,7 +18,8 @@ import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS
 
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
-const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event', 'museum']);
+const MOVERS = PARTS.filter((p) => p.moved);
+const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'stall', 'event', 'museum']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
 const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -16], [-10.5, -23], [30, -26], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
@@ -42,14 +43,14 @@ export class City {
   // ---- people ----
   load(rec) {
     const r = new Resident({ ...rec.s, market: { ...this.market, own: rec.s.market?.own || {} } }, this);
-    // Money held for a bid when the server stopped goes back in the pocket.
-    if (r.s.hold) { r.s.cash = cents(r.s.cash + r.s.hold); r.s.hold = 0; }
+    // Money held for a bid when the server stopped goes back on the card, and a bag somebody was running off with goes back to its owner.
+    if (r.s.hold) { r.put(r.s.hold); r.s.hold = 0; } if (r.s.taken) { r.put(r.s.taken, 'cash'); r.s.taken = 0; }
     return this.add(r, rec);
   }
   add(r, rec) {
     r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.role = rec.role || null; r.mute = rec.mute || 0; r.rest = rec.rest || 0; r.noTrade = !!rec.noTrade; r.tmp = {}; this.people[r.id] = r;
     for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data }));
-    const earn = r.earn.bind(r); r.earn = (n, cat) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat); }; const count = r.count.bind(r); r.count = (k, n = 1, quiet) => { count(k, n, quiet); const key = { flips: 'sold', fish: 'fish' }[k]; if (key) this.did?.(r, key, n); };
+    const earn = r.earn.bind(r); r.earn = (n, cat, to) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat, to); }; const count = r.count.bind(r); r.count = (k, n = 1, quiet) => { count(k, n, quiet); const key = { flips: 'sold', fish: 'fish' }[k]; if (key) this.did?.(r, key, n); };
     const gain = r.gainXp.bind(r); r.gainXp = (n) => gain(n * (this.speeds?.levels ?? 1));
     return r;
   }
@@ -83,7 +84,7 @@ export class City {
   }
   newPerson(name, look) {
     const n = saneText(name, 14); const id = `p${this.nextId++}`; const r = new Resident(null, this);
-    r.s.player = { name: n, look: saneLook(look) }; r.s.cash = this.rules.start; r.s.uid = this.nextId * 1e7;
+    r.s.player = { name: n, look: saneLook(look) }; r.s.cash = this.rules.start; r.toCard(); r.s.uid = this.nextId * 1e7;
     r.s.offers = [r.makeOffer('skateboard', 'used'), r.makeOffer('boombox'), r.makeOffer('skateboard')];
     this.add(r, { id, joined: this.now(), seen: this.now() }); this.news('flag', `${n} moved to the city`, id); this.dirty = true;
     return r;
@@ -123,7 +124,7 @@ export class City {
   view() {
     const total = this.total(); const floors = towerFloors(total);
     const shops = {}; for (const id of BIZ_ORDER) { const { acc, ...rest } = this.shops[id]; shops[id] = { ...rest, boss: this.boss(id)?.id || null }; }
-    return { name: this.name, day: this.day, minute: this.minute, paused: this.rules.pause, off: Object.keys(this.rules).filter((k) => this.rules[k] === false), weather: this.weather, forecast: this.forecast, trend: this.trend, market: this.market, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
+    return { name: this.name, day: this.day, minute: this.minute, paused: this.rules.pause, off: Object.keys(this.rules).filter((k) => this.rules[k] === false), money: { fee: this.rules.fee, share: this.rules.share, keep: this.rules.keep }, weather: this.weather, forecast: this.forecast, trend: this.trend, market: this.market, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
   }
   // What each part wants everybody to know, by name.
   feeds() { return Object.fromEntries(PARTS.filter((p) => p.feed).map((p) => [p.name, p.feed(this)])); }
@@ -222,9 +223,10 @@ export class City {
   positions() { const list = []; for (const [id, o] of this.on) if (o.moved) { o.moved = false; const p = o.pos; list.push([id, p.x, p.z, p.f, p.v, p.m]); } return list; }
   move(id, p) {
     const o = this.on.get(id); if (!o || !Array.isArray(p)) return; const n = p.map(Number); const from = o.pos; if (n.length < 5 || n.some((v) => !Number.isFinite(v))) return; const r2 = (v) => Math.round(v * 100) / 100;
-    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(175, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true;
+    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(175, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true; o.busy = n[5] === 1;
     // Walking your pet counts once a day, after about a block and a half. Jumps such as the bus do not count.
     const r = this.people[id]; const pal = r.s.pal && r.s.pals.find((x) => x.uid === r.s.pal); if (pal && pal.did.walk !== this.day) { const step = Math.hypot(o.pos.x - from.x, o.pos.z - from.z); if (step < 3) o.far = (o.far || 0) + step; if (o.far > 120) { o.far = 0; r.link(); const x = r.care(pal.uid, 'walk'); if (x) { this.send(id, { t: 'fx', type: 'walked', data: { name: pal.name } }); this.grew(r, pal, x); this.push(r); this.dirty = true; } } }
+    for (const p of MOVERS) p.moved(this, id);
   }
 
   // ---- things happening for everyone at once ----
@@ -255,7 +257,7 @@ export class City {
   placeBid(id, name, bid) {
     const l = this.live; this.refund(); l.bid = bid; l.top = id; l.topName = name; l.bids++; const t = this.now(); if (l.end - t < 8000) l.end = t + 8000; if (id !== 'npc') l.rival = Math.max(l.rival, t + rand(2000, 4500)); this.all({ t: 'live', live: this.liveView() });
   }
-  refund() { const l = this.live; const r = l.top && this.people[l.top]; if (r) { r.s.cash = cents(r.s.cash + l.bid); r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); this.push(r); } }
+  refund() { const l = this.live; const r = l.top && this.people[l.top]; if (r) { r.put(l.bid); r.s.hold = Math.max(0, cents(r.s.hold - l.bid)); this.push(r); } }
   endLive(quiet) {
     const l = this.live; this.live = null; this.nextLive = rand(280, 400); this.dirty = true; const name = (id) => this.people[id]?.s.player.name; let win = null;
     if (l.kind === 'auction') {
@@ -312,7 +314,7 @@ const mustBoss = (c, r, id) => has(BIZ, id) && c.shops[id].open && c.boss(id)?.i
 const ACTIONS = {
   // buying, fixing and selling
   scrap(c, r) { r.ensureAffordable(); },
-  buyOffer(c, r, uid) { const it = r.buyOffer(uid); return it ? { it } : no(r.s.shelf.length >= r.shelfMax() ? 'Your shelf is full.' : 'You cannot afford that one yet.'); },
+  buyOffer(c, r, uid) { const it = r.buyOffer(uid); return it ? { it } : no(r.s.shelf.length >= r.shelfMax() ? 'Your shelf is full.' : 'The scrapyard only takes cash, and you do not carry enough.'); },
   finishFix(c, r, uid, stars, paint) {
     const it = item(r, uid); const t = c.now(); if (!it || it.stars || !paintOk(paint)) return no('That is not on your shelf.'); if (t - (r.tmp.fixed || 0) < 4000) return no('Slow down a little.'); r.tmp.fixed = t;
     const n = Math.max(1, Math.min(3, Math.round(Number(stars)) || 1)); r.finishFix(uid, n, paint); it.by = r.s.player.name; if (n === 3) r.s.stars3++;
@@ -322,14 +324,11 @@ const ACTIONS = {
   haggle(c, r, uid) { const it = item(r, uid); const b = r.tmp.buyer; if (!it || b?.uid !== uid || b.buyer.haggled) return no('They will not go any higher.'); const was = b.buyer.name; if (r.haggle(it, b.buyer)) return { ok: true, buyer: b.buyer }; const buyer = r.buyer(it); r.tmp.buyer = { uid, buyer, next: c.now() + 4000 }; return { ok: false, was, buyer }; },
   sell(c, r, uid) { const b = r.tmp.buyer; if (b?.uid !== uid || !item(r, uid)) return no('They have gone.'); r.tmp.buyer = null; const x = r.sell(uid, b.buyer.offer); return { ...x, price: b.buyer.offer }; },
   order(c, r, uid) { const x = r.fillOrder(uid); return x ? { ...x, price: x.order.pay } : no('Nothing on your shelf matches that order.'); },
-  buyRide(c, r, id) { return has(RIDES, id) && !RIDES[id].tix && !RIDES[id].sea && !r.s.rides.includes(id) && r.buyRide(id) ? {} : no('Not enough cash yet.'); },
+  buyRide(c, r, id) { return has(RIDES, id) && !RIDES[id].tix && !RIDES[id].sea && !r.s.rides.includes(id) && r.buyRide(id) ? {} : no('Not enough money yet.'); },
   ride(c, r, id) { r.s.ride = id && r.s.rides.includes(id) && !RIDES[id].sea ? id : null; },
   // bank
-  deposit(c, r, n) { return { got: r.deposit(amt(n)) }; },
-  withdraw(c, r, n) { return { got: r.withdraw(amt(n)) }; },
   borrow(c, r, n) { return { got: r.borrow(amt(n)) }; },
   repay(c, r, n) { return { got: r.repay(amt(n)) }; },
-  autosave(c, r, n) { r.s.autosave = [0, 10, 20, 30, 50].includes(n) ? n : 0; if (n) r.learn('payself'); },
   buyStock(c, r, id, n) { return has(STOCKS, id) && amt(n) && r.buyStock(id, amt(n)) ? {} : no('That did not go through.'); },
   sellStock(c, r, id, part) { return (has(r.s.market.own, id) && r.sellStock(id, part === 0.5 ? 0.5 : 1)) || no('You do not own any.'); },
   // levels, jobs
@@ -351,13 +350,13 @@ const ACTIONS = {
   // shops
   buySlice(c, r, id, n) {
     if (!has(BIZ, id)) return no('No such shop.'); const sh = c.shops[id]; const mine = sh.slices[r.id] || 0; n = Math.floor(Number(n)) || 0; const left = SLICES - sold(sh); if (n < 1 || n > left) return no('There are not that many slices left.'); if (mine + n > MAX_SLICES) return no(`Nobody can own more than ${MAX_SLICES} slices of one shop.`);
-    if (!r.spend(slicePrice(id, sh) * n, 'invest')) return no('Not enough cash yet.'); const boss = c.boss(id)?.id; const before = sold(sh); sh.slices[r.id] = mine + n; r.s.stats.slices += n; r.learn('invest'); const nb = c.boss(id)?.id;
+    if (!r.spend(slicePrice(id, sh) * n, 'invest')) return no('Not enough money yet.'); const boss = c.boss(id)?.id; const before = sold(sh); sh.slices[r.id] = mine + n; r.s.stats.slices += n; r.learn('invest'); const nb = c.boss(id)?.id;
     if (before < NEED_SLICES && sold(sh) >= NEED_SLICES && !sh.open) c.news('wrench', `Enough slices of the ${BIZ[id].name} are sold. Come and help fix it up!`); if (nb !== boss) c.news('flag', `${r.s.player.name} is the boss of the ${BIZ[id].name}`, r.id); c.fresh.city = true; return { boss: nb === r.id };
   },
-  sellSlice(c, r, id, n) { if (!has(BIZ, id)) return no('No such shop.'); const sh = c.shops[id]; n = Math.floor(Number(n)) || 0; if (n < 1 || n > (sh.slices[r.id] || 0)) return no('You do not own that many.'); const got = cents(slicePrice(id, sh) * SELL_BACK * n); sh.slices[r.id] -= n; if (!sh.slices[r.id]) delete sh.slices[r.id]; r.s.cash = cents(r.s.cash + got); r.changed(); c.boss(id); c.fresh.city = true; return { got }; },
+  sellSlice(c, r, id, n) { if (!has(BIZ, id)) return no('No such shop.'); const sh = c.shops[id]; n = Math.floor(Number(n)) || 0; if (n < 1 || n > (sh.slices[r.id] || 0)) return no('You do not own that many.'); const got = cents(slicePrice(id, sh) * SELL_BACK * n); sh.slices[r.id] -= n; if (!sh.slices[r.id]) delete sh.slices[r.id]; r.put(got); r.changed(); c.boss(id); c.fresh.city = true; return { got }; },
   fixShop(c, r, id) {
     if (!has(BIZ, id)) return no('No such shop.'); const sh = c.shops[id]; const t = c.now(); if (t - (r.tmp.hammer || 0) < 700) return no('Slow down a little.'); r.tmp.hammer = t;
-    if (sh.open && sh.broken) { sh.broken = false; const cost = repairCost(id, c.perksOf(id)); sh.supplies = cents(sh.supplies + cost); r.gainXp(12); const tip = nice(Math.max(2, cost * 0.25)); r.earn(tip, 'jobs'); c.fresh.city = true; if (c.boss(id)?.id !== r.id) c.news('wrench', `${r.s.player.name} fixed the ${BIZ[id].name}`, r.id); return { tip }; }
+    if (sh.open && sh.broken) { sh.broken = false; const cost = repairCost(id, c.perksOf(id)); sh.supplies = cents(sh.supplies + cost); r.gainXp(12); const tip = nice(Math.max(2, cost * 0.25)); r.earn(tip, 'tipped'); c.fresh.city = true; if (c.boss(id)?.id !== r.id) c.news('wrench', `${r.s.player.name} fixed the ${BIZ[id].name}`, r.id); return { tip }; }
     if (sh.open) return no('It is already open.'); if (sold(sh) < NEED_SLICES) return no(`${NEED_SLICES - sold(sh)} more slices have to be sold first.`); sh.fixed++; r.gainXp(10); c.fresh.city = true;
     if (sh.fixed >= 4) { sh.open = true; c.news('flag', `The ${BIZ[id].name} is open!`); c.all({ t: 'opened', id }); } return { fixed: sh.fixed };
   },
@@ -370,22 +369,22 @@ const ACTIONS = {
     const h = c.shops[id].help; if (!has(h.kept, who)) { if (h.left < 1) return no('All of today\'s shifts are taken. Allow more, or ask tomorrow.'); h.left--; h.kept[who] = true; c.fresh.city = true; } r.tmp.invited = t; c.send(who, { t: 'fx', type: 'invited', data: { name: r.s.player.name, shop: id, wage: c.shops[id].help.wage } }); return {}; },
   askWork(c, r, id) { const boss = has(BIZ, id) && c.shops[id].open && c.boss(id); if (!boss || boss === r) return no('There is no boss to ask.'); if (!c.on.has(boss.id)) return no(`${boss.s.player.name} is not in the city right now.`); const t = c.now(); if (t - (r.tmp.asked || 0) < 20000) return no('You just asked. Give them a moment.'); r.tmp.asked = t; c.send(boss.id, { t: 'fx', type: 'wantwork', data: { name: r.s.player.name, shop: id } }); return { name: boss.s.player.name }; },
   // The boss says how it went. A good word comes with a tip out of the boss's own pocket.
-  rate(c, r, id, i) { const k = c.shifts.findIndex((x) => x.id === id && x.boss === r.id); const x = c.shifts[k]; if (!x || ![0, 1, 2].includes(i)) return no('That shift was already rated.'); const o = c.people[x.by]; const tip = tipFor(x.wage, i); if (tip && !r.spend(tip, 'tips')) return no('Not enough cash for that tip.'); c.shifts.splice(k, 1); o.link(); if (tip) o.earn(tip, 'jobs'); if (i === 2) o.s.work.great++; c.note({ kind: 'tip', from: r.id, to: o.id, value: tip }); c.send(o.id, { t: 'fx', type: 'rated', data: { name: r.s.player.name, i, tip, shop: x.shop } }); c.push(o); return { tip }; },
+  rate(c, r, id, i) { const k = c.shifts.findIndex((x) => x.id === id && x.boss === r.id); const x = c.shifts[k]; if (!x || ![0, 1, 2].includes(i)) return no('That shift was already rated.'); const o = c.people[x.by]; const tip = tipFor(x.wage, i); if (tip && !r.spend(tip, 'tips')) return no('Tips are paid in cash, and you do not carry enough.'); c.shifts.splice(k, 1); o.link(); if (tip) o.earn(tip, 'tipped'); if (i === 2) o.s.work.great++; c.note({ kind: 'tip', from: r.id, to: o.id, value: tip }); c.send(o.id, { t: 'fx', type: 'rated', data: { name: r.s.player.name, i, tip, shop: x.shop } }); c.push(o); return { tip }; },
   setKeep(c, r, id, n) { if (!mustBoss(c, r, id)) return no('Only the boss can do that.'); c.shops[id].keep = [0, 20, 50].includes(n) ? n : 20; c.fresh.city = true; },
   chip(c, r, id, n) {
-    if (!has(PROJECTS, id)) return no('No such project.'); const p = c.projects[id]; if (p.built) return no('It is already built.'); n = Math.min(amt(n), cents(PROJECTS[id].cost - p.raised), r.spare()); if (n < 1) return no('Not enough cash of your own.'); r.spend(n, 'city'); p.raised = cents(p.raised + n); p.by[r.id] = cents((p.by[r.id] || 0) + n); r.s.given += n; r.gainXp(Math.min(60, 5 + Math.round((n / PROJECTS[id].cost) * 80))); r.learn('city'); c.checkProjects(); c.fresh.city = true; return { n, built: p.built };
+    if (!has(PROJECTS, id)) return no('No such project.'); const p = c.projects[id]; if (p.built) return no('It is already built.'); n = Math.min(amt(n), cents(PROJECTS[id].cost - p.raised), r.own()); if (n < 1) return no('Not enough money of your own.'); r.spend(n, 'city'); p.raised = cents(p.raised + n); p.by[r.id] = cents((p.by[r.id] || 0) + n); r.s.given += n; r.gainXp(Math.min(60, 5 + Math.round((n / PROJECTS[id].cost) * 80))); r.learn('city'); c.checkProjects(); c.fresh.city = true; return { n, built: p.built };
   },
   // looks, pets, home
-  buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough cash yet.'); },
+  buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough money yet.'); },
   wear(c, r, id) { if (!has(STYLE, id) || !r.s.style.includes(id)) return no('You do not own that.'); const { slot } = STYLE[id]; if (r.s.wear[slot] === id) delete r.s.wear[slot]; else r.s.wear[slot] = id; },
   // What the Admin button in the game shows and does. A role decides what is allowed, see control.js.
   control(c, r, name, ...args) { return control(c, roleOf(c, r), name, args); },
   panel(c, r, page, arg) { return view(c, roleOf(c, r), page, arg); },
-  adopt(c, r, id) { if (!has(PETS, id) || !forSale(id, c.now())) return no('That pet is not for sale right now.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
+  adopt(c, r, id) { if (!has(PETS, id) || !forSale(id, c.now())) return no('That pet is not for sale right now.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough money yet.'); },
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
-  care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
+  care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough money yet.'); c.grew(r, p, x); return {}; },
   namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p || isEgg(p.kind)) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
-  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough cash yet.'); },
+  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough money yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
   visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
@@ -400,7 +399,7 @@ const ACTIONS = {
   },
   unlist(c, r, id) { const i = c.stall.findIndex((x) => x.id === id && x.by === r.id); if (i < 0) return no('It is not there any more.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...c.stall[i].goods }); if (why) return no(`${why}.`); c.give(r, c.stall.splice(i, 1)[0].goods, 'stall', false); r.changed(); c.fresh.city = true; return {}; },
   buyListed(c, r, id) {
-    const i = c.stall.findIndex((x) => x.id === id); const l = c.stall[i]; if (!l) return no('Someone was quicker. It is gone.'); if (l.by === r.id) return no('That one is yours.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...l.goods }); if (why) return no(`${why}.`); if (!r.spend(l.price, 'stall')) return no('Not enough cash yet.'); c.stall.splice(i, 1); const what = goodsName(l.goods); const o = c.people[l.by]; o.link(); o.earn(l.price, 'stall'); c.hand(r, l.goods, 'The market', '', l.price); r.changed(); c.note({ kind: 'stall', from: l.by, to: r.id, what, price: l.price }); c.send(l.by, { t: 'fx', type: 'soldListed', data: { name: r.s.player.name, what, price: l.price } }); c.push(o); c.fresh.city = true; return { what };
+    const i = c.stall.findIndex((x) => x.id === id); const l = c.stall[i]; if (!l) return no('Someone was quicker. It is gone.'); if (l.by === r.id) return no('That one is yours.'); const why = cannotTake(r, emptyOffer(), { ...emptyOffer(), ...l.goods }); if (why) return no(`${why}.`); if (!r.spend(l.price, 'stall')) return no('The market only takes cash, and you do not carry enough.'); c.stall.splice(i, 1); const what = goodsName(l.goods); const o = c.people[l.by]; o.link(); o.earn(l.price, 'stall'); c.hand(r, l.goods, 'The market', '', l.price); r.changed(); c.note({ kind: 'stall', from: l.by, to: r.id, what, price: l.price }); c.send(l.by, { t: 'fx', type: 'soldListed', data: { name: r.s.player.name, what, price: l.price } }); c.push(o); c.fresh.city = true; return { what };
   },
   // gifts
   gift(c, r, id, raw, note) {
@@ -441,7 +440,7 @@ const ACTIONS = {
     if (at + 1 === l.gates.length) { l.done.push(r.id); place = l.done.length; pay = nice(JOB_PAY[r.topRank()] * ([2, 1.5, 1.2][place - 1] || 0.8)); r.earn(pay, 'event'); r.gainXp(20); c.push(r); } c.all({ t: 'gate', id: r.id, at: at + 1, place, name: r.s.player.name, pay }); return { place, pay };
   },
   bid(c, r, n) {
-    const l = c.live; if (l?.kind !== 'auction') return no('The auction is over.'); if (l.top === r.id) return no('You are already winning.'); const need = c.nextBid(); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > l.value * 6) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough cash for that bid.'); c.placeBid(r.id, r.s.player.name, n); r.s.cash = cents(r.s.cash - n); r.s.hold = cents((r.s.hold || 0) + n); return {};
+    const l = c.live; if (l?.kind !== 'auction') return no('The auction is over.'); if (l.top === r.id) return no('You are already winning.'); const need = c.nextBid(); n = Math.round(amt(n)); if (n < need) return no(`The next bid is ${fmt(need)}.`); if (n > l.value * 6) return no('That is far more than it is worth. Check your number.'); if (!r.canPay(n)) return no('Not enough money for that bid.'); c.placeBid(r.id, r.s.player.name, n); r.draw(n); r.s.hold = cents((r.s.hold || 0) + n); return {};
   },
   // moving to another device
   moveCode(c, r) { for (const [k, m] of c.moves) if (m.id === r.id || m.until < c.now()) c.moves.delete(k); const k = code(8); c.moves.set(k, { id: r.id, until: c.now() + 6e5 }); return { code: k }; },

@@ -10,7 +10,7 @@ function setup(names = ['Omar', 'Zaid', 'Lina'], data = null) {
   return { c, r, ids: r.map((x) => x.id), wait: (ms) => { t += ms; }, run: (s) => { for (let i = 0; i < s * 2; i++) { t += 500; c.tick(0.5); } }, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data) };
 }
 const thing = (r, o = {}) => { const it = { uid: ++r.s.uid, type: 'bike', cond: 'solid', paid: 0, stars: 3, paint: 'mint', ...o }; r.s.shelf.push(it); return it; };
-const money = (c) => Object.values(c.people).reduce((a, r) => a + r.s.cash + r.s.hold, 0) + c.fund;
+const money = (c) => Object.values(c.people).reduce((a, r) => a + r.s.cash + r.s.savings + r.s.hold, 0) + c.fund;
 
 test('stands: one each, nobody takes yours, and it makes room for more', () => {
   const { c, r: [A, B], ids: [a, b] } = setup(); assert.ok(c.act(a, 'takeStand', [99, 'x', 0]).err); assert.ok(c.act(a, 'takeStand', ['0', 'x', 0]).err); assert.deepEqual(c.act(a, 'takeStand', [0, 'Best bikes\nin town', 2]), {}); assert.equal(A.s.stand.words, 'Best bikes in town'); assert.ok(c.act(b, 'takeStand', [0, '', 0]).err); c.act(a, 'takeStand', [1, '', 77]); assert.equal(A.s.stand.spot, 1); c.act(b, 'takeStand', [0, '', 0]); assert.equal(c.feeds().square.stands.length, 2);
@@ -26,14 +26,14 @@ test('the market takes pets, outfits and bundles, and old listings still work', 
 
 test('auctions: money is held, given back, and paid out once', () => {
   const { c, r: [A, B, C], ids: [a, b, d], run, fx } = setup(); c.houseDay = c.day; const it = thing(A); assert.ok(c.act(a, 'sellLot', [{ items: [it.uid] }, 40]).before === 0); run(14); assert.equal(c.sale.lot.by, a); const id = c.sale.lot.id; const all = money(c);
-  assert.ok(c.act(a, 'bidLot', [50, id]).err, 'not on your own thing'); assert.ok(c.act(b, 'bidLot', [10, id]).err, 'below the start'); assert.ok(c.act(b, 'bidLot', [40, 'l0']).err); assert.deepEqual(c.act(b, 'bidLot', [40, id]), {}); assert.equal(B.s.cash, 960); assert.equal(B.s.hold, 40); assert.ok(c.act(b, 'bidLot', [500, id]).err, 'already winning'); assert.ok(c.act(d, 'bidLot', [1e6, id]).err); c.act(d, 'bidLot', [nextBid(c.sale), id]); assert.equal(B.s.cash, 1000); assert.equal(B.s.hold, 0); assert.equal(fx(b, 'outbid').length, 1); assert.ok(Math.abs(money(c) - all) < 0.01);
-  const saved = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(saved.lots.length, 1, 'a running auction starts again after a restart'); assert.equal(saved.people[d].s.cash, 1000);
-  const { bid } = c.sale; run(50); assert.equal(c.sale, null); assert.equal(C.s.shelf[0].uid, it.uid); assert.equal(C.s.hold, 0); assert.equal(C.s.cash, 1000 - bid); assert.equal(fx(a, 'lotSold')[0].fee, Math.round(bid * LOT_FEE)); assert.ok(A.s.cash >= 1000 + bid - Math.round(bid * LOT_FEE)); run(60); assert.equal(C.s.shelf.length, 1);
+  assert.ok(c.act(a, 'bidLot', [50, id]).err, 'not on your own thing'); assert.ok(c.act(b, 'bidLot', [10, id]).err, 'below the start'); assert.ok(c.act(b, 'bidLot', [40, 'l0']).err); assert.deepEqual(c.act(b, 'bidLot', [40, id]), {}); assert.equal(B.s.cash, 960); assert.equal(B.s.hold, 40); assert.ok(c.act(b, 'bidLot', [500, id]).err, 'already winning'); assert.ok(c.act(d, 'bidLot', [1e6, id]).err); c.act(d, 'bidLot', [nextBid(c.sale), id]); assert.equal(B.s.cash + B.s.savings, 1000); assert.equal(B.s.hold, 0); assert.equal(fx(b, 'outbid').length, 1); assert.ok(Math.abs(money(c) - all) < 0.01);
+  const saved = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(saved.lots.length, 1, 'a running auction starts again after a restart'); assert.equal(saved.people[d].s.cash + saved.people[d].s.savings, 1000);
+  const { bid } = c.sale; run(50); assert.equal(c.sale, null); assert.equal(C.s.shelf[0].uid, it.uid); assert.equal(C.s.hold, 0); assert.equal(C.s.cash, 1000 - bid); assert.equal(fx(a, 'lotSold')[0].fee, Math.round(bid * LOT_FEE)); assert.ok(A.s.cash + A.s.savings >= 1000 + bid - Math.round(bid * LOT_FEE)); run(60); assert.equal(C.s.shelf.length, 1);
 });
 
 test('auctions: unsold things come back, and a removed bidder does not win', () => {
   const { c, r: [A, B, C], ids: [a, b], run } = setup(); c.houseDay = c.day; C.role = 'owner'; const it = thing(A); c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); assert.equal(A.s.shelf.length, 0); run(14); run(50); assert.equal(A.s.shelf[0].uid, it.uid);
-  c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); run(16); c.act(b, 'bidLot', [40, c.sale.lot.id]); c.act(C.id, 'control', ['remove', b]); assert.equal(B.s.cash, 1000); assert.equal(B.s.hold, 0); assert.equal(c.sale.top, null); c.act(C.id, 'control', ['remove', a]); assert.equal(c.sale, null); assert.equal(A.s.shelf[0].uid, it.uid);
+  c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); run(16); c.act(b, 'bidLot', [40, c.sale.lot.id]); c.act(C.id, 'control', ['remove', b]); assert.equal(B.s.cash + B.s.savings, 1000); assert.equal(B.s.hold, 0); assert.equal(c.sale.top, null); c.act(C.id, 'control', ['remove', a]); assert.equal(c.sale, null); assert.equal(A.s.shelf[0].uid, it.uid);
 });
 
 test('the house auctions one rare thing a day, only when there is company', () => {

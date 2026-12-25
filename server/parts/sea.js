@@ -15,7 +15,7 @@ function off(c, id, spot = null) {
   if (k === id) { delete c.boats[k]; b.crew.forEach((q, i) => ashore(c, q, ...to, i + 1)); } else b.crew = b.crew.filter((q) => q !== id); ashore(c, id, ...to); seen(c); people(c);
 }
 const shoal = (c) => ({ id: ++c.seaId, ...seaSpot(c.shoals), until: c.now() + (SHOAL_TIME * (0.6 + Math.random() * 0.7)) * 1000, left: 14 }); const bottle = (c) => ({ id: ++c.seaId, ...seaSpot(c.bottles) });
-const at = (c, r) => c.shoals.find((s) => near(c, r, s.x, s.z, SHOAL_R + 2)); const paid = (c, r, n, xp) => { r.earn(n, 'jobs'); r.gainXp(xp); r.changed(); c.push(r); c.dirty = true; };
+const at = (c, r) => c.shoals.find((s) => near(c, r, s.x, s.z, SHOAL_R + 2)); const paid = (c, r, n, xp) => { r.earn(n, 'fish'); r.gainXp(xp); r.changed(); c.push(r); c.dirty = true; };
 function bigEnd(c, won) {
   const b = c.big; c.big = null; seen(c); const l = Object.entries(b.by).filter(([id, n]) => n >= 4 && c.people[id]); for (const [id] of l) { const r = c.people[id]; const n = won ? nice(base(r) * (0.9 + 0.12 * Math.min(5, l.length))) : 0; if (won) { c.did(r, 'giant'); paid(c, r, n, 20); } c.send(id, { t: 'fx', type: 'bigEnd', data: { won, pay: n, n: l.length } }); }
   if (won) c.news('trophy', `${l.map(([id]) => name(c.people[id])).join(', ')} pulled up a giant tuna!`);
@@ -45,7 +45,7 @@ export default {
   leave(c, r) { off(c, r.id); if (c.holes[r.id]) { delete c.holes[r.id]; seen(c); } },
   quiet: ['tug', 'cast', 'pull', 'dig', 'digFor'],
   actions: {
-    buyBoat(c, r, id) { if (!BOATS.includes(id) || !RIDES[id].cost || RIDES[id].chest) return no('That is not for sale.'); if (!near(c, r, ...BOATHOUSE, 12)) return no('Come to the boat house first.'); if (r.s.rides.includes(id)) return no('You already have that boat.'); if (!r.buyRide(id)) return no('Not enough cash yet.'); if (r.s.ride === id) r.s.ride = null; if (RIDES[id].cost > 5000) c.news('star', `${name(r)} bought a ${RIDES[id].name.toLowerCase()}`, r.id); return {}; },
+    buyBoat(c, r, id) { if (!BOATS.includes(id) || !RIDES[id].cost || RIDES[id].chest) return no('That is not for sale.'); if (!near(c, r, ...BOATHOUSE, 12)) return no('Come to the boat house first.'); if (r.s.rides.includes(id)) return no('You already have that boat.'); if (!r.buyRide(id)) return no('Not enough money yet.'); if (r.s.ride === id) r.s.ride = null; if (RIDES[id].cost > 5000) c.news('star', `${name(r)} bought a ${RIDES[id].name.toLowerCase()}`, r.id); return {}; },
     // Everyone may borrow the old rowing boat.
     sail(c, r, id) { if (id !== 'row' && !(BOATS.includes(id) && r.s.rides.includes(id))) return no('You do not have that boat.'); if (boatOf(c, r.id)) return no('You are already on a boat.'); const p = posOf(c, r.id); if (!p || !(near(c, r, ...BOATHOUSE, 12) || onDock(p.x, p.z, 1.5) || onIsle(p.x, p.z, 2))) return no('Go to the harbor first.'); if (c.race?.ids.includes(r.id)) return no('Finish your race first.'); c.boats[r.id] = { kind: id, crew: [] }; seen(c); people(c); return {}; },
     board(c, r, id) { const b = typeof id === 'string' && Object.hasOwn(c.boats, id) ? c.boats[id] : null; const p = posOf(c, id); if (!b || !p) return no('That boat has left.'); if (boatOf(c, r.id)) return no('You are already on a boat.'); if (!near(c, r, p.x, p.z, 17)) return no('Come closer first.'); if (b.crew.length + 1 >= RIDES[b.kind].seats) return no('Every seat is taken.'); b.crew.push(r.id); c.send(id, { t: 'fx', type: 'aboard', data: { name: name(r) } }); seen(c); people(c); return {}; },

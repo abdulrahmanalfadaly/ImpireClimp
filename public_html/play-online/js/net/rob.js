@@ -1,0 +1,106 @@
+// Robbery as you see it: the button behind somebody's back, the warning, the chase with the red bag, and Sly the raccoon.
+// The city decides everything. This only shows it, and tells the city when you hold on and when you let go.
+import * as THREE from 'three';
+import { Kit, free } from '../kit.js';
+import { fmt } from '../state.js';
+import { icon, esc } from '../ui.js';
+import { NEW_LEVEL } from './rules.js';
+import { REACH, SLOW, behind } from './money-rules.js';
+
+const PI = Math.PI; const RED = '#d8402b'; const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const HURRY = 1.25; // whoever was robbed runs a little faster, so catching the thief is possible
+
+export function makeBag() {
+  const k = new Kit(); k.ball(0.46, RED, 0, 0.95, -0.52, { s: [1, 1.05, 0.85] }); k.cyl(0.12, 0.2, 0.2, '#a52c1a', 0, 1.36, -0.52); k.cyl(0.2, 0.2, 0.05, '#ffc83d', 0, 0.95, -0.93, { r: [PI / 2, 0, 0], g: 'shiny' }); return k.build();
+}
+// A raccoon on two legs, with a mask, a striped tail and a red scarf.
+function makeSly() {
+  const FUR = '#8b93a5'; const DARK = '#3a4056'; const PALE = '#e6e9f0'; const root = new THREE.Group(); const b = new Kit();
+  b.box(0.5, 0.56, 0.4, FUR, 0, 0.3, 0, { round: 0.18, seg: 3 }); b.box(0.32, 0.38, 0.12, PALE, 0, 0.36, 0.16, { round: 0.06 }); b.torus(0.2, 0.06, RED, 0, 0.88, 0, { r: [PI / 2, 0, 0] }); b.box(0.12, 0.26, 0.06, RED, 0.14, 0.62, 0.2, { r: [0.1, 0, 0.2], round: 0.02 });
+  b.box(0.66, 0.5, 0.52, FUR, 0, 0.9, 0.02, { round: 0.2, seg: 4 }); b.box(0.6, 0.18, 0.1, DARK, 0, 1.12, 0.26, { round: 0.05 }); b.box(0.3, 0.18, 0.2, PALE, 0, 0.95, 0.3, { round: 0.08 }); b.ball(0.06, '#1c1a24', 0, 1.08, 0.42);
+  for (const s of [-1, 1]) { b.ball(0.062, '#ffffff', s * 0.15, 1.21, 0.31, { s: [1, 1.15, 0.5] }); b.ball(0.034, '#1c1a24', s * 0.14, 1.21, 0.345); b.ball(0.13, DARK, s * 0.24, 1.42, 0, { s: [1, 1.1, 0.5] }); b.ball(0.07, PALE, s * 0.24, 1.42, 0.05, { s: [1, 1.1, 0.5] }); }
+  root.add(b.build()); const t = new Kit(); for (let i = 0; i < 6; i++) t.ball(0.17 - Math.abs(i - 2) * 0.016, i % 2 ? DARK : FUR, 0, 0.06 + i * 0.16, -0.05 * i, { s: [1, 0.8, 1] }); const tail = t.build(); tail.position.set(0, 0.42, -0.2); tail.rotation.x = -0.95; root.add(tail);
+  const limb = (len, w) => { const k = new Kit(); k.box(w, len, w, DARK, 0, -len, 0, { round: w * 0.4 }); return k.build(); }; const L = [[-0.13, 0.36], [0.13, 0.36], [-0.3, 0.78], [0.3, 0.78]].map(([x, y], i) => { const m = limb(i < 2 ? 0.32 : 0.34, 0.14); m.position.set(x, y, 0); root.add(m); return m; });
+  root.userData = { L, tail }; root.scale.setScalar(0.95); return root;
+}
+
+export class Rob {
+  constructor(ctx) {
+    Object.assign(this, ctx); this.name = 'rob'; this.runs = []; this.bags = new Map(); this.sly = null; this.grab = null; this.warn = 0; this.html = '';
+    const add = (id, tag = 'div') => { const el = document.createElement(tag); el.id = id; el.hidden = true; document.querySelector('#hud').append(el); return el; };
+    this.box = add('chase'); this.btn = add('grab', 'button'); this.btn.type = 'button'; this.btn.innerHTML = '<i class="prog"></i><kbd>F</kbd><span></span>'; this.word = this.btn.querySelector('span'); this.bar = this.btn.querySelector('.prog');
+    this.btn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.snd.wake(); this.btn.setPointerCapture(e.pointerId); this.hold(); }); for (const k of ['pointerup', 'pointercancel']) this.btn.addEventListener(k, () => this.letGo());
+    addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && e.target.tagName !== 'INPUT') this.hold(); }); addEventListener('keyup', (e) => { if (e.code === 'KeyF') this.letGo(); }); addEventListener('blur', () => this.letGo());
+    this.box.addEventListener('click', (e) => { if (e.target.closest('[data-off]')) this.me.act('ride', null).then((r) => r.err && this.ui.no(r.err)); });
+    const on = (k, f) => this.me.on(k, f); on('sly', (d) => this.slyAt(d)); on('slyGone', (d) => { this.snd.play('win'); this.ui.toast('shield', '', d.text); });
+    on('grabbed', (d) => { this.warn = this.t + d.left; this.by = d.name; this.snd.play('bad'); if (navigator.vibrate) navigator.vibrate([80, 60, 80]); this.draw(); }); on('grabSafe', () => { this.warn = 0; this.snd.play('win'); this.ui.toast('shield', 'You kept your cash', `${this.by || 'The thief'} got nothing.`); this.draw(); });
+    on('grabOff', (d) => { this.grab = null; if (d.why) this.ui.no(d.why); }); on('robbed', () => { this.warn = 0; this.told = this.t; this.snd.play('bad'); if (navigator.vibrate) navigator.vibrate(250); }); on('robEnd', (d) => this.over(d));
+  }
+  get t() { return performance.now() / 1000; }
+  set(d) {
+    const had = this.carrying(); this.runs = (d?.runs || []).map((r) => ({ ...r, end: this.t + r.left, free: this.t + r.head })); this.slyOn = !!d?.sly; if (!this.slyOn) this.slyAt(null); if (!had && this.carrying()) { this.grab = null; this.snd.play('perfect'); this.world.player.path = []; this.world.player.target = null; } this.draw();
+  }
+  carrying() { return this.runs.find((r) => r.thief === this.me.id) || null; }
+  mine() { return this.runs.find((r) => r.victim === this.me.id) || null; }
+  // A bag full of cash is heavy, and somebody who was robbed is in a hurry.
+  pace() { return this.carrying() ? SLOW : this.mine() && !this.me.s.ride ? HURRY : 1; }
+  blocked() { return this.carrying() ? 'Bring the bag home first.' : null; }
+  where(id) { if (id === 'sly') return this.sly; if (id === this.me.id) return this.world.player?.root.position; const o = this.others.who.get(id); return o?.seen && o.m !== 3 ? o : null; }
+  target() { const r = this.carrying(); if (r) return { x: r.hide.at[0], z: r.hide.at[1], h: 4, id: 'hide' }; const m = this.mine(); const p = m && this.where(m.thief); return p ? { x: p.x, z: p.z, h: 4, id: 'thief' } : null; }
+
+  // ---- grabbing ----
+  // The person you could rob from where you stand.
+  victim() {
+    const { me, world } = this; const p = world.player?.root.position; if (!p || !this.hooks.canMeet() || this.ui.open || me.s.ride || me.s.level < NEW_LEVEL || me.city.off.includes('robbery') || this.runs.some((r) => r.thief === me.id)) return null;
+    let best = null; let bd = REACH; for (const o of this.others.who.values()) { if (!o.seen || !o.p.loot || o.m > 1 || !o.root?.visible) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd && behind(o, p.x, p.z)) { bd = d; best = o; } } return best;
+  }
+  async hold() {
+    const o = this.prey; if (!o || this.grab || this.ui.open || !this.hooks.canMeet()) return; const g = this.grab = { id: o.id, name: o.p.name, from: this.t, time: 0 }; const r = await this.me.act('rob', o.id); if (this.grab !== g) { if (!r.err) this.me.act('robStop'); return; } if (r.err) { this.grab = null; this.ui.no(r.err); return; } g.from = this.t; g.time = r.time;
+  }
+  letGo() { const g = this.grab; if (!g) return; this.grab = null; if (g.time) this.me.act('robStop'); }
+
+  // The news says the same thing again, so it is left out for the people it is about.
+  knows() { return this.t - (this.told || -9) < 2; }
+
+  // ---- how it ended ----
+  over(d) {
+    this.told = this.t; const { ui, snd, me } = this; const own = d.thief === me.id; const lost = d.victim === me.id; const f = fmt; this.warn = 0; const good = () => { snd.play('big'); this.hooks.cheer(); };
+    if (d.by === me.id) { good(); ui.toast('shield', `You caught ${d.name}!`, `${lost ? `Your ${f(d.bag)} is back.` : `${d.victimName} has the ${f(d.bag)} back.`}${d.fine ? ` ${d.name} paid you ${f(d.fine)}.` : d.prize ? ` You got a ${f(d.prize)} reward.` : ''}`); }
+    else if (own) { if (d.how === 'away') { good(); ui.toast('coin', `You got away with ${f(d.lost)}`, 'The other half fell out of the bag on the way.'); } else { snd.play('bad'); ui.toast('shield', d.how === 'caught' ? `${d.byName} caught you` : 'You lost the bag', d.how === 'caught' ? `${d.victimName} has everything back${d.fine ? `, and you paid ${f(d.fine)}` : ''}.` : `${d.victimName} has everything back.`); } }
+    else if (lost) { if (d.how === 'away') { snd.play('no'); ui.toast('shield', `${d.name} got away with ${f(d.lost)}`, `${f(d.bag - d.lost)} fell out and is yours again. Nobody can rob you for a day. Money on your card is always safe.`); } else { snd.play('win'); ui.toast('shield', `Your ${f(d.bag)} is back`, d.how === 'caught' ? `${d.byName} caught ${d.name} for you.` : `${d.name} lost the bag.`); } }
+  }
+
+  // ---- Sly ----
+  slyAt(d) {
+    if (!d) { if (this.sly) { free(this.sly.m); this.sly.tag.remove(); this.sly = null; } return; } if (!this.sly) { const m = makeSly(); m.traverse((q) => { if (q.isMesh) q.castShadow = true; }); const tag = document.createElement('div'); tag.className = 'who wanted'; tag.innerHTML = '<div><b>Sly</b></div>'; this.tags.append(tag); this.world.scene.add(m); this.sly = { m, tag, x: d.x, z: d.z, f: d.f, v: 0 }; }
+    // Positions come twice a second, so he walks to where he will be when the next one comes.
+    const s = this.sly; s.to = [d.x + Math.sin(d.f) * d.v * 0.5, d.z + Math.cos(d.f) * d.v * 0.5]; s.left = 0.5; s.tf = d.f; s.go = d.v; if (Math.hypot(s.x - d.x, s.z - d.z) > 9) { s.x = d.x; s.z = d.z; }
+  }
+  drawSly(dt) {
+    const s = this.sly; if (!s) return; if (s.left > 0) { const k = Math.min(1, dt / s.left); s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; s.left -= dt; } else s.go = 0; let a = s.tf - s.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; s.f += a * Math.min(1, dt * 9); s.v += (s.go - s.v) * Math.min(1, dt * 8);
+    const { L, tail } = s.m.userData; const w = Math.sin(this.t * (s.v > 4.5 ? 15 : 8)) * Math.min(0.95, s.v * 0.18); L[0].rotation.x = w; L[1].rotation.x = -w; L[2].rotation.x = -w; L[3].rotation.x = w; tail.rotation.z = Math.sin(this.t * 5) * 0.25; const crouch = s.v > 0.3 && s.v < 4.5 ? 0.22 : 0; s.m.position.set(s.x, this.world.groundY(s.x, s.z) + Math.abs(w) * 0.06, s.z); s.m.rotation.set(crouch, s.f, 0);
+    const q = this.shown() && Math.hypot(s.x - this.world.focus.x, s.z - this.world.focus.z) < 45 && this.project(V(s.x, 2, s.z)); s.tag.hidden = !q; if (q) s.tag.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;
+  }
+  shown() { return !document.querySelector('#hud').hidden; }
+
+  // ---- every frame ----
+  update(dt) {
+    this.drawSly(dt); this.drawBags(); const o = this.grab ? null : this.victim(); this.prey = o;
+    if (this.grab?.time && this.ui.open) this.letGo();
+    const g = this.grab; const show = !!(g || o); if (this.btn.hidden === show) this.btn.hidden = !show; if (show) { const w = g ? `Taking ${esc(g.name)}'s cash` : `Hold to grab ${esc(o.p.name)}'s cash`; if (w !== this.said) { this.said = w; this.word.innerHTML = w; } this.bar.style.transform = `scaleX(${g?.time ? Math.min(1, (this.t - g.from) / g.time) : 0})`; }
+    const n = Math.ceil(this.t * 2); if (n !== this.tock) { this.tock = n; if (this.runs.length || this.html || this.warn) this.draw(); }
+  }
+  // The red bag, on the back of whoever runs with it.
+  drawBags() {
+    for (const [id, b] of this.bags) if (!this.runs.some((r) => r.id === id)) { if (b.o.parent) free(b.o); this.bags.delete(id); }
+    for (const r of this.runs) { const on = r.thief === 'sly' ? this.sly?.m : r.thief === this.me.id ? this.world.player?.person : this.others.who.get(r.thief)?.person; const root = on?.parent; if (!root) continue; const b = this.bags.get(r.id); if (b?.on === on) continue; if (b?.o.parent) free(b.o); const o = makeBag(); on.add(o); this.bags.set(r.id, { o, on }); }
+  }
+  draw() {
+    const { me } = this; let h = ''; let cls = ''; const s = (r) => Math.max(0, Math.ceil(r.end - this.t)); const row = (ic, a, b, n, more = '') => `${icon(ic)}<span><b>${a}</b><small>${b}</small></span>${more}<em class="num">${n}</em>`; const get = me.s.ride ? '<button class="btn small gold" data-off type="button">Get off to run</button>' : '';
+    const c = this.carrying(); const m = this.mine();
+    if (c) h = row('bag', `Run to ${esc(c.hide.name)}!`, `${fmt(c.bag)} in the bag. If anybody touches you, it all goes back.`, s(c)); else if (this.warn > this.t) { cls = 'hot'; h = row('shield', `${esc(this.by)} is after your cash!`, 'Turn round or walk away, quick.', Math.ceil(this.warn - this.t)); } else if (m) h = row('shield', `${m.thief === 'sly' ? 'Sly' : esc(m.name)} took ${fmt(m.bag)} from you`, `Touch ${m.thief === 'sly' ? 'him' : 'the thief'} before ${esc(m.hide.name)} to get it all back.`, s(m), get);
+    else { const p = this.world.player?.root.position; const r = p && this.runs.find((q) => { const w = this.where(q.thief); return w && Math.hypot(w.x - p.x, w.z - p.z) < 50; }); if (r) h = row('shield', `Catch ${esc(r.name)}!`, `${esc(this.ui.name(r.victim))} lost ${fmt(r.bag)}. Touch the thief for a reward.`, s(r), get); }
+    if (h === this.html && cls === this.box.className) return; this.html = h; this.box.className = cls; this.box.hidden = !h; this.box.innerHTML = h;
+  }
+  drop() { this.grab = null; this.warn = 0; this.runs = []; this.slyAt(null); this.draw(); }
+}

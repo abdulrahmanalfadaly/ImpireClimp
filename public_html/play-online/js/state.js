@@ -7,6 +7,7 @@ import { MISSIONS, OLD_MISSIONS } from './missions.js';
 import {
   JOB_PAY, JOB_SLOTS, JOBS, JOB_ORDER, RUSH, PERKS, xpFor, GOALS, STOCKS, STOCK_ORDER, TRADE_FEE, FURNITURE, roomSize, STYLE, PETS, FISH, MURALS, PROJECTS,
 } from './content.js';
+import { CASH_IN, CASH_OUT, feeOf } from './net/money-rules.js';
 
 export const SAVE_KEY = 'empire-climb-v2';
 const OLD_KEY = 'empire-climb-v1'; // the first version's save, read once and never changed
@@ -78,33 +79,37 @@ export class Game {
 
   // ---- money ----
   book(side, cat, amt) { this.s.ledger[side][cat] = cents((this.s.ledger[side][cat] || 0) + amt); }
-  earn(amt, cat) {
-    this.s.cash = cents(this.s.cash + amt);
+  // Money has two pockets: `cash` is what you carry, `savings` is what is on your bank card.
+  put(amt, to = 'card') { const k = to === 'cash' ? 'cash' : 'savings'; this.s[k] = cents(this.s[k] + amt); }
+  // Where it goes depends on what it is for, unless `to` says so.
+  earn(amt, cat, to = CASH_IN.has(cat) ? 'cash' : 'card') {
+    this.put(amt, to);
     this.book('in', cat, amt);
     this.changed();
   }
-  canPay(amt) { return this.s.cash + 0.001 >= amt; }
+  // What you could pay with. People and the scrapyard only take cash, places take your card and then your cash.
+  funds(cat) { const s = this.s; return CASH_OUT.has(cat) ? s.cash : cents(Math.max(0, s.savings) + Math.max(0, s.cash)); }
+  canPay(amt, cat) { return this.funds(cat) + 0.001 >= amt; }
+  // Takes money out without writing down what it was for.
+  draw(amt, cat) {
+    const s = this.s; const card = CASH_OUT.has(cat) ? 0 : Math.min(Math.max(0, s.savings), amt);
+    s.savings = cents(s.savings - card); s.cash = cents(s.cash - (amt - card));
+  }
   spend(amt, cat) {
-    if (!this.canPay(amt)) return false;
-    this.s.cash = cents(this.s.cash - amt);
+    if (!this.canPay(amt, cat)) return false;
+    this.draw(amt, cat);
     if (cat === 'invest') this.s.ledger.invested = cents(this.s.ledger.invested + amt);
     else this.book('out', cat, amt);
     this.changed();
     return true;
   }
-  // A bill you cannot refuse: cash first, then savings, then an expensive automatic loan.
+  // A bill you cannot refuse: your card first, then your cash, then an expensive automatic loan.
   bill(amt, cat) {
-    const s = this.s;
-    const res = { cash: Math.min(s.cash, amt), savings: 0, borrowed: 0 };
-    let left = cents(amt - res.cash);
-    if (left > 0) { res.savings = Math.min(s.savings, left); left = cents(left - res.savings); }
-    if (left > 0) res.borrowed = left;
-    s.cash = cents(s.cash - res.cash);
-    s.savings = cents(s.savings - res.savings);
-    s.loan = cents(s.loan + res.borrowed);
+    const s = this.s; const have = Math.min(this.funds(), amt); const borrowed = cents(amt - have);
+    this.draw(have); s.loan = cents(s.loan + borrowed);
     this.book('out', cat, amt);
     this.changed();
-    return res;
+    return { borrowed };
   }
   // Pays back cash that a losing sale pushed below zero: savings first, then the loan.
   cover() {
@@ -154,11 +159,14 @@ export class Game {
     this.changed();
     return amt;
   }
-  withdraw(amt) {
-    amt = Math.min(amt, this.s.savings);
+  // `percent` is what it costs, on top of what you get. Taking out everything leaves the fee out of what you get.
+  withdraw(amt, percent = 0) {
+    const s = this.s; amt = Math.min(amt, Math.floor((s.savings / (1 + percent / 100)) * 100) / 100);
     if (amt <= 0) return 0;
-    this.s.savings = cents(this.s.savings - amt);
-    this.s.cash = cents(this.s.cash + amt);
+    const fee = Math.min(cents(s.savings - amt), feeOf(amt, percent));
+    s.savings = cents(s.savings - amt - fee);
+    s.cash = cents(s.cash + amt);
+    if (fee > 0) this.book('out', 'fees', fee);
     this.changed();
     return amt;
   }
@@ -167,16 +175,16 @@ export class Game {
     amt = Math.min(amt, this.loanLimit());
     if (amt <= 0) return 0;
     this.s.loan = cents(this.s.loan + amt);
-    this.s.cash = cents(this.s.cash + amt);
+    this.put(amt);
     this.learn('debt');
     this.changed();
     return amt;
   }
   repay(amt) {
-    amt = Math.min(amt, this.s.loan, this.s.cash);
+    amt = Math.min(amt, this.s.loan, this.funds());
     if (amt <= 0) return 0;
     this.s.loan = cents(this.s.loan - amt);
-    this.s.cash = cents(this.s.cash - amt);
+    this.draw(amt);
     this.changed();
     return amt;
   }
@@ -209,7 +217,7 @@ export class Game {
     s.shelf.push(it);
     s.offers[i] = this.makeOffer();
     // Always leave one deal the player can afford, so nobody gets stuck.
-    if (!s.offers.some((x) => x.ask + x.parts <= Math.max(s.cash, 14))) {
+    if (!s.offers.some((x) => x.ask + x.parts <= Math.max(this.funds(), 14))) {
       s.offers[i] = { ...this.makeOffer('skateboard', 'rough'), ask: 6, parts: 3 };
     }
     this.changed();
@@ -217,8 +225,8 @@ export class Game {
   }
   ensureAffordable() {
     const s = this.s;
-    if (!s.shelf.length && !s.offers.some((x) => x.ask + x.parts <= s.cash)) {
-      const free = s.cash < 9;
+    if (!s.shelf.length && !s.offers.some((x) => x.ask + x.parts <= this.funds())) {
+      const free = this.funds() < 9;
       s.offers[0] = { ...this.makeOffer('skateboard', 'rough'), ask: free ? 0 : 6, parts: free ? 0 : 3, free };
     }
   }
@@ -464,7 +472,7 @@ export class Game {
     const record = score > (s.jobs.best[id] || 0);
     if (record) s.jobs.best[id] = score;
     s.jobs.stars[id] = Math.max(s.jobs.stars[id] || 0, stars);
-    if (pay > 0) this.earn(pay, 'jobs');
+    if (pay > 0) this.earn(pay, id === 'fishing' ? 'fish' : 'jobs');
     else if (pay < 0) this.bill(-pay, 'lots');
     if (RUSH[id] && stars > 0) {
       // Good service is remembered today and tomorrow. Only the best turn counts, so it does not pile up.
@@ -570,10 +578,10 @@ export class Game {
   holding(id) { const o = this.s.market.own[id]; return o ? cents(o.n * this.price(id)) : 0; }
   stocksValue() { const m = this.s.market; return m ? cents(Object.keys(m.own).reduce((a, id) => a + this.holding(id), 0)) : 0; }
   buyStock(id, amt) {
-    amt = Math.min(amt, this.s.cash);
+    amt = Math.min(amt, this.funds());
     if (amt < 1 || !this.marketOpen()) return false;
     const fee = cents(amt * TRADE_FEE);
-    this.s.cash = cents(this.s.cash - amt);
+    this.draw(amt);
     this.book('out', 'fees', fee);
     const o = (this.s.market.own[id] ||= { n: 0, cost: 0 });
     o.n += (amt - fee) / this.price(id);
@@ -587,7 +595,7 @@ export class Game {
     if (!o) return null;
     const got = cents(o.n * part * this.price(id));
     const paid = cents(o.cost * part);
-    this.s.cash = cents(this.s.cash + got);
+    this.put(got);
     o.n -= o.n * part;
     o.cost = cents(o.cost - paid);
     if (part === 1 || o.n * this.price(id) < 0.5) delete this.s.market.own[id];
@@ -626,7 +634,7 @@ export class Game {
     if (i < 0) return 0;
     this.s.home.store.splice(i, 1);
     const got = Math.round(FURNITURE[id].cost * 0.5);
-    if (got) this.earn(got, 'gifts');
+    if (got) this.earn(got, 'gifts', 'card');
     this.learn('resale');
     return got;
   }
