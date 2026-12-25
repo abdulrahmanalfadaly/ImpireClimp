@@ -42,4 +42,13 @@ test('the dashboard sign-in', async (t) => {
   // Guessing: after eight wrong tries even the right password has to wait.
   const g = browser(); const many = await Promise.all(Array.from({ length: 14 }, (_, i) => g.ask('signin', 'Sami', `guess number ${i}`))); assert.ok(many.filter((r) => /Too many/.test(r.err)).length >= 5); assert.match((await g.ask('signin', 'Sami', PASS)).err, /Too many/); assert.ok(!(await o.ask('view', 'city')).err, 'somebody who is signed in can go on');
   await o.ask('server', 'close'); await new Promise((r) => { s.p.on('exit', r); }); s = await start(); assert.equal((await browser().ask('state')).need, 'signin'); assert.doesNotMatch(s.out, /choose your password/);
+
+  // Signing in once is enough: a restart keeps everybody signed in, and only a hash of the token is on the disk.
+  const list = path.join(data, 'signed-in.json'); const again = async () => { const e = new Promise((r) => { s.p.on('exit', r); }); s.p.stdin.write('\n'); await e; s = await start(); }; const token = o.cookie.split('=')[1];
+  assert.equal((await o.ask('state')).owner, true); assert.match(o.set, /Max-Age=7776000/); assert.ok(token.length === 64 && !fs.readFileSync(list, 'utf8').includes(token));
+  // A sign-in that is used stays, one that was not used for too long ends, and signing out or a reset counts after a restart too.
+  const o3 = browser(); await o3.ask('signin', 'Sami', PASS); const o4 = browser(); await o4.ask('signin', 'Sami', PASS); await o4.ask('signout'); const old = o4.cookie; const age = (days) => { const l = JSON.parse(fs.readFileSync(list, 'utf8')); for (const x of Object.values(l)) x.until = Date.now() + days * 864e5; return JSON.stringify(l); };
+  const nearly = age(1); s.p.kill('SIGKILL'); await new Promise((r) => { s.p.on('exit', r); }); fs.writeFileSync(list, nearly); s = await start(); o.set = ''; assert.equal((await o.ask('state')).owner, true); assert.match(o.set, new RegExp(`=${token};.*Max-Age=7776000`)); assert.ok(Object.values(JSON.parse(fs.readFileSync(list, 'utf8'))).some((x) => x.until > Date.now() + 89 * 864e5)); o4.cookie = old; assert.equal((await o4.ask('state')).need, 'signin');
+  const late = age(-1); s.p.kill('SIGKILL'); await new Promise((r) => { s.p.on('exit', r); }); fs.writeFileSync(list, late); s = await start(); assert.equal((await o3.ask('state')).need, 'signin'); await o3.ask('signin', 'Sami', PASS); execFileSync(process.execPath, [path.join(dir, '../reset-password.js')], { env }); await again(); assert.equal((await o3.ask('state')).need, 'setup');
+  fs.writeFileSync(list, 'not json'); await again(); assert.equal((await o3.ask('state')).need, 'setup');
 });

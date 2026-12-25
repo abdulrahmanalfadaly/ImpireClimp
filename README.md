@@ -45,7 +45,7 @@ The city is saved in `server/data/city.json`, which stays out of Git.
 
 The dashboard is a separate page at `/dashboard`, with controls for events, messages, players, prices, homes, shops, crews, the chat, accounts, roles and settings.
 
-- **Signing in:** open it on the computer that runs the city the first time, and choose a name and a password. After that you can sign in from any device on your home Wi-Fi.
+- **Signing in:** open it on the computer that runs the city the first time, and choose a name and a password. After that you can sign in from any device on your home Wi-Fi. A browser stays signed in, also when the city restarts, until you sign out, change the password, or do not open the dashboard for 90 days.
 - **Forgot the password:** double-click `Reset dashboard password.bat`, then open the dashboard on the same computer and choose a new one.
 - **Where the password is kept:** only a salted hash of it, in `server/data/dashboard.json`, which stays out of Git. A home network link is not encrypted, so use a password you do not use anywhere else. Put the city behind HTTPS before opening it to the internet.
 - **Roles:** the owner decides what each role can do. People with a role get an Admin button on the phone in the game with only those pages. A role can also get its own dashboard sign-in.

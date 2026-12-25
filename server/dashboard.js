@@ -9,7 +9,8 @@ import { roleOf, control, view } from './control.js';
 import { PERMS } from '../public_html/play-online/js/net/control-rules.js';
 
 const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }; const derive = promisify(scrypt);
-const DAY = 864e5; const STAY = DAY / 2; const SHORT = 8;
+const DAY = 864e5; const STAY = DAY * 90; // signed in until 90 days without opening the dashboard
+const SHORT = 8;
 async function lock(password) { const salt = randomBytes(16).toString('hex'); return { salt, hash: (await derive(password.normalize('NFKC'), salt, 32, COST)).toString('hex'), v: randomBytes(6).toString('hex') }; }
 async function fits(password, login) { const a = await derive(password.normalize('NFKC'), login?.salt || 'nobody', 32, COST); return !!login?.hash && timingSafeEqual(a, Buffer.from(login.hash, 'hex')); }
 const goodPassword = (p) => typeof p === 'string' && p.length >= SHORT && p.length <= 200;
@@ -26,19 +27,24 @@ export function atHome(req) {
 const BODY_MAX = 200000;
 export class Dashboard {
   // city() gives the city that is running. The other functions save it, swap it for a copy, restart it and close it.
-  constructor({ dir, port, city, save, swap, restart, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, restart, close, link, now, sessions: new Map(), wrong: new Map() }); }
+  constructor({ dir, port, city, save, swap, restart, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, restart, close, link, now, signed: path.join(dir, 'signed-in.json'), sessions: new Map(), wrong: new Map() });
+    try { for (const [k, x] of Object.entries(JSON.parse(fs.readFileSync(this.signed, 'utf8')))) if (x.until > now()) this.sessions.set(k, x); } catch { /* nobody is signed in yet */ }
+  }
   // Read every time, so a reset works while the city is running.
   read() { try { const d = JSON.parse(fs.readFileSync(this.file, 'utf8')); return { owner: d.owner || null, logins: d.logins || {}, codes: d.codes || [] }; } catch (e) { if (e.code === 'ENOENT') return { owner: null, logins: {}, codes: [] }; throw e; } }
   write(d) { const tmp = `${this.file}.new`; fs.writeFileSync(tmp, JSON.stringify(d), { mode: 0o600 }); fs.renameSync(tmp, this.file); }
+  // Who is signed in, so a restart does not sign anybody out. The browser has the token, and here is only a hash of it.
+  keep() { for (const [k, s] of this.sessions) if (s.until < this.now()) this.sessions.delete(k); try { const tmp = `${this.signed}.new`; fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.sessions)), { mode: 0o600 }); fs.renameSync(tmp, this.signed); } catch (e) { console.error('Could not remember who is signed in', e); } }
+  give(res, key) { res.setHeader('Set-Cookie', `${this.cookie}=${key}; HttpOnly; SameSite=Strict; Path=/dashboard; Max-Age=${key ? STAY / 1000 : 0}`); }
   tries(ip) { const t = this.now(); const l = (this.wrong.get(ip) || []).filter((x) => t - x < 3e5); this.wrong.set(ip, l); return l; }
 
   // Who is behind this request, with what they may do right now. A changed role or password counts at once.
-  who(req, d) {
+  who(req, res, d) {
     const raw = (req.headers.cookie || '').split(/;\s*/).find((x) => x.startsWith(`${this.cookie}=`))?.slice(this.cookie.length + 1); const key = raw && hash(raw); const s = key && this.sessions.get(key); if (!s) return null;
-    const login = s.id === 'owner' ? d.owner : has(d.logins, s.id) && d.logins[s.id]; if (s.until < this.now() || login?.v !== s.v) { this.sessions.delete(key); return null; } s.until = this.now() + STAY; const by = this.person(s.id, d); return by && { ...by, key };
+    const login = s.id === 'owner' ? d.owner : has(d.logins, s.id) && d.logins[s.id]; if (s.until < this.now() || login?.v !== s.v) { this.sessions.delete(key); this.keep(); return null; } if (s.until < this.now() + STAY - DAY) { s.until = this.now() + STAY; this.keep(); this.give(res, raw); } const by = this.person(s.id, d); return by && { ...by, key };
   }
   person(id, d) { const c = this.city(); if (id === 'owner') return { id, name: d.owner.name, owner: true, dash: true, can: Object.keys(PERMS) }; const r = has(c.people, id) && c.people[id]; const by = r && !r.out && roleOf(c, r); return by && !by.owner && by.can.includes('dash') ? { ...by, dash: true } : null; }
-  open(res, id, v) { for (const [k, s] of this.sessions) if (s.until < this.now()) this.sessions.delete(k); const key = randomBytes(32).toString('hex'); this.sessions.set(hash(key), { id, v, until: this.now() + STAY }); res.setHeader('Set-Cookie', `${this.cookie}=${key}; HttpOnly; SameSite=Strict; Path=/dashboard; Max-Age=${STAY / 1000}`); }
+  open(res, id, v) { const key = randomBytes(32).toString('hex'); this.sessions.set(hash(key), { id, v, until: this.now() + STAY }); this.keep(); this.give(res, key); }
 
   async handle(req, res) {
     const say = (r, status = 200) => { const t = JSON.stringify(r); res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': Buffer.byteLength(t) }); res.end(t); };
@@ -49,7 +55,7 @@ export class Dashboard {
     try { return say(await this.answer(req, res, what, a)); } catch (e) { console.error(`Dashboard: ${what.slice(0, 30)} failed`, e); return say(no('Something went wrong. Please try again.'), 500); }
   }
   async answer(req, res, what, a) {
-    const d = this.read(); const home = atHome(req); const ip = plain(req.socket.remoteAddress); const by = this.who(req, d); const tries = this.tries(ip);
+    const d = this.read(); const home = atHome(req); const ip = plain(req.socket.remoteAddress); const by = this.who(req, res, d); const tries = this.tries(ip);
     const me = (b) => ({ need: null, name: b.name, owner: b.owner, can: b.can }); const slow = no('Too many wrong tries. Wait five minutes and try again.');
     if (what === 'state') return by ? me(by) : d.owner?.hash ? { need: 'signin' } : { need: home ? 'setup' : 'wait', name: d.owner?.name || '' };
     if (what === 'setup') {
@@ -69,7 +75,7 @@ export class Dashboard {
       const made = await lock(a[1]); const now = this.read(); if (!now.codes.some((q) => q.h === h)) return no('That code does not work. Ask for a new one.'); now.codes = now.codes.filter((q) => q.h !== h); now.logins[x.id] = made; this.write(now); this.open(res, x.id, made.v); return me(b);
     }
     if (!by) return { ...no('Please sign in again.'), need: 'signin' };
-    if (what === 'signout') { this.sessions.delete(by.key); res.setHeader('Set-Cookie', `${this.cookie}=; HttpOnly; SameSite=Strict; Path=/dashboard; Max-Age=0`); return { ok: true }; }
+    if (what === 'signout') { this.sessions.delete(by.key); this.keep(); this.give(res, ''); return { ok: true }; }
     if (what === 'password') {
       if (tries.length >= 8) return slow; const login = by.id === 'owner' ? d.owner : d.logins[by.id]; if (!await fits(String(a[0] ?? '').slice(0, 200), login)) { tries.push(this.now()); return no('Your old password is not right.'); } if (!goodPassword(a[1])) return weak;
       const made = await lock(a[1]); const now = this.read(); if (by.id === 'owner') now.owner = { ...now.owner, ...made }; else now.logins[by.id] = made; this.write(now); this.open(res, by.id, made.v); this.note(by, 'changed their dashboard password'); return { ok: true, did: 'changed your password. Other devices have to sign in again' };
