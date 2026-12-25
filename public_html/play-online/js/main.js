@@ -198,11 +198,11 @@ async function boot() {
     const s = mine.talk.tick(world.t) && project(overHead(p.root, p.person, world.camera, V(0, 0, 0))); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div></div>'; mine.el.firstChild.append(mine.talk.el); tags.append(mine.el); } mine.el.hidden = false; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - NAME_GAP).toFixed(1)}px)`;
   }
   function tell(dt) {
-    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
+    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0, ...(p.air === null ? [] : [r(p.air)])]; if (sent?.length === now.length && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
   }
 
   // With the game out of sight nobody can see a thief coming, so the city is told you are busy.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && sent) { sent = [...sent.slice(0, 5), 2]; net.at(sent); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sent) { sent = [...sent.slice(0, 5), 2, ...sent.slice(6)]; net.at(sent); } });
 
   // ---- where to go and what you can do ----
   function target() {

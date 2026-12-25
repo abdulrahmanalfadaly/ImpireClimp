@@ -117,7 +117,7 @@ server.on('upgrade', (req, socket) => {
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', run: RUN, build: fresh.build, restart: coming(), id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      reply({ t: 'welcome', run: RUN, build: fresh.build, restart: coming(), id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => city.where(id, o)) });
       city.push(me); if (city.rules.hello) send(me.id, { t: 'fx', type: 'notice', data: { title: `Welcome to ${city.name}`, text: city.rules.hello } }); return;
     }
     if (!me || peers.get(me.id) !== peer) return;

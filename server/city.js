@@ -17,6 +17,7 @@ import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js'
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
+const SKY = 60; // nobody can be higher than this, in metres
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
 const MOVERS = PARTS.filter((p) => p.moved);
 const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'stall', 'event', 'museum']);
@@ -221,10 +222,12 @@ export class City {
     for (const p of PARTS) if (p.feed && this.fresh[p.name]) { this.fresh[p.name] = false; this.all({ t: 'part', name: p.name, data: p.feed(this) }); }
   }
   // Where everybody is, sent ten times a second but only for people who moved.
-  positions() { const list = []; for (const [id, o] of this.on) if (o.moved) { o.moved = false; const p = o.pos; list.push([id, p.x, p.z, p.f, p.v, p.m]); } return list; }
+  positions() { const list = []; for (const [id, o] of this.on) if (o.moved) { o.moved = false; list.push(this.where(id, o)); } return list; }
+  // One person's place. The height is only there while they are in the air.
+  where(id, { pos: p }) { return [id, p.x, p.z, p.f, p.v, p.m, ...(p.y === null || p.y === undefined ? [] : [p.y])]; }
   move(id, p) {
     const o = this.on.get(id); if (!o || !Array.isArray(p)) return; const n = p.map(Number); const from = o.pos; if (n.length < 5 || n.some((v) => !Number.isFinite(v))) return; const r2 = (v) => Math.round(v * 100) / 100;
-    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(175, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))) }; o.moved = true; o.busy = n[5] === 1 || n[5] === 2; o.away = n[5] === 2; // 2 is a game that is not on the screen
+    o.pos = { x: r2(Math.max(-165, Math.min(165, n[0]))), z: r2(Math.max(-130, Math.min(175, n[1]))), f: r2(n[2] % 6.2832), v: r2(Math.max(0, Math.min(30, n[3]))), m: Math.max(0, Math.min(3, Math.round(n[4]))), y: n.length > 6 ? r2(Math.max(0, Math.min(SKY, n[6]))) : null }; o.moved = true; o.busy = n[5] === 1 || n[5] === 2; o.away = n[5] === 2; // 2 is a game that is not on the screen
     // Walking your pet counts once a day, after about a block and a half. Jumps such as the bus do not count.
     const r = this.people[id]; const pal = r.s.pal && r.s.pals.find((x) => x.uid === r.s.pal); if (pal && pal.did.walk !== this.day) { const step = Math.hypot(o.pos.x - from.x, o.pos.z - from.z); if (step < 3) o.far = (o.far || 0) + step; if (o.far > 120) { o.far = 0; r.link(); const x = r.care(pal.uid, 'walk'); if (x) { this.send(id, { t: 'fx', type: 'walked', data: { name: pal.name } }); this.grew(r, pal, x); this.push(r); this.dirty = true; } } }
     for (const p of MOVERS) p.moved(this, id);

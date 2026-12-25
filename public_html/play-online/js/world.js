@@ -260,7 +260,7 @@ export class World {
     root.add(person); this.scene.add(root);
     root.position.set(-42 + (Math.random() - 0.5) * 7, 0.14, -5.6 + Math.random() * 0.9); // not everyone on the same spot
     if (at) root.position.copy(at);
-    this.player = { root, person, v: V3(0, 0, 0), face: 0, target: null, path: [], work: 0, ride: null, rideId: null };
+    this.player = { root, person, v: V3(0, 0, 0), face: 0, air: this.player?.air ?? null /* how high your feet are, while you are not on the ground */, target: null, path: [], work: 0, ride: null, rideId: null };
     this.setRide();
     this.setPet();
   }
@@ -397,7 +397,7 @@ export class World {
   }
 
   movePlayer(dt, move, frozen) {
-    const p = this.player; if (!p) return;
+    const p = this.player; if (!p) return; if (this.fly) { this.fly(dt, move); return; } // something that moves you in its own way, such as a glider
     const pos = p.root.position; const max = 6.6 * this.pace(); this.boostT = Math.max(0, (this.boostT || 0) - dt);
     let dx = 0; let dz = 0;
     if (!frozen && (move.x || move.y)) {
