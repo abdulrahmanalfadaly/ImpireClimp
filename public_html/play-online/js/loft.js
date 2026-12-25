@@ -8,7 +8,7 @@ const PI = Math.PI;
 let fine = 1; export const setDetail = (k) => { fine = k; };
 // Draws something with less detail, for things that stand around in the city in large numbers.
 export const rough = (draw) => { const old = fine; fine = Math.min(old, 0.6); try { return draw(); } finally { fine = old; } };
-// Draws the version for far away and for shadows: few and large pieces, and nothing smaller than `size`.
+// Draws the version for far away and for shadows: few and large pieces, and nothing smaller than `size` unless it says `keep`.
 let tiny = 0; export const coarse = (size, draw) => { const old = [fine, tiny]; fine = 0.3; tiny = size; try { return draw(); } finally { [fine, tiny] = old; } };
 export const isCoarse = () => tiny > 0;
 const less = (n, min) => { if (tiny) min = Math.max(3, Math.round(min * 0.6)); return n > min ? Math.max(min, Math.round(n * fine)) : n; };
@@ -71,7 +71,7 @@ const M = new THREE.Matrix4();
 export class Fine extends Kit {
   add(geo, color, o = {}) {
     if (!tiny) return super.add(geo, color, o);
-    geo.computeBoundingSphere(); const size = geo.boundingSphere.radius * Math.max(...(o.s || [1]).map(Math.abs)) * (this.base ? M.copy(this.base).getMaxScaleOnAxis() : 1); if (size < tiny) return this;
+    geo.computeBoundingSphere(); const size = geo.boundingSphere.radius * Math.max(...(o.s || [1]).map(Math.abs)) * (this.base ? M.copy(this.base).getMaxScaleOnAxis() : 1); if (size < tiny && !o.keep) return this;
     const g = o.g === 'shiny' ? 'solid' : o.g || 'solid'; super.add(geo, color, { ...o, g }); this.parts[g].at(-1).userData.big = size > tiny * 2.5; return this;
   }
   rock(r, color, x = 0, y = 0, z = 0, o = {}) { const { detail = 0, s = [1, 1, 1] } = o; return this.add(tiny ? stone(0) : stone(detail), color, { ...o, p: [x, y, z], s: s.map((q) => q * r) }); }
