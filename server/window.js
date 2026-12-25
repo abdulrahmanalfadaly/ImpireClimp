@@ -40,7 +40,7 @@ let phase = 'closed'; let since = Date.now(); let problem = null; let city = nul
 const go = (p) => { if (phase !== p) { phase = p; since = Date.now(); } };
 const lines = []; let count = 0; const note = (text, kind = '') => { for (const t of String(text).split(/\r?\n/)) if (t.trim()) lines.push({ n: ++count, at: Date.now(), text: t.slice(0, 500), kind }); lines.splice(0, lines.length - 300); };
 
-const SETTINGS = { auto: true, again: true, copies: false }; const FILE = path.join(DATA, 'window.json'); const set = { ...SETTINGS };
+const SETTINGS = { auto: true, again: true, copies: false, terminal: true }; const FILE = path.join(DATA, 'window.json'); const set = { ...SETTINGS };
 try { const d = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in SETTINGS) if (typeof d[k] === 'boolean') set[k] = d[k]; } catch { /* nothing chosen yet */ }
 
 const quiet = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
@@ -52,9 +52,11 @@ async function look() {
   try { const got = await git('fetch', '--quiet'); const list = await git('log', '--no-merges', '--format=%s', '-50', `${(phase === 'open' && ran) || 'HEAD'}..@{u}`); news.failed = got === null || list === null; if (list !== null) news.list = list.split('\n').filter(Boolean); news.at = Date.now(); } finally { news.busy = false; }
 }
 
-// This file may be newer on disk than what is running. Then a new one takes over as soon as the city is closed.
+// This file may be newer on disk than what is running. Then a new one takes over when the city is closed, or right after the update that brought it.
 const stamp = () => { try { return ['window.js', ...Object.values(PAGES).map((p) => p[0])].map((f) => createHash('sha256').update(fs.readFileSync(path.resolve(here, f))).digest('hex')).join(); } catch { return null; } };
-function renew() { const now = stamp(); if (!now || now === first) return; server.close(); server.closeAllConnections(); start(process.execPath, [me, '--stay', '--again']).then(() => process.exit(0)); }
+const isOld = () => { const now = stamp(); return !!now && now !== first; };
+function renew(then) { if (!isOld()) return; server.close(); server.closeAllConnections(); start(process.execPath, [me, '--stay', then]).then(() => process.exit(0)); }
+let handing = false; function hand() { handing = true; wanted = false; go('updating'); note('The server window has an update too, so it starts again.', 'did'); child.send({ t: 'close', again: true }, () => {}); }
 
 // ---- opening and closing ----
 function open(update) {
@@ -64,11 +66,11 @@ function open(update) {
   p.on('error', (e) => { bad = e.message; end(1); }); p.on('exit', (code) => end(code ?? 1));
   p.on('message', (m) => {
     if (m?.t === 'updating' || m?.t === 'opening') { if (m.t === 'updating') problem = null; city = null; if (wanted) go(m.t); return; } if (m?.t !== 'city') return;
-    if (m.run !== city?.run) { bad = ''; git('rev-parse', 'HEAD').then((v) => { ran = v; look(); }); }
-    const was = new Set(city?.people); const now = new Set(m.people); for (const n of now) if (!was.has(n)) note(`${n} came in.`, 'who'); if (city) for (const n of was) if (!now.has(n)) note(`${n} left.`, 'who'); city = m; if (wanted) go('open');
+    const fresh = m.run !== city?.run; if (fresh) { bad = ''; git('rev-parse', 'HEAD').then((v) => { ran = v; look(); }); }
+    const was = new Set(city?.people); const now = new Set(m.people); for (const n of now) if (!was.has(n)) note(`${n} came in.`, 'who'); if (city) for (const n of was) if (!now.has(n)) note(`${n} left.`, 'who'); city = m; if (!wanted) return; go('open'); if (fresh && m.how === 'new' && isOld()) hand();
   });
   function end(code) {
-    if (child !== p) return; child = null; city = null; ran = null; go('closed'); if (!wanted || code === 0) { wanted = false; note('The city is closed. Everything is saved.', 'did'); renew(); return; }
+    if (child !== p) return; child = null; city = null; ran = null; go('closed'); if (!wanted || code === 0) { wanted = false; if (handing) { handing = false; renew('--open'); return; } note('The city is closed. Everything is saved.', 'did'); renew('--again'); return; }
     problem = bad.trim().split(/\r?\n/).filter((l) => !/^\s+at /.test(l)).slice(-12).join('\n') || 'It did not say why.'; note('The city stopped by itself, because something went wrong.', 'bad'); wanted = false; const t = Date.now(); while (falls[0] < t - 6e5) falls.shift(); falls.push(t);
     // Only a city that was really open is opened again, and not over and over.
     if (set.again && t - at > 20000 && falls.length < 4) { note('Opening it again.', 'did'); const why = problem; setTimeout(() => { if (!child && phase === 'closed') { open(); problem = why; } }, 1500); }
@@ -109,22 +111,22 @@ const view = (from) => ({ pid: process.pid, phase, for: Date.now() - since, prob
 const PAGES = { '/': ['window/index.html', 'text/html; charset=utf-8'], '/look.css': ['window/look.css', 'text/css; charset=utf-8'], '/page.js': ['window/page.js', 'text/javascript; charset=utf-8'], '/qr.js': ['window/qr.js', 'text/javascript; charset=utf-8'], '/city.ico': ['city.ico', 'image/x-icon'], '/lilita-one.woff2': [path.join(WEB, 'fonts/lilita-one.woff2'), 'font/woff2'], '/rubik.woff2': [path.join(WEB, 'fonts/rubik.woff2'), 'font/woff2'] };
 const first = stamp(); const KEY = randomBytes(24).toString('hex'); let seen = 0; let shown = null;
 // Read once, so the page always fits this program, also when an update changes the files.
-const files = new Map(Object.entries(PAGES).map(([u, [f, type]]) => { const body = fs.readFileSync(path.resolve(here, f)); return [u, { type, body: u === '/' ? Buffer.from(body.toString('utf8').replace('{{KEY}}', KEY)) : body }]; }));
+const files = new Map(Object.entries(PAGES).map(([u, [f, type]]) => { const body = fs.readFileSync(path.resolve(here, f)); return [u, { type, body: u === '/' ? body.toString('utf8').replace('{{KEY}}', KEY) : body }]; }));
 const HEAD = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const server = http.createServer(async (req, res) => {
   const say = (o, status = 200) => { res.writeHead(status, { ...HEAD, 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
   // Another website cannot pretend to be this address, and cannot press a button without the key.
   if (req.headers.host !== HOST) return say(no('Not allowed.'), 403);
-  if (req.method === 'GET') { if (req.url === '/hello') return say({ window: 'empire-climb' }); const f = files.get(req.url); if (!f) return say(no('Not found.'), 404); res.writeHead(200, { ...HEAD, 'Content-Type': f.type }); return res.end(f.body); }
+  if (req.method === 'GET') { if (req.url === '/hello') return say({ window: 'empire-climb' }); const f = files.get(req.url); if (!f) return say(no('Not found.'), 404); res.writeHead(200, { ...HEAD, 'Content-Type': f.type }); return res.end(req.url === '/' ? f.body.replace('{{LOOK}}', set.terminal ? 'term' : '') : f.body); }
   const key = Buffer.from(String(req.headers['x-key'] || '')); if (req.method !== 'POST' || req.url !== '/do' || (req.headers.origin && req.headers.origin !== `http://${HOST}`) || key.length !== KEY.length || !timingSafeEqual(key, Buffer.from(KEY))) return say(no('Not allowed.'), 403);
   try {
     let text = ''; for await (const p of req.setEncoding('utf8')) { text += p; if (text.length > 5000) return say(no('Too much.'), 413); } const m = JSON.parse(text); seen = 0; if (typeof m.id === 'string' && m.hi) shown = m.id;
     const r = m.do ? Object.hasOwn(BUTTONS, m.do) ? await BUTTONS[m.do](...(Array.isArray(m.a) ? m.a : [])) : no('There is no such button.') : null; return say({ ...view(Number(m.from) || 0), err: r?.err, old: shown !== m.id });
   } catch (e) { note(e.stack, 'bad'); return say(no('Something went wrong. Please try again.'), 500); }
 });
-let tries = process.argv.includes('--again') ? 40 : 0;
+const again = process.argv.includes('--again'); const reopen = process.argv.includes('--open'); let tries = again || reopen ? 40 : 0;
 server.on('error', (e) => { if (e.code === 'EADDRINUSE' && tries-- > 0) { setTimeout(() => server.listen(PORT, '127.0.0.1'), 250); return; } console.error(e.code === 'EADDRINUSE' ? `Another program on this computer already uses port ${PORT}.` : e); process.exit(1); });
-server.listen(PORT, '127.0.0.1', async () => { await elsewhere(); if (phase === 'closed' && set.auto && !process.argv.includes('--again')) open(); look(); });
+server.listen(PORT, '127.0.0.1', async () => { await elsewhere(); if (phase === 'closed' && (reopen || (set.auto && !again))) open(); look(); });
 
 setInterval(elsewhere, 3000); setInterval(() => { if (seen < 12) look(); }, 180000);
 // With the city closed and nobody looking at the window for a few minutes, there is no reason to stay.

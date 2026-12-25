@@ -133,7 +133,7 @@ const tellWindow = () => { if (process.connected) process.send({ t: 'city', run:
 if (process.send) {
   for (const o of [process.stdout, process.stderr]) o.on('error', () => {}); const by = { id: null, name: 'The server window' };
   process.on('message', (m) => {
-    if (m?.t === 'restart' && m.secs >= 0 && m.secs <= 3600) { dash.note(by, 'restarted the city for an update'); restart.plan(m.secs, m.words); } else if (m?.t === 'restartOff') { if (restart.cancel()) dash.note(by, 'called off the restart'); } else if (m?.t === 'close') { dash.note(by, 'closed the city'); bye(); } else return; tellWindow();
+    if (m?.t === 'restart' && m.secs >= 0 && m.secs <= 3600) { dash.note(by, 'restarted the city for an update'); restart.plan(m.secs, m.words); } else if (m?.t === 'restartOff') { if (restart.cancel()) dash.note(by, 'called off the restart'); } else if (m?.t === 'close') { if (!m.again) dash.note(by, 'closed the city'); bye(m.again ? 'update' : 'closed', 0); } else return; tellWindow();
   });
 }
 

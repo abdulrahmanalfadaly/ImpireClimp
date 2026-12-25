@@ -9,7 +9,7 @@
 <link rel="icon" href="/city.ico">
 <link rel="stylesheet" href="/look.css">
 </head>
-<body>
+<body class="{{LOOK}}">
 <header id="top" data-phase="wait">
   <div class="say">
     <h1 id="title">One moment</h1>
@@ -24,7 +24,7 @@
     <button class="b night" id="restart" hidden>Restart</button>
     <button class="b coral" id="close" hidden>Close the city</button>
   </div>
-  <p class="safe" id="safe" hidden>You can close this window. The city stays open.</p>
+  <div class="foot"><p id="safe" hidden>You can close this window. The city stays open.</p><button class="b s night" id="swap"></button></div>
 </header>
 <main>
   <section class="oops" id="oops" hidden><h2 id="oopsTitle"></h2><pre id="oopsText"></pre></section>
@@ -59,11 +59,13 @@
     </section>
     <section class="log">
       <h2>What happened</h2>
+      <svg class="art" id="art" aria-hidden="true"></svg>
       <ol id="lines" tabindex="0" aria-label="What happened"></ol>
       <button class="b s gh" id="copyLines">Copy all of it</button>
     </section>
   </div>
 </main>
+<form id="prompt" autocomplete="off"><label for="cmd">city&gt;</label><input id="cmd" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="Type a command, or help"></form>
 <dialog id="dlgClose">
   <h2>Close the city?</h2>
   <p id="closeText"></p>

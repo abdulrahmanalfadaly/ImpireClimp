@@ -50,8 +50,13 @@ test('the server window', async (t) => {
   assert.ok((await press('set', 'nothing', true)).err); assert.ok((await press('set', 'auto', 'yes')).err); await press('set', 'auto', false); assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'window.json'), 'utf8')).auto, false);
   const b = await player({ key: a.hello.key }); await press('close'); await phase('closed'); assert.equal(b.closed, 'closed'); assert.equal(await lives(), null); assert.equal((await press()).problem, null);
 
-  // An update can come in before opening. When it changes the window itself, a new one takes over as soon as the city is closed.
-  publish('server/window/look.css', '/* new look */', 'A new look'); await press('update'); v = await phase('open'); assert.equal(v.city.how, 'new'); assert.equal(v.pid, first); await press('close'); const old = pid; await until('the new window', async () => { await load().catch(() => {}); const x = await press().catch(() => null); return x && x.pid !== old && x.phase === 'closed'; }); assert.match(await (await fetch(`${at}/look.css`)).text(), /new look/);
+  // The look is remembered too, and the page opens with it.
+  assert.match(await (await fetch(at)).text(), /<body class="term">/); await press('set', 'terminal', false); assert.match(await (await fetch(at)).text(), /<body class="">/);
+
+  // An update can come in before opening. When it changes the window itself, a new one takes over and opens the city again, and players only wait.
+  const other = (old, p) => until('the new window', async () => { await load().catch(() => {}); const x = await press().catch(() => null); return x && x.pid !== old && x.phase === p && x; }); let was = pid; publish('server/window/look.css', '/* new look */', 'A new look'); await press('update'); await other(was, 'open'); assert.match(await (await fetch(`${at}/look.css`)).text(), /new look/);
+  was = pid; const d = await player({ key: a.hello.key }); publish('server/window/look.css', '/* newer look */', 'A newer look'); r = await run('restart.js', '0'); assert.equal(r.code, 0, r.said); await other(was, 'open'); assert.equal(d.closed, 'update'); assert.match(await (await fetch(`${at}/look.css`)).text(), /newer look/);
+  was = pid; publish('public_html/play-online/newest.txt', 'newest', 'Not about the window'); await press('restart', 0, ''); await until('the restart', async () => (await fetch(`http://127.0.0.1:${PORT}/newest.txt`).catch(() => null))?.status === 200); await wait(1500); assert.equal((await press()).pid, was); await press('close'); await phase('closed');
 
   // A city that cannot start says why and does not try over and over.
   const ok = fs.readFileSync(path.join(mine, 'server/city.js')); fs.writeFileSync(path.join(mine, 'server/city.js'), 'this is not a city'); await press('open'); v = await until('the problem', async () => { const x = await press(); return x.problem && x; }); assert.match(v.problem, /SyntaxError/); await wait(2000); assert.equal((await press()).phase, 'closed'); fs.writeFileSync(path.join(mine, 'server/city.js'), ok);
