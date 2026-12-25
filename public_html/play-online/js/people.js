@@ -134,18 +134,18 @@ function bend(person, t, speed, mode) {
   set(a * (0.18 + Math.max(0, c) * (0.95 + run * 0.6)), a * (0.18 + Math.max(0, -c) * (0.95 + run * 0.6)), e + s, e - s);
 }
 
-// `street` is for the ones who walk around in the city: they are drawn in one go.
+// `street` is for the ones who walk around in the city: they are drawn in one go. `bust` leaves out the legs and the simple version, which a picture of a face does not need.
 export const makePlayer = (look, street = false) => whole(playerSteps(look, street));
-export function* playerSteps({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#3b4a7a', shoes = '#ffffff', extras = [] } = {}, street = true) {
+export function* playerSteps({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#3b4a7a', shoes = '#ffffff', extras = [] } = {}, street = true, bust = false) {
   const sk = SKINS[skin] || skin; const top = new THREE.Group(); const root = new THREE.Group(); const brow = hair === 'hijab' || hair === 'cap' ? '#2c1c14' : shade(hairColor, -0.2);
   const both = (name, f) => ({ [`${name}L`]: f(-1), [`${name}R`]: f(1) }); const kits = () => ({ body: new Fine(), head: new Fine() }); const near = kits(); const far = kits();
-  const draw = [(o) => torso(o.body, sk, shirt, pants, { hood: hair !== 'hijab' }), (o) => face(o.head, sk, brow), (o) => HAIR[hair](o.head, hairColor, covered(extras)), ...extras.map((id) => (o) => dress(o.head, o.body, [id])), (o) => Object.assign(o, both('leg', () => thigh(pants)), both('knee', (s) => shin(pants, shoes, s))), (o) => Object.assign(o, both('arm', (s) => sleeve(shirt, s)), both('elbow', (s) => forearm(sk, shirt, s)))];
-  for (const f of draw) { f(near); yield; } for (const f of draw) { coarse(0.012, () => f(far)); yield; }
-  const parts = {}; const part = (q, x, y, z = 0) => { const g = parts[q] = street ? new THREE.Group() : twoWay(near[q], far[q]); g.position.set(x, y, z); return g; };
-  part('body', 0, 0); part('head', 0, HEAD).scale.setScalar(BIG);
+  const draw = [(o) => torso(o.body, sk, shirt, pants, { hood: hair !== 'hijab' }), (o) => face(o.head, sk, brow), (o) => HAIR[hair](o.head, hairColor, covered(extras)), ...extras.map((id) => (o) => dress(o.head, o.body, [id])), ...(bust ? [] : [(o) => Object.assign(o, both('leg', () => thigh(pants)), both('knee', (s) => shin(pants, shoes, s)))]), (o) => Object.assign(o, both('arm', (s) => sleeve(shirt, s)), both('elbow', (s) => forearm(sk, shirt, s)))];
+  for (const f of draw) { f(near); yield; } if (!bust) for (const f of draw) { coarse(0.012, () => f(far)); yield; }
+  const parts = {}; const part = (q, x, y, z = 0) => { const g = parts[q] = street ? new THREE.Group() : twoWay(near[q] || new Fine(), far[q] || new Fine()); g.position.set(x, y, z); return g; };
+  part('body', 0, 0); yield; part('head', 0, HEAD).scale.setScalar(BIG); yield;
   for (const [s, q] of [[-1, 'L'], [1, 'R']]) {
     part(`leg${q}`, s * 0.088, HIP).add(part(`knee${q}`, 0, -0.4)); const elbow = part(`elbow${q}`, 0, -0.25); elbow.rotation.x = -0.22;
-    const arm = part(`arm${q}`, s * SHOULDER[0], SHOULDER[1]); arm.add(elbow); arm.rotation.z = s * 0.11;
+    const arm = part(`arm${q}`, s * SHOULDER[0], SHOULDER[1]); arm.add(elbow); arm.rotation.z = s * 0.11; yield;
   }
   for (const q of ['body', 'head', 'legL', 'legR', 'armL', 'armR']) top.add(parts[q]);
   top.scale.setScalar(TALL); root.add(top);
@@ -156,8 +156,9 @@ export function* playerSteps({ skin = 1, shirt = '#ff5d47', hair = 'short', hair
   yield; boned(root, parts, near, far, [1, REACH]); return root;
 }
 // Head and shoulders, for the small pictures. `near` frames the face, so it stays easy to recognise on a button.
-export function bustOfPlayer(look, near = true) {
-  const p = makePlayer(look); const { legL, legR, armL, armR, body } = p.userData; legL.removeFromParent(); legR.removeFromParent();
+export const bustOfPlayer = (look, near) => whole(bustSteps(look, near));
+export function* bustSteps(look, near = true) {
+  const p = yield* playerSteps(look, false, true); const { armL, armR, body } = p.userData;
   if (near) for (const o of [body, armL, armR]) o.traverse((m) => { if (m.isMesh) m.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-0.01, -0.01, -0.01), new THREE.Vector3(0.01, 0.01, 0.01)).translate(o === body ? new THREE.Vector3(0, 1.33, 0) : m.worldToLocal(new THREE.Vector3(0, 1.3, 0))); });
   return p;
 }

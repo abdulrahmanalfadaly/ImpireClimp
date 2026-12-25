@@ -13,9 +13,10 @@ import { cityPhoto } from './net/photo.js';
 import { Garden } from './net/homes.js';
 import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
 import { Sound } from './audio.js';
-import { FixGame, renderThumbs } from './fix.js';
+import { FixGame } from './fix.js';
+import { Pictures } from './pictures.js';
 import { loadThumbs } from './thumbs.js';
-import { makePlayer, bustOfPlayer } from './people.js';
+import { playerSteps, bustSteps } from './people.js';
 import { setDetail, jointed } from './loft.js';
 import { Kit, free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
@@ -84,17 +85,16 @@ async function boot() {
 
   // ---- game flow ----
   const at = (id, y = 3) => V(LOTS[id].x, y, LOTS[id].z + LOTS[id].d / 2 + 0.5);
-  const portraits = {}; const portrait = (look) => (portraits[JSON.stringify(look)] ||= renderThumbs([['p', () => makePlayer(look), 0.35, 0.1, 0.98]]).p);
-  // Small pictures of people for the lists. Many at once share one drawing surface, because making one for each is slow.
-  const heads = {}; const faces = (list) => { const need = list.map(fullLook).filter((l) => !heads[JSON.stringify(l)]); if (!need.length) return; const drawnNow = renderThumbs(need.map((l, i) => [`p${i}`, () => bustOfPlayer(l), 0.3, 0.08, 1])); need.forEach((l, i) => { heads[JSON.stringify(l)] = drawnNow[`p${i}`]; }); };
-  const face = (p) => { faces([p]); return heads[JSON.stringify(fullLook(p))]; };
+  // Pictures of people. In the title, yours is there right away. After that, the last one stays until the next is ready.
+  const pictures = new Pictures(); const portrait = (look) => pictures[pictures.last.you ? 'url' : 'now'](`you ${JSON.stringify(look)}`, () => playerSteps(look, false), [0.35, 0.1, 0.98], 'you');
+  const face = (p) => { const look = fullLook(p); return pictures.url(`face ${JSON.stringify(look)}`, () => bustSteps(look), [0.3, 0.08, 1]); };
   // Your pet on the street is drawn at the size it has grown to.
   world.setPet = () => { const q = me.s.pals?.find((p) => p.uid === me.s.pal); const key = q ? `${q.uid}/${q.kind}/${petStage(q)}` : null; if ((world.pet?.id || null) === key) return; if (world.pet) free(world.pet.m); world.pet = null; if (!q || !world.player) return; const m = makePal(q.kind, petStage(q)); const p = world.player.root.position; m.position.set(p.x - 1.2, 0.14, p.z + 0.8); world.scene.add(m); world.pet = { id: key, m, v: 0 }; };
   const others = new Others(world, tags, project); others.most = MOST[quality]; const invite = { code: '', lan: [] };
   const jumpTo = (x, z) => { const p = world.player; p.path = []; p.target = null; p.root.position.set(x, 0.14, z); world.focus.set(x, 1.6, z); world.snap = true; if (world.pet) world.pet.m.position.set(x - 1, 0.14, z + 0.5); };
   const ui = new CityUI(game, sound, thumbs, {
     fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
-    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, faces, cheer: () => cheer(), invite,
+    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, pictures, cheer: () => cheer(), invite,
     placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z), teleport: null,
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('today'); },
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen && !o.masked) { going = null; world.walkTo(o.x, o.z); } },
@@ -275,7 +275,7 @@ async function boot() {
     requestAnimationFrame(frame); const real = now - last; last = now;
     // If the device struggles, lower the resolution before the game feels slow. This clears the picture, so it comes before drawing.
     if (playing && !document.hidden && real < 400) { frames++; slow += real; if (frames === 90) { if (slow / 90 > 24) { if (ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); resize(); } else if (!game.s.settings.graphics && quality !== 'low') setGraphics(quality === 'high' ? 'medium' : 'low'); } frames = slow = 0; } }
-    step(Math.min(0.05, real / 1000));
+    step(Math.min(0.05, real / 1000)); pictures.work(7);
   }
   const moves = () => { const mv = { x: stick.x, y: stick.y }; if (keys.has('KeyW') || keys.has('ArrowUp')) mv.y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mv.y -= 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mv.x += 1; return mv; };
   // Shadows are the slowest part of a frame, so they are redrawn every second or third frame. Nobody can see the difference.

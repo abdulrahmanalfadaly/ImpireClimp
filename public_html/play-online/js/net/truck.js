@@ -6,8 +6,7 @@ import { fmt } from '../state.js';
 import { esc, plural } from '../ui.js';
 import { makeWalker, freeWalker, posePerson, LOOKS } from '../models.js';
 import { putOn } from '../people.js';
-import { makeTruck, showTruck } from '../foodtruck.js';
-import { renderThumbs } from '../fix.js';
+import { truckSteps, showTruck } from '../foodtruck.js';
 import { Counter, Bits } from '../jobs.js';
 import { INGREDIENTS, RUSH } from '../content.js';
 import { RIDES } from '../data.js';
@@ -61,7 +60,7 @@ class Work extends Counter {
 
 export class Truck extends Timed {
   constructor(ctx) {
-    super(); Object.assign(this, ctx); this.name = 'truck'; this.data = { hungry: null, left: 0, on: [] }; this.folk = new Map(); this.treat = 0; this.pics = {}; const { me, snd, ui } = this;
+    super(); Object.assign(this, ctx); this.name = 'truck'; this.data = { hungry: null, left: 0, on: [] }; this.folk = new Map(); this.treat = 0; const { me, snd, ui } = this;
     me.on('truckEnd', (d) => { this.stop(); this.sum(d); });
     me.on('truckFood', (d) => { snd.play('perfect'); this.treat = this.t + TREAT; const p = this.world.player?.root.position; if (p) this.world.burst(V(p.x, 2, p.z), ['#ff7eb6', GOLD, '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); ui.toast('coin', `That was good!`, `You paid ${fmt(d.price)} at ${d.name}. You are quicker on your feet for a while.`); });
     me.on('truckLeft', (d) => { snd.play('no'); ui.toast('coin', 'Your order is off', { closed: `${d.name} just closed.`, late: 'It took too long, and you did not pay.', away: 'You walked away from the window.', poor: 'You do not carry enough cash.' }[d.how] || ''); });
@@ -109,14 +108,14 @@ export class Truck extends Timed {
   open() {
     const at = this.park(); if (!at) { this.ui.no('No room for customers here. Park a bit away from walls and the street.'); return; } const old = this.me.s.truck; const f = this.form = { ...NEW_TRUCK, ...old }; f.name ||= `${this.me.s.player.name}'s ${FOODS[f.food][0]}`.slice(0, NAME_MAX); f.own = !!old; f.price ||= fairPrice(this.me.topRank()); this.panel(at);
   }
-  pic(look) { const k = `${look.color}/${look.food}/${look.name}`; return (this.pics[k] ||= renderThumbs([['t', () => makeTruck(look), -1.05, 0.22, 0.74]]).t); }
+  pic({ color, food, name }, place) { return this.hooks.pictures.url(`truck ${color}/${food}/${name}`, () => truckSteps({ color, food, name }, false), [-1.05, 0.22, 0.74], place); }
   // What the price does, said while it is typed.
   word(n) { const fair = fairPrice(this.me.topRank()); const u = n / fair; return !n ? `People usually pay about ${fmt(fair)}.` : `${u > 1.8 ? 'Almost nobody will pay that.' : u > 1.25 ? 'Expensive. Fewer people come, but each one pays more.' : u >= 0.8 ? 'A fair price.' : 'Cheap! Expect a long line.'} The food costs you ${fmt(costOf(this.me.topRank()))} for each one.`; }
   // A box for the price. There is no button for the highest one, because that is never a good idea.
   box(act, go, v) { this.ui.notes.truck = (n) => this.word(n); return `<div class="amount"><label class="money"><i>$</i><input class="field num" data-amt="truck" data-most="${maxPrice(this.me.topRank())}" data-min="1" inputmode="decimal" autocomplete="off" maxlength="8" value="${v}" aria-label="Your price"></label><button class="btn gold" data-a="${act}" data-use="truck">${go}</button><p class="muted num" data-note="truck">${this.word(v)}</p></div>`; }
   panel(at) {
     const { ui } = this; const f = this.form; const place = placeOf(at.x, at.z); const hungry = this.data.hungry === place.id; const keep = () => { const i = ui.sheet.querySelector('#tk-name'); if (i && i.value.trim() !== f.name) { f.name = i.value.trim().slice(0, NAME_MAX); f.own = true; } const n = +ui.sheet.querySelector('[data-amt=truck]')?.value; if (n) f.price = n; };
-    ui.show(`<header>${ui.img('ride-truck')}<div><h2>Open your food truck</h2><p>${place.id === 'quiet' ? 'Not many people walk by here.' : `You are at ${place.name}. ${hungry ? 'Everybody here is very hungry right now!' : this.data.hungry ? `The hungriest place right now is ${PLACES.find((p) => p.id === this.data.hungry).name}.` : ''}`}</p></div></header><div class="stack truckform"><img class="big" src="${this.pic(f)}" alt=""><div><label class="lab" for="tk-name">Its name</label><input id="tk-name" class="field" maxlength="${NAME_MAX}" autocomplete="off" value="${esc(f.name)}"></div><div><span class="lab">What do you cook?</span><div class="goods foods">${Object.keys(FOODS).map((k) => `<button class="food ${f.food === k ? 'on' : ''}" data-a="food" data-v="${k}" aria-pressed="${f.food === k}">${ui.img(`food-${k}`)}<b>${FOODS[k][0]}</b></button>`).join('')}</div></div><div><span class="lab">Colour</span><div class="dots">${Object.entries(COLORS).map(([k, [n, c]]) => `<button style="--c:${c}" class="${f.color === k ? 'on' : ''}" data-a="color" data-v="${k}" aria-label="${n}"></button>`).join('')}</div></div><div><span class="lab">Your price</span>${this.box('open', 'Open the window', f.price)}</div></div>`, {
+    ui.show(`<header>${ui.img('ride-truck')}<div><h2>Open your food truck</h2><p>${place.id === 'quiet' ? 'Not many people walk by here.' : `You are at ${place.name}. ${hungry ? 'Everybody here is very hungry right now!' : this.data.hungry ? `The hungriest place right now is ${PLACES.find((p) => p.id === this.data.hungry).name}.` : ''}`}</p></div></header><div class="stack truckform"><img class="big" src="${this.pic(f, 'my truck')}" alt=""><div><label class="lab" for="tk-name">Its name</label><input id="tk-name" class="field" maxlength="${NAME_MAX}" autocomplete="off" value="${esc(f.name)}"></div><div><span class="lab">What do you cook?</span><div class="goods foods">${Object.keys(FOODS).map((k) => `<button class="food ${f.food === k ? 'on' : ''}" data-a="food" data-v="${k}" aria-pressed="${f.food === k}">${ui.img(`food-${k}`)}<b>${FOODS[k][0]}</b></button>`).join('')}</div></div><div><span class="lab">Colour</span><div class="dots">${Object.entries(COLORS).map(([k, [n, c]]) => `<button style="--c:${c}" class="${f.color === k ? 'on' : ''}" data-a="color" data-v="${k}" aria-label="${n}"></button>`).join('')}</div></div><div><span class="lab">Your price</span>${this.box('open', 'Open the window', f.price)}</div></div>`, {
       food: (v) => { keep(); f.food = v; if (!f.own) f.name = `${this.me.s.player.name}'s ${FOODS[v][0]}`.slice(0, NAME_MAX); ui.lastHtml = null; this.panel(at); }, color: (v) => { keep(); f.color = v; this.panel(at); },
       open: async (v) => { keep(); f.price = +v; const p = this.world.player; p.face = at.f; p.root.rotation.y = at.f; const r = await ui.ask('truckOpen', f.name, f.color, f.food, +v, at.f); if (r) this.snd.play('coin'); },
     }, { cls: 'large' });

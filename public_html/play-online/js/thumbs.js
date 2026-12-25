@@ -1,6 +1,6 @@
 // The small pictures on buttons and cards. They are drawn once and stored in tex/t, so the game opens quickly.
 // Anything without a stored picture is drawn when it is first needed.
-import { renderThumbs } from './fix.js';
+import { renderThumbs } from './pictures.js';
 import { makeItem, makePart } from './things.js';
 import { makeRide } from './rides.js';
 import { bust as bustOf, makePlace, makeTower, LOOKS } from './models.js';
