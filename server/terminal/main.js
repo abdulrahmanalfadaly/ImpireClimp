@@ -13,7 +13,7 @@ const stamp = () => { try { return ['terminal/main.js', 'terminal/ui.js', 'termi
 // window.js starts in the background if it is not there yet. With --hidden it does not open its own window.
 const helper = (...args) => new Promise((ok) => { let said = ''; const p = spawn(process.execPath, [path.join(server, 'window.js'), ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { said += d; }); p.on('error', (e) => ok(e.message)); p.on('exit', (code) => ok(code ? said.trim() || 'It did not say why.' : null)); });
 
-const out = process.stdout; let shown = []; let on = false; let ended = false;
+const out = process.stdout; let shown = []; let spot = ''; let on = false; let ended = false;
 const leave = (code = 0) => { if (ended) return; ended = true; if (on) { out.write('\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l'); process.stdin.setRawMode(false); process.stdin.pause(); } out.write('', () => process.exit(code)); };
 const copy = (t) => { const p = win ? spawn('clip', { windowsHide: true }) : process.platform === 'darwin' ? spawn('pbcopy') : null; if (p) { p.on('error', () => {}); p.stdin.end(t); } else out.write(`\x1b]52;c;${Buffer.from(t).toString('base64')}\x07`); };
 
@@ -30,8 +30,9 @@ const ui = new Terminal({
 });
 
 function draw() {
-  if (!on || ended) return; const { lines, cursor } = ui.frame(); const now = lines.map(paint); let t = '\x1b[?2026h\x1b[?25l'; if (ui.fresh) { shown = []; ui.fresh = false; t += '\x1b[2J'; }
-  for (let y = 0; y < Math.max(now.length, shown.length); y++) if (now[y] !== shown[y]) t += `\x1b[${y + 1};1H\x1b[0m\x1b[2K${now[y] || ''}`; shown = now; out.write(`${t}${cursor ? `\x1b[${cursor.y + 1};${cursor.x + 1}H\x1b[?25h` : ''}\x1b[?2026l`);
+  if (!on || ended) return; const { lines, cursor } = ui.frame(); const now = lines.map(paint); let t = ''; if (ui.fresh) { shown = []; ui.fresh = false; t = '\x1b[2J'; }
+  for (let y = 0; y < Math.max(now.length, shown.length); y++) if (now[y] !== shown[y]) t += `\x1b[${y + 1};1H\x1b[0m\x1b[2K${now[y] || ''}`; shown = now;
+  const to = cursor ? `\x1b[${cursor.y + 1};${cursor.x + 1}H\x1b[?25h` : ''; if (!t && to === spot) return; spot = to; out.write(`\x1b[?2026h\x1b[?25l${t}${to}\x1b[?2026l`); // writing nothing when nothing changed keeps the cursor blinking calmly
 }
 
 const bad = await helper('--hidden'); if (bad) { console.error(bad); process.exit(1); }
