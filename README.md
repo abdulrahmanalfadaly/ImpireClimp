@@ -10,7 +10,8 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 - **A long climb:** nine ranks, from Dreamer to City Legend. The last three ask for deeds as well as money, such as being the boss of two shops or winning a season cup. "Your climb" on the phone shows what is next. A City Legend gets a golden statue by the fountain and a party for the whole city. The owner can also start a party on the dashboard, under Events.
 - **Your own food truck:** buy it in your garage, drive it anywhere, park and open the window. Townspeople and other players come to eat, and you cook for them with your own name, colour and price. Some places are busier than others, and one is always very hungry.
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
-- **Work Town:** shifts as a team in a pizza kitchen, a toy factory, a farm and a fire yard.
+- **Work Town:** shifts as a team in a pizza kitchen, a toy factory and a farm. The fire station is here too.
+- **City fires:** now and then a building burns. Get water at a red hydrant, put it out together, and everybody who helped is paid.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.
 - **Money:** your bank card pays for places and grows at night, and cash is for people. There are cash machines at Market Square and the harbor, and the bank is in the centre. Only cash can be stolen, and anybody can catch the thief and bring it back. From level 3 you can rob and be robbed, by holding F behind somebody, and F during the chase throws a smoke bomb. Robbery, fees and limits can be changed on the dashboard.
 - **The beach:** jumping courses over the water. One belongs to the city and is free. You can rent a place, build your own course from nine kinds of pieces, finish it once to show that it can be done, and ask others for money to try it. Townspeople come too.
