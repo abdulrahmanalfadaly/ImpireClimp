@@ -1,0 +1,36 @@
+// What the dashboard and the Admin button can do, by permission. The server checks every one of these again.
+// A role is a name, a colour and a list of these permissions.
+export const PERMS = {
+  events: ['Start events', 'Coin rain, races, games, busy hours, the city goal and hidden stars'],
+  say: ['Send messages', 'To everybody, or to one person'],
+  chat: ['Look after the chat', 'Read it, delete messages, block words and mute people'],
+  remove: ['Remove people', 'Time-outs, removing somebody and letting them back in'],
+  give: ['Give things', 'Money, items, pets, tickets and more, and undo it'],
+  people: ['Fix players', 'Names, levels, trading, and taking things back'],
+  money: ['Change prices', 'Trade values, how fast people earn, the market and loans'],
+  city: ['Run the city', 'Weather, time, shops and city projects'],
+  homes: ['Look after places', 'Houses, rentals, stands, auctions, crews and the season'],
+  log: ['See the history', 'Who gave, sold and changed what'],
+  dash: ['Open the dashboard', 'With a name and password of their own. Without this they only have the Admin button in the game.'],
+};
+export const ROLE_COLORS = ['#ff5d47', '#2e7bff', '#12a871', '#8b5cf6', '#e0559b', '#c9731f', '#0e8fa8', '#1b2747'];
+export const NEW_ROLE = { id: 'admin', name: 'Admin', color: '#ff5d47', can: ['events', 'say', 'chat', 'remove'] };
+// The pages of the dashboard, and the permissions that open each one. The owner sees all of them.
+export const PAGES = {
+  city: ['City', null], events: ['Events', ['events']], players: ['Players', ['say', 'chat', 'remove', 'give', 'people']], money: ['Money and prices', ['money']],
+  homes: ['Homes and shops', ['homes', 'city']], crews: ['Crews and season', ['homes']], chat: ['Chat and history', ['chat', 'log']], accounts: ['Accounts and roles', []], settings: ['Settings', []],
+};
+export const pageOpen = (page, by) => { const need = PAGES[page]?.[1]; return need === undefined ? false : by.owner ? need?.length !== 0 || !!by.dash : need === null || need.some((p) => by.can.includes(p)); };
+
+// ---- rules of the city that can be switched: normal value, and the permission that may change it (null is only the owner) ----
+export const RULES = {
+  rain: [true, 'events', 'Coin rain and street races'], busy: [true, 'events', 'Busy hours'], house: [true, 'events', 'A rare thing in the auction every day'],
+  trades: [true, 'money', 'Trades between players'], gifts: [true, 'money', 'Presents'], loans: [true, 'money', 'Loans between friends'], market: [true, 'money', 'The market and auctions'], stocks: [true, 'money', 'Investing at the bank'],
+  renting: [true, 'homes', 'Renting houses'], crews: [true, 'homes', 'Starting and joining crews'],
+  chat: [true, 'chat', 'Chat'], join: [true, null, 'New people can join'], closed: [false, null, 'Closed for a break. Only people with a role can enter'], pause: [false, 'city', 'The day stands still'],
+};
+// How fast people earn: normal is 1.
+export const SPEEDS = { work: ['Pay for shifts in Work Town'], sea: ['Money for fish'], park: ['Fun Park tickets'], coins: ['Coins from coin rain'], levels: ['How fast levels go up'] };
+export const SPEED_X = [[0.5, 'Half'], [1, 'Normal'], [2, 'Double'], [3, 'Triple']];
+export const START = 50; export const START_MAX = 5000; export const PEOPLE_MAX = 200;
+export const PLACES = { fountain: ['the fountain', 0, -66], street: ['Climb Street', -42, -5.6], homes: ['Homes', -97, -6.8], work: ['Work Town', 73, -72], park: ['the Fun Park', 126, -14.6], square: ['Market Square', 0, -91], harbor: ['the harbor', 94, 26] };

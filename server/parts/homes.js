@@ -18,6 +18,7 @@ function moveOut(c, t) {
   const h = t.s.house; if (!h?.rent) return null; const o = c.people[h.rent.to]; const l = o?.s.lets.find((x) => x.plot === h.plot && x.to === t.id); if (l) { l.to = null; l.end = false; o.changed(); c.push(o); }
   t.s.home.store.push(...h.garden.map((i) => i.id)); t.s.house = null; if (c.open?.id === t.id) c.open = null; t.changed(); c.push(t); seen(c); c.fresh.people = true; return o;
 }
+export { moveOut, taken, owner, landlord, plotOf };
 function payRent(c, t, o, l, pay) { t.spend(pay, 'rent'); o.earn(pay, 'rented'); l.got = cents((l.got || 0) + pay); c.note({ kind: 'rent', from: t.id, to: o.id, value: pay, cash: pay }); for (const r of [t, o]) { r.changed(); c.push(r); } c.dirty = true; }
 
 export default {

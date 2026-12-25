@@ -32,8 +32,8 @@ test('auctions: money is held, given back, and paid out once', () => {
 });
 
 test('auctions: unsold things come back, and a removed bidder does not win', () => {
-  const { c, r: [A, B, C], ids: [a, b], run } = setup(); c.houseDay = c.day; c.setAdmin(C); const it = thing(A); c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); assert.equal(A.s.shelf.length, 0); run(14); run(50); assert.equal(A.s.shelf[0].uid, it.uid);
-  c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); run(16); c.act(b, 'bidLot', [40, c.sale.lot.id]); c.act(C.id, 'remove', [b]); assert.equal(B.s.cash, 1000); assert.equal(B.s.hold, 0); assert.equal(c.sale.top, null); c.act(C.id, 'remove', [a]); assert.equal(c.sale, null); assert.equal(A.s.shelf[0].uid, it.uid);
+  const { c, r: [A, B, C], ids: [a, b], run } = setup(); c.houseDay = c.day; C.role = 'owner'; const it = thing(A); c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); assert.equal(A.s.shelf.length, 0); run(14); run(50); assert.equal(A.s.shelf[0].uid, it.uid);
+  c.act(a, 'sellLot', [{ items: [it.uid] }, 40]); run(16); c.act(b, 'bidLot', [40, c.sale.lot.id]); c.act(C.id, 'control', ['remove', b]); assert.equal(B.s.cash, 1000); assert.equal(B.s.hold, 0); assert.equal(c.sale.top, null); c.act(C.id, 'control', ['remove', a]); assert.equal(c.sale, null); assert.equal(A.s.shelf[0].uid, it.uid);
 });
 
 test('the house auctions one rare thing a day, only when there is company', () => {

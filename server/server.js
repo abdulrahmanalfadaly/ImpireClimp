@@ -2,16 +2,19 @@
 //   node server/server.js            only this computer can join
 //   node server/server.js --lan      everyone on the same home network can join too
 //   node server/server.js --calm     without coin rain, street races and busy hours
-//   node server/server.js --admin NAME  makes that player the admin, who gets the Admin page on the phone
+//   node server/server.js --admin NAME  gives that player the Owner role, which has the Admin button in the game
 //   node server/server.js --backups  also keeps a copy of the city from each of the last 14 days
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import dgram from 'node:dgram';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { City } from './city.js';
 import { accept } from './ws.js';
+import { Dashboard, atHome } from './dashboard.js';
+import { roleOf } from './control.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(here, '../public_html/play-online');
@@ -35,22 +38,29 @@ function save() {
 
 const peers = new Map(); // person id -> connection
 const send = (id, msg) => peers.get(id)?.send(JSON.stringify(msg));
-const city = new City(read(), { send, drop: (id) => { const p = peers.get(id); peers.delete(id); p?.close(4003, 'removed'); }, events: !process.argv.includes('--calm') });
-const wanted = process.argv.indexOf('--admin') + 1; if (wanted) console.log(city.adminByName(process.argv[wanted] || '') ? `${process.argv[wanted]} is the admin now.` : 'Nobody here has that name, so the admin stays the same.');
+const open = (data) => new City(data, { send, drop: (id) => { const p = peers.get(id); peers.delete(id); p?.close(4003, 'removed'); }, events: !process.argv.includes('--calm') });
+let city = open(read());
+const wanted = process.argv.indexOf('--admin') + 1; if (wanted) { const r = city.byName(process.argv[wanted] || ''); if (r) { r.role = 'owner'; r.out = null; } console.log(r ? `${process.argv[wanted]} has the Owner role now.\n` : 'Nobody here has that name, so no role was given.\n'); }
 save();
+// Going back to an older copy: everyone is sent out for a moment, and their game joins again by itself.
+const swap = (data) => { const next = open(data); const all = [...peers.values()]; peers.clear(); city = next; save(); for (const p of all) p.close(1001, 'restart'); };
+const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () => save(), swap, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
 
 // ---- the game's files ----
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
 const packed = new Map();
 const server = http.createServer((req, res) => {
   const stop = (n, t) => { res.writeHead(n, { 'Content-Type': 'text/plain' }); res.end(t); };
+  if (req.url === '/dashboard/api') { dash.handle(req, res).catch((e) => { console.error(e); res.destroy(); }); return undefined; }
   if (req.method !== 'GET' && req.method !== 'HEAD') return stop(405, 'No');
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return stop(400, 'Bad address'); }
-  if (p.endsWith('/')) p += 'index.html';
+  // The game asks this to find out whether it is on the same computer as the city.
+  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT })); }
+  if (p === '/dashboard/') { res.writeHead(302, { Location: '/dashboard' }); return res.end(); } if (p === '/dashboard') p = '/dashboard.html'; if (p.endsWith('/')) p += 'index.html';
   const file = path.resolve(WEB, `.${p}`); const type = TYPES[path.extname(file)];
   if (!file.startsWith(WEB + path.sep) || !type || p.includes('\0') || /(^|\/)\./.test(p)) return stop(404, 'Not found');
   return fs.stat(file, (e, st) => {
-    if (e || !st.isFile()) return stop(404, 'Not found'); const tag = `"${st.size.toString(36)}-${st.mtimeMs.toString(36)}"`; const head = { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    if (e || !st.isFile()) return stop(404, 'Not found'); const tag = `"${st.size.toString(36)}-${st.mtimeMs.toString(36)}"`; const head = { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...(p === '/dashboard.html' ? { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" } : {}) };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
     return fs.readFile(file, (err, body) => {
       if (err) return stop(404, 'Not found');
@@ -64,9 +74,11 @@ const server = http.createServer((req, res) => {
 const wrong = new Map(); // address -> recent wrong codes
 const tooMany = (ip) => { const t = Date.now(); const l = (wrong.get(ip) || []).filter((x) => t - x < 6e4); wrong.set(ip, l); return l.length >= 8; };
 const homes = () => Object.values(os.networkInterfaces()).flat().filter((n) => n.family === 'IPv4' && !n.internal).map((n) => n.address);
+// The one address other devices at home can use. Opening this kind of socket sends nothing. It only shows which network the computer would use.
+let address = null; const findAddress = () => new Promise((ok) => { const s = dgram.createSocket('udp4'); const end = (a) => { address = homes().includes(a) ? a : homes()[0] || null; try { s.close(); } catch { /* already closed */ } ok(); }; s.once('error', () => end(null)); s.connect(9, '192.0.2.1', (e) => end(e ? null : s.address().address)); });
 const live = new Set();
 server.on('upgrade', (req, socket) => {
-  socket.on('error', () => {}); if (req.url !== '/city' || live.size >= 300) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; } const peer = accept(req, socket); if (!peer) return; live.add(peer); const atHome = /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress || '') && !req.headers['x-forwarded-for'] && !req.headers.forwarded; let me = null; let budget = 60; let last = Date.now(); const reply = (m) => peer.send(JSON.stringify(m));
+  socket.on('error', () => {}); if (req.url !== '/city' || live.size >= 300) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; } const peer = accept(req, socket); if (!peer) return; live.add(peer); let me = null; let budget = 60; let last = Date.now(); const reply = (m) => peer.send(JSON.stringify(m));
   const late = setTimeout(() => { if (!me) peer.close(1008, 'no hello'); }, 15 * 60e3); late.unref();
   peer.onclose = () => { clearTimeout(late); live.delete(peer); if (me && peers.get(me.id) === peer) { peers.delete(me.id); city.leave(me.id); } };
   peer.onmessage = (text) => {
@@ -75,11 +87,10 @@ server.on('upgrade', (req, socket) => {
     if (m.t === 'join' && !me) {
       if (tooMany(peer.ip)) { reply({ t: 'nope', err: 'Too many tries. Wait a minute and try again.' }); return; }
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }
-      if (!city.admin && atHome) city.setAdmin(got.r);
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, admin: city.admin === me.id, lan: lan ? homes().map((a) => `http://${a}:${PORT}`) : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
-      city.push(me); return;
+      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      city.push(me); if (city.rules.hello) send(me.id, { t: 'fx', type: 'notice', data: { title: `Welcome to ${city.name}`, text: city.rules.hello } }); return;
     }
     if (!me || peers.get(me.id) !== peer) return;
     if (m.t === 'at') city.move(me.id, m.p);
@@ -97,8 +108,10 @@ process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGBREAK', by
 if (process.stdin.isTTY || process.argv.includes('--enter')) { process.stdin.once('data', () => { console.log('Saving and closing the city...'); bye(); }); process.stdin.unref?.(); }
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the city already running?` : e); process.exit(1); });
-server.listen(PORT, HOST, () => {
-  console.log(`The city is open.\n\nYour link, on this computer:\n  http://localhost:${PORT}/?city=${city.code}`);
-  if (lan) console.log(`\nLink for people on your home Wi-Fi:\n${homes().map((a) => `  http://${a}:${PORT}/?city=${city.code}`).join('\n') || '  This computer is not on a home network right now.'}`); else console.log('\nOnly this computer can join. Start it with --lan to let people on your home network in.');
-  console.log('\nTo stop it, press Enter in this window. Everything is saved.');
+server.listen(PORT, HOST, async () => {
+  if (lan) await findAddress(); const at = `http://${address || 'localhost'}:${PORT}`;
+  console.log(`The city is open.\n\nLink for everyone to join:\n  ${at}/?city=${city.code}\n\nYour dashboard:\n  ${at}/dashboard`);
+  if (!dash.read().owner?.hash) console.log('  Open it on this computer the first time, to choose your password.');
+  if (lan && !address) console.log('\nThis computer is not on a home network right now, so only this computer can join.'); else if (!lan) console.log('\nOnly this computer can join. Start it with --lan to let people on your home network in.');
+  console.log('\nTo close the city, press Enter in this window. Everything is saved.');
 });

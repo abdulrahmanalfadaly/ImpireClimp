@@ -181,7 +181,7 @@ export const PET_STAGES = [['Baby', 0, 0.62], ['Young', 5, 0.8], ['Grown', 14, 1
 // What to call a pet or an egg: 'Star puppy', 'City egg'.
 export const petKind = (p) => (isEgg(p.kind) ? PETS[p.kind].name : `${PET_STAGES[petStage(p)][0]} ${PETS[p.kind].kind.toLowerCase()}`);
 export const petTitle = (p) => (isEgg(p.kind) ? PETS[p.kind].name : `${p.name} the ${petKind(p).toLowerCase()}`);
-// The admin's own values, kept as { kind: { id: value } }. Anything not in there has its normal value.
+// The city's own values, set on the dashboard, kept as { kind: { id: value } }. Anything not in there has its normal value.
 let changed = {};
 export const VALUE_KINDS = { items: ITEMS, finishes: VALUES.finishes, pets: PETS, style: STYLE, rides: RIDES, furniture: FURNITURE };
 export const normalValue = (kind, id) => VALUES[kind][id] ?? VALUE_KINDS[kind][id]?.value ?? VALUE_KINDS[kind][id]?.cost;

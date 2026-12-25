@@ -27,7 +27,14 @@ const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// The link for everybody also works on the computer that runs the city. Characters made there are remembered at its own address, so the game goes to that one.
+async function ownAddress() {
+  if (/^(localhost|127\.|\[::1\])/.test(location.hostname) || local.get().key) return false; try { const r = await fetch('/here', { signal: AbortSignal.timeout(1500) }); const m = r.ok ? await r.json() : null; if (!m?.here) return false; } catch { return false; }
+  location.replace(`http://localhost:${location.port || 80}${location.pathname}${location.search}`); return true;
+}
+
 async function boot() {
+  if (await ownAddress()) return;
   await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 16px "Rubik"')]).catch(() => {});
   await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); });
   const thumbs = cityThumbs(await loadThumbs());
@@ -129,7 +136,7 @@ async function boot() {
   };
   const setCity = (city) => { me.setCity(city); areas.city(); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
   net.on('welcome', (m) => {
-    const again = playing; joining = false; me.id = m.id; me.admin = m.admin; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
+    const again = playing; joining = false; me.id = m.id; me.role = m.role || null; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
   let pending = null; let wait = null;
   net.on('me', (m) => {
@@ -144,7 +151,10 @@ async function boot() {
   net.on('offline', () => { joining = false; title('The city is not answering. Is the city server running?'); });
   net.on('lost', () => { areas.drop(); ui.deal = null; if (ui.trading) { ui.trading = false; ui.close(); } $('#lost').hidden = !playing; });
   net.on('moved', () => { ui.show('<header><div><h2>You are playing somewhere else</h2><p>Your character moved to another tab or device.</p></div></header><button class="btn gold wide" data-a="here">Play here instead</button>', { here: () => location.reload() }, { closable: false }); busy = true; });
-  net.on('removed', () => { playing = false; busy = true; ui.show('<header><div><h2>You were removed from this city</h2><p>The admin of this city removed you. Everything you own is kept, in case they let you back in.</p></div></header>', {}, { closable: false }); });
+  net.on('removed', (m) => { playing = false; busy = true; ui.show(`<header><div><h2>You left the city</h2><p>${esc(m.text || 'You were removed. Everything you own is kept, in case you are let back in.')}</p></div></header><button class="btn gold wide" data-a="again">Try to go in</button>`, { again: () => location.reload() }, { closable: false }); });
+  net.on('role', (m) => { me.role = m.role || null; ui.newRole(); }); net.on('chat', (m) => { ui.chat = m.chat.slice(); });
+  me.on('notice', (d) => { sound.play('message'); ui.notice(d); });
+  me.on('jump', (d) => { setTimeout(() => { if (world.player) { going = null; jumpTo(d.x, d.z); ui.toast('map', '', 'You were brought here.'); } }, 400); });
   net.on('invite', (m) => { invite.code = m.code; }); net.on('part', (m) => areas.part(m.name, m.data)); net.on('values', (m) => { me.values = useValues(m.values); ui.refresh(); dirty = true; });
   net.on('city', (m) => { const was = me.city?.tower.floors; setCity(m.city); if (playing && was && m.city.tower.floors > was) { sound.play('big'); world.confetti(V(0, world.lots.tower.obj.userData.top || 8, -39)); ui.toast('up', `The city tower is ${m.city.tower.floors} floors high`, 'Everyone built that together.'); } });
   net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));

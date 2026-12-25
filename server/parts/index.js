@@ -6,6 +6,7 @@
 //   profile(c, r)  what to add to a person's public profile
 //   tick(c, dt), day(c), join(c, r), leave(c, r), gone(c, r)   gone is for somebody the admin removed
 //   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
+import rules from '../control.js';
 import homes from './homes.js';
 import square from './square.js';
 import pets from './pets.js';
@@ -14,4 +15,4 @@ import work from './work.js';
 import sea from './sea.js';
 import together from './together.js';
 
-export const PARTS = [homes, square, pets, park, work, sea, together];
+export const PARTS = [rules, homes, square, pets, park, work, sea, together];

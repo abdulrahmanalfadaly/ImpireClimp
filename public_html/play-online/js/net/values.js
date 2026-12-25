@@ -1,5 +1,5 @@
 // What everything is normally worth when people trade. The shop prices are not here and do not change.
-// The admin can change these inside the game, from Admin on the phone. What is set there is saved with the city and wins over this file.
+// These can be changed on the dashboard, under Money and prices. What is set there is saved with the city and wins over this file.
 export const VALUES = {
   // Things from the garage, for a two star repair. One star is worth 0.8 of this, three stars 1.2, not fixed yet 0.4.
   items: {

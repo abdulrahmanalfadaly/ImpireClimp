@@ -21,26 +21,39 @@ The game runs from its own small server in `server/`. It needs [Node](https://no
 1. Run `node server/server.js` in this folder. It prints a link with the city's invite code.
 2. Open the link and make a character. Anyone with the link can move in.
 
-To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It shows one link for you and one for them. Press Enter in that window to stop.
+To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It shows two links: one for everybody to join with, you included, and one for your dashboard. Press Enter in that window to stop.
 
 Without extra options only this computer can join. These can be added at the end of the command:
 
 - `--lan`: people on the same home network can join too. It prints the link to share with them.
 - `--calm`: no coin rain, street races or busy hours.
-- `--admin NAME`: makes that player the admin. Without it, the admin is the first player on the computer that runs the city.
+- `--admin NAME`: gives that player the Owner role in the game. You can also give roles from the dashboard.
 - `--backups`: keeps a copy of the city from each of the last 14 days in `server/data/backups/`.
 
 The city is saved in `server/data/city.json`, which stays out of Git.
 
-The admin has an Admin button on the phone in the game. It shows who is playing, removes people or lets them back in, and changes what things are worth in trades. The server refuses these actions from anyone else.
+## The dashboard
+
+The dashboard is a separate page at `/dashboard`, with controls for events, messages, players, prices, homes, shops, crews, the chat, accounts, roles and settings.
+
+- **Signing in:** open it on the computer that runs the city the first time, and choose a name and a password. After that you can sign in from any device on your home Wi-Fi.
+- **Forgot the password:** double-click `Reset dashboard password.bat`, then open the dashboard on the same computer and choose a new one.
+- **Where the password is kept:** only a salted hash of it, in `server/data/dashboard.json`, which stays out of Git. A home network link is not encrypted, so use a password you do not use anywhere else. Put the city behind HTTPS before opening it to the internet.
+- **Roles:** the owner decides what each role can do. People with a role get an Admin button on the phone in the game with only those pages. A role can also get its own dashboard sign-in.
+- **Copies:** the owner can make a copy of the city and go back to it, from Settings. They are kept in `server/data/copies/`.
+
+The server checks every action again, so a changed page in a browser cannot do more than its role allows.
 
 ## Where things are
 
 - `public_html/play-online/`: the game itself, starting from `js/main.js`
-- `public_html/play-online/js/net/values.js`: what everything is normally worth in a trade. Changes made on the Admin page are saved in the city and win over this file.
+- `public_html/play-online/js/net/values.js`: what everything is normally worth in a trade. Changes made on the dashboard are saved in the city and win over this file.
 - `public_html/play-online/js/net/rules.js`: the rules that the game and the server share, such as wages, tips and how pets grow
 - `public_html/play-online/js/net/`: the rest of the code for playing together
 - `server/city.js`: the city itself. The server decides everything, so nobody can cheat from their browser.
+- `server/control.js`: every control of the dashboard, and who may use it
+- `server/dashboard.js`: signing in to the dashboard
+- `public_html/play-online/js/admin/`: the pages of the dashboard
 - `server/parts/`: one file for each area of the city. Each has matching files in `js/net/`: its rules, and how it looks.
 
 Run the tests with `npm test` in the `server` folder.

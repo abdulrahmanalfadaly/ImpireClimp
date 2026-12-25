@@ -1,24 +1,22 @@
 // The shared city. This is the only place where money, shops and things really change hands.
 // It knows nothing about sockets: it is given `send(id, message)` and calls it, so it can be tested without a network.
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   Resident, STEPS, MINUTE_RATE, SLICES, MAX_SLICES, NEED_SLICES, SELL_BACK, SHOW_MAX, STALL_MAX, AWAY_DAYS, PHRASES, EMOTES, FINISH,
   newShop, sold, slicePrice, upgradeCost, repairCost, topPrice, unitCost, wageOf, demand, towerFloors, towerNext,
-  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, saneValues, useValues, VALUE_KINDS, valueOf, emptyOffer, goodsName, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
+  cleanOffer, offerCount, offerValue, thingValue, wageChoices, tipFor, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
   fmt, nice, BIZ, BIZ_ORDER, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
 import { WEATHER, PAINTS, RIDES, RANKS } from '../public_html/play-online/js/data.js';
-import { has, pick, rand, no, amt, near } from './tools.js';
+import { has, pick, rand, no, amt, near, code, hash, tidyCode } from './tools.js';
 import { PARTS } from './parts/index.js';
+import { gate, tidyWords, badName, roleOf, control, view } from './control.js';
 import { parcel } from './parts/square.js';
 import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
 import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js';
 import { JOB_PAY, JOBS, RUSH, STOCKS, STOCK_ORDER, STYLE, FURNITURE, PETS, PERKS } from '../public_html/play-online/js/content.js';
 
 const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
-const hash = (k) => createHash('sha256').update(String(k)).digest('hex');
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const code = (n) => [...randomBytes(n)].map((b) => LETTERS[b % 32]).join('');
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
 const EARNED = new Set(['flips', 'jobs', 'shops', 'stall', 'event', 'museum']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
@@ -33,7 +31,7 @@ export class City {
     const c = data?.city || {};
     Object.assign(this, {
       name: c.name || 'Climb City', code: c.code || code(6), day: c.day || 1, minute: c.minute || DAY_START, weather: c.weather || 'sunny', forecast: c.forecast || 'cloudy', trend: c.trend || 'mint',
-      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: (c.stall || []).map(({ it, ...x }) => (it ? { ...x, goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] } } : x)), gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], admin: c.admin || null, values: useValues(c.values),
+      market: c.market || this.newMarket(), shops: {}, projects: {}, fund: c.fund || 0, stall: (c.stall || []).map(({ it, ...x }) => (it ? { ...x, goods: { cash: 0, items: [it], style: [], fur: [], pets: [], rides: [] } } : x)), gifts: c.gifts || [], shifts: c.shifts || [], feed: c.feed || [], serial: c.serial || {}, week: c.week || weekOf(this.now()), nextId: c.nextId || 1, log: c.log || [], values: useValues(c.values),
     });
     for (const id of BIZ_ORDER) this.shops[id] = { ...newShop(), price: BIZ[id].start, ...(c.shops?.[id] || {}) };
     for (const id in PROJECTS) this.projects[id] = { raised: 0, by: {}, built: false, ...(c.projects?.[id] || {}) };
@@ -49,37 +47,64 @@ export class City {
     return this.add(r, rec);
   }
   add(r, rec) {
-    r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.tmp = {}; this.people[r.id] = r;
+    r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.role = rec.role || null; r.mute = rec.mute || 0; r.rest = rec.rest || 0; r.noTrade = !!rec.noTrade; r.tmp = {}; this.people[r.id] = r;
     for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data }));
     const earn = r.earn.bind(r); r.earn = (n, cat) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat); }; const count = r.count.bind(r); r.count = (k, n = 1, quiet) => { count(k, n, quiet); const key = { flips: 'sold', fish: 'fish' }[k]; if (key) this.did?.(r, key, n); };
+    const gain = r.gainXp.bind(r); r.gainXp = (n) => gain(n * (this.speeds?.levels ?? 1));
     return r;
   }
   pack() {
-    const { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, values } = this;
-    const people = {}; for (const id in this.people) { const r = this.people[id]; people[id] = { id, keys: r.keys, joined: r.joined, seen: r.seen, hearted: r.hearted, liked: r.liked, out: r.out, s: r.pack() }; }
-    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, admin, values, ...Object.assign({}, ...PARTS.map((p) => p.pack?.(this))) }, people };
+    const { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, values } = this;
+    const people = {}; for (const id in this.people) { const r = this.people[id]; people[id] = { id, keys: r.keys, joined: r.joined, seen: r.seen, hearted: r.hearted, liked: r.liked, out: r.out, role: r.role || undefined, mute: r.mute || undefined, rest: r.rest || undefined, noTrade: r.noTrade || undefined, s: r.pack() }; }
+    return { v: 1, city: { name, code: c, day, minute, weather, forecast, trend, market, shops, projects, fund, stall, gifts, shifts, feed, serial, week, nextId, log, values, ...Object.assign({}, ...PARTS.map((p) => p.pack?.(this))) }, people };
   }
   byKey(key) { if (typeof key !== 'string' || key.length < 20) return null; const h = hash(key); return Object.values(this.people).find((r) => r.keys.includes(h)) || null; }
   newKey(r) { const key = randomBytes(24).toString('hex'); r.keys = [...r.keys, hash(key)].slice(-5); this.dirty = true; return key; }
-  // The admin looks after the city. It is the first person who plays on the computer that runs it, or whoever the server is told to use.
-  setAdmin(r) { this.admin = r.id; r.out = null; this.dirty = true; }
-  adminByName(name) { const n = String(name).trim().toLowerCase(); const r = Object.values(this.people).find((p) => p.s.player.name.toLowerCase() === n); if (r) this.setAdmin(r); return r || null; }
-  // Someone the admin removed keeps everything they own, but nobody sees them and they cannot come in.
+  byName(name) { const n = String(name).trim().toLowerCase(); return Object.values(this.people).find((p) => p.s.player.name.toLowerCase() === n) || null; }
+  // Somebody who was removed keeps everything they own, but nobody sees them and they cannot come in.
   folk() { return Object.values(this.people).filter((r) => !r.out); }
   folkById(id) { return has(this.people, id) && !this.people[id].out ? this.people[id] : null; }
   // Finds or makes the person behind a new connection. Returns { r, key } or { err }.
   enter({ key, code: c, move, name, look }) {
-    if (move) { const m = this.moves.get(String(move).toUpperCase().trim()); if (!m || m.until < this.now()) return no('That code does not work any more. Ask for a new one on your other device.'); this.moves.delete(String(move).toUpperCase().trim()); const r = this.people[m.id]; if (r.out) return { err: OUT, need: 'out' }; return { r, key: this.newKey(r) }; }
-    const known = this.byKey(key); if (known) return known.out ? { err: OUT, need: 'out' } : { r: known, key };
+    if (move) { const c2 = this.signCode(move); if (c2) return this.letIn(c2.r) || (c2.use(), { r: c2.r, key: this.newKey(c2.r) }); const m = this.moves.get(String(move).toUpperCase().trim()); if (!m || m.until < this.now()) return no('That code does not work any more. Ask for a new one on your other device.'); this.moves.delete(String(move).toUpperCase().trim()); return this.letIn(this.people[m.id]) || { r: this.people[m.id], key: this.newKey(this.people[m.id]) }; }
+    const known = this.byKey(key); if (known) return this.letIn(known) || { r: known, key };
     if (String(c || '').toUpperCase().trim() !== this.code) return { err: 'You need an invite to join this city.', need: 'code' };
-    const n = saneText(name, 14); if (n.length < 2) return { err: 'Pick a name with at least 2 letters.', need: 'name' };
-    if (Object.values(this.people).some((r) => r.s.player.name.toLowerCase() === n.toLowerCase())) return { err: `Someone here is already called ${n}. Try another name.`, need: 'name' };
-    if (Object.keys(this.people).length >= 200) return { err: 'This city is full.', need: 'name' };
-    const id = `p${this.nextId++}`; const r = new Resident(null, this);
-    r.s.player = { name: n, look: saneLook(look) }; r.s.uid = this.nextId * 1e7;
+    if (this.rules.closed) return { err: CLOSED, need: 'out' }; if (!this.rules.join) return { err: 'No new people can join this city right now.', need: 'out' };
+    const why = this.nameTaken(name); if (why) return { err: why, need: 'name' }; if (Object.keys(this.people).length >= this.rules.max) return { err: 'This city is full.', need: 'name' };
+    const r = this.newPerson(name, look); return { r, key: this.newKey(r), isNew: true };
+  }
+  // Why somebody who already plays cannot come in right now, or nothing when they can.
+  letIn(r) { if (r.out) return { err: OUT, need: 'out' }; if (r.rest > this.now()) return { err: `You are taking a break from this city. You can come back in ${minutes(r.rest - this.now())}.`, need: 'out' }; if (this.rules.closed && !r.role) return { err: CLOSED, need: 'out' }; return null; }
+  // A sign-in code from the dashboard. It works once, and opens that person's character on a new device.
+  signCode(text) { const h = hash(tidyCode(text)); const x = this.codes.find((q) => q.h === h && q.until > this.now() && this.people[q.id]); return x && { r: this.people[x.id], use: () => { this.codes = this.codes.filter((q) => q !== x); this.dirty = true; } }; }
+  newSignCode(r, days = 7) { const k = code(8); this.codes = [...this.codes.filter((q) => q.id !== r.id && q.until > this.now()), { h: hash(k), id: r.id, until: this.now() + days * 864e5 }]; this.dirty = true; return k; }
+  nameTaken(name, me = null) {
+    const n = saneText(name, 14); if (n.length < 2) return 'Pick a name with at least 2 letters.'; if (badName(this, n)) return 'Please pick another name.'; const o = this.byName(n); return o && o !== me ? `Someone here is already called ${n}. Try another name.` : null;
+  }
+  newPerson(name, look) {
+    const n = saneText(name, 14); const id = `p${this.nextId++}`; const r = new Resident(null, this);
+    r.s.player = { name: n, look: saneLook(look) }; r.s.cash = this.rules.start; r.s.uid = this.nextId * 1e7;
     r.s.offers = [r.makeOffer('skateboard', 'used'), r.makeOffer('boombox'), r.makeOffer('skateboard')];
-    this.add(r, { id, joined: this.now(), seen: this.now() }); this.news('flag', `${n} moved to the city`, id);
-    return { r, key: this.newKey(r), isNew: true };
+    this.add(r, { id, joined: this.now(), seen: this.now() }); this.news('flag', `${n} moved to the city`, id); this.dirty = true;
+    return r;
+  }
+  // Somebody leaves the city and cannot come back until they are let in again. What they had out in the city goes back to them.
+  putOut(o) {
+    o.link(); for (let i = this.stall.length - 1; i >= 0; i--) if (this.stall[i].by === o.id) this.hand(o, this.stall.splice(i, 1)[0].goods, 'The market', 'Back from the market.');
+    for (const [k, m] of this.moves) if (m.id === o.id) this.moves.delete(k); this.codes = this.codes.filter((q) => q.id !== o.id); o.out = this.now(); this.kick(o); for (const p of PARTS) p.gone?.(this, o);
+    // The old invite stops working, so they cannot come back under another name.
+    this.newInvite(); this.fresh.city = this.fresh.people = this.dirty = true;
+  }
+  letBack(o) { o.out = null; o.rest = 0; for (const p of PARTS) p.back?.(this, o); this.fresh.city = this.fresh.people = this.dirty = true; }
+  newInvite(text) { this.code = text || code(6); this.all({ t: 'invite', code: this.code }); this.dirty = true; }
+  // Closes somebody's game right now. The text is what they see.
+  kick(o, text = OUT) { if (!this.on.has(o.id)) return; this.send(o.id, { t: 'removed', text }); this.leave(o.id); this.drop(o.id); }
+  // Takes somebody out of the city for good, with everything they owned.
+  forget(o) {
+    const { id } = o; if (!o.out) this.putOut(o); for (const s of Object.values(this.shops)) { delete s.slices[id]; if (s.boss === id) s.boss = null; if (s.help) delete s.help.kept[id]; }
+    this.gifts = this.gifts.filter((g) => g.to !== id); for (const g of this.gifts) if (g.from === id) g.from = null; this.shifts = this.shifts.filter((x) => x.by !== id && x.boss !== id); for (const p of Object.values(this.projects)) delete p.by[id];
+    for (const r of Object.values(this.people)) { delete r.hearted[id]; delete r.liked[id]; } if (this.goal) delete this.goal.by[id]; for (const w of Object.values(this.crews)) w.asked = w.asked.filter((x) => x !== id); if (this.champ?.id === id) this.champ.id = null;
+    this.chat = this.chat.filter((m) => m.id !== id); this.all({ t: 'chat', chat: this.chat }); for (const f of this.feed) if (f.who === id) f.who = null; delete this.people[id]; this.fresh.city = this.fresh.people = this.fresh.club = this.fresh.square = this.dirty = true;
   }
   connect(r) {
     this.on.set(r.id, { pos: { x: -42, z: -5.6, f: 0, v: 0, m: 0 }, moved: false }); r.link(); r.seen = this.now(); let back = null;
@@ -92,13 +117,13 @@ export class City {
     this.fresh.people = true; this.dirty = true;
   }
   profile(r) {
-    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, work: s.work, show: s.show, floors: s.floors, seen: r.seen, ...Object.assign({}, ...PARTS.map((p) => p.profile?.(this, r))) };
+    const s = r.s; return { id: r.id, name: s.player.name, look: s.player.look, wear: s.wear, ride: s.ride, pet: s.pet, petStage: palOf(r), petName: s.pals.find((p) => p.uid === s.pal)?.name || null, worth: Math.round(r.net()), rank: r.rankIndex(), level: s.level, online: this.on.has(r.id), hearts: s.hearts, given: Math.max(0, Math.round(s.given)), week: Math.round(s.week), stars3: s.stars3, role: roleOf(this, r)?.tag, work: s.work, show: s.show, floors: s.floors, seen: r.seen, ...Object.assign({}, ...PARTS.map((p) => p.profile?.(this, r))) };
   }
   total() { return Object.values(this.people).reduce((a, r) => a + r.s.best, 0); }
   view() {
     const total = this.total(); const floors = towerFloors(total);
     const shops = {}; for (const id of BIZ_ORDER) { const { acc, ...rest } = this.shops[id]; shops[id] = { ...rest, boss: this.boss(id)?.id || null }; }
-    return { name: this.name, day: this.day, minute: this.minute, weather: this.weather, forecast: this.forecast, trend: this.trend, market: this.market, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
+    return { name: this.name, day: this.day, minute: this.minute, paused: this.rules.pause, off: Object.keys(this.rules).filter((k) => this.rules[k] === false), weather: this.weather, forecast: this.forecast, trend: this.trend, market: this.market, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
   }
   // What each part wants everybody to know, by name.
   feeds() { return Object.fromEntries(PARTS.filter((p) => p.feed).map((p) => [p.name, p.feed(this)])); }
@@ -106,7 +131,7 @@ export class City {
   push(r) { if (this.on.has(r.id)) this.send(r.id, { t: 'me', s: r.pack(), gifts: this.gifts.filter((g) => g.to === r.id), shifts: this.shifts.filter((x) => x.boss === r.id) }); }
   news(icon, text, who = null) { this.feed.push({ icon, text, who, day: this.day, at: this.now() }); if (this.feed.length > 60) this.feed.shift(); this.all({ t: 'news', icon, text, who }); this.fresh.city = true; this.dirty = true; }
   // A plain record of who gave what to whom, so a mix-up can be looked up later.
-  note(line) { this.log.push({ at: new Date(this.now()).toISOString(), ...line }); if (this.log.length > 400) this.log.shift(); }
+  note(line) { this.log.push({ at: new Date(this.now()).toISOString(), ...line }); if (this.log.length > 800) this.log.shift(); }
 
   // ---- shops ----
   boss(id) {
@@ -179,9 +204,9 @@ export class City {
   // ---- the heartbeat. The city only moves while someone is in it. ----
   tick(dt) {
     if (!this.on.size) { if (this.live) this.endLive(true); this.nextLive = Math.max(this.nextLive, 45); return; }
-    const min = dt * MINUTE_RATE; this.minute += min; this.trade(min);
+    const min = this.rules.pause ? 0 : dt * MINUTE_RATE; this.minute += min; this.trade(min);
     if (this.minute >= DAY_END) this.rollDay();
-    if (this.live) this.stepLive(); else if (this.events) { this.nextLive -= dt; if (this.nextLive <= 0) this.startLive(); }
+    if (this.live) this.stepLive(); else if (this.events && this.rules.rain) { this.nextLive -= dt; if (this.nextLive <= 0) this.startLive(); }
     for (const t of this.trades.values()) if (t.state === 'ask' && this.now() > t.until) this.endTrade(t, 'No answer');
     for (const p of PARTS) p.tick?.(this, dt);
     this.beat += dt;
@@ -269,8 +294,8 @@ export class City {
 
   // ---- everything a person can ask the city to do ----
   act(id, name, args) {
-    const r = this.people[id]; if (!r || r.out || !has(ACTIONS, name)) return no('Unknown action'); if (ADMIN_ONLY.has(name) && this.admin !== id) return no('Only the admin can do that.'); if (!Array.isArray(args) || args.length > 6) args = [];
-    r.link(); const rank = r.topRank(); const out = ACTIONS[name](this, r, ...args) ?? {};
+    const r = this.people[id]; if (!r || r.out || !has(ACTIONS, name)) return no('Unknown action'); if (!Array.isArray(args) || args.length > 8) args = [];
+    const shut = gate(this, r, name, args); if (shut) return no(shut); tidyWords(this, r, name, args); r.link(); const rank = r.topRank(); const out = ACTIONS[name](this, r, ...args) ?? {};
     for (const d of r.checkSteps()) this.send(id, { t: 'fx', type: 'step', data: d });
     if (r.topRank() > rank) this.news('up', `${r.s.player.name} is now ${/^[AEIOU]/.test(RANKS[r.topRank()].name) ? 'an' : 'a'} ${RANKS[r.topRank()].name}`, r.id);
     this.dirty = true; if (!QUIET.has(name)) { this.push(r); this.fresh.people = true; } return out;
@@ -278,10 +303,9 @@ export class City {
 }
 
 const palOf = (r) => { const p = r.s.pals.find((x) => x.uid === r.s.pal); return p ? petStage(p) : 0; };
-const OUT = 'The admin removed you from this city.';
-// Every one of these is checked in act(), so it does not matter what somebody's browser shows or sends.
-const ADMIN_ONLY = new Set(['values', 'removed', 'remove', 'letBack']);
-const QUIET = new Set(['values', 'removed', 'remove', 'letBack', 'say', 'emote', 'grab', 'gate', 'visit', 'moveCode', 'tradeSet', 'tradeAsk', 'tradeAnswer', 'tradeCancel', 'home']);
+const OUT = 'You were removed from this city.'; const CLOSED = 'The city is closed for a break. Try again later.';
+export const minutes = (ms) => { const m = Math.max(1, Math.ceil(ms / 6e4)); return m < 100 ? `${m} minute${m === 1 ? '' : 's'}` : m < 2880 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };
+const QUIET = new Set(['control', 'panel', 'say', 'emote', 'grab', 'gate', 'visit', 'moveCode', 'tradeSet', 'tradeAsk', 'tradeAnswer', 'tradeCancel', 'home']);
 const item = (r, uid) => r.s.shelf.find((i) => i.uid === uid);
 const mustBoss = (c, r, id) => has(BIZ, id) && c.shops[id].open && c.boss(id)?.id === r.id;
 
@@ -354,23 +378,9 @@ const ACTIONS = {
   // looks, pets, home
   buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough cash yet.'); },
   wear(c, r, id) { if (!has(STYLE, id) || !r.s.style.includes(id)) return no('You do not own that.'); const { slot } = STYLE[id]; if (r.s.wear[slot] === id) delete r.s.wear[slot]; else r.s.wear[slot] = id; },
-  // the admin's own actions, see ADMIN_ONLY
-  values(c, r, raw) {
-    const was = c.values; c.values = useValues(raw); const diff = []; for (const kind in VALUE_KINDS) for (const id in VALUE_KINDS[kind]) if (was[kind]?.[id] !== c.values[kind]?.[id]) diff.push([kind, id]); if (!diff.length) return { values: c.values };
-    c.note({ kind: 'values', by: r.id, now: Object.fromEntries(diff.map(([k, id]) => [`${k}/${id}`, valueOf(k, id)])) }); c.all({ t: 'values', values: c.values });
-    // Anyone in the middle of a trade sees the new values and has to say yes again.
-    for (const t of c.trades.values()) if (t.state === 'open') { t.ok = {}; t.ver++; t.lock = c.now() + 2000; c.sendTrade(t); }
-    const [k, id] = diff[0]; const one = VALUE_KINDS[k][id]; c.news('swap', diff.length > 1 ? `${diff.length} things have a new value in trades` : k === 'finishes' ? `${FINISH[id].name} things are now worth ${valueOf(k, id)} times as much in trades` : `New value in trades: ${one.name || one[0]}, ${fmt(valueOf(k, id))}`, r.id); return { values: c.values };
-  },
-  removed(c) { return { list: Object.values(c.people).filter((o) => o.out).map((o) => ({ id: o.id, name: o.s.player.name, at: o.out })) }; },
-  remove(c, r, id) {
-    const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); if (o === r) return no('You cannot remove yourself.'); o.link();
-    for (let i = c.stall.length - 1; i >= 0; i--) if (c.stall[i].by === id) c.hand(o, c.stall.splice(i, 1)[0].goods, 'The market', 'Back from the market.');
-    for (const [k, m] of c.moves) if (m.id === id) c.moves.delete(k); o.out = c.now(); if (c.on.has(id)) { c.send(id, { t: 'removed' }); c.leave(id); c.drop(id); } for (const p of PARTS) p.gone?.(c, o);
-    // The old invite stops working, so they cannot come back under another name.
-    c.code = code(6); c.all({ t: 'invite', code: c.code }); c.note({ kind: 'removed', by: r.id, who: id }); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name };
-  },
-  letBack(c, r, id) { const o = has(c.people, id) && c.people[id]; if (!o?.out) return no('They are not on the list.'); o.out = null; c.note({ kind: 'let back', by: r.id, who: id }); for (const p of PARTS) p.back?.(c, o); c.fresh.city = c.fresh.people = true; return { name: o.s.player.name }; },
+  // What the Admin button in the game shows and does. A role decides what is allowed, see control.js.
+  control(c, r, name, ...args) { return control(c, roleOf(c, r), name, args); },
+  panel(c, r, page, arg) { return view(c, roleOf(c, r), page, arg); },
   adopt(c, r, id) { if (!has(PETS, id) || !forSale(id, c.now())) return no('That pet is not for sale right now.'); if (r.s.pals.length >= PET_MAX) return no(`You can look after ${PET_MAX} pets at once.`); const p = r.adopt(id); return p ? { pet: p } : no('Not enough cash yet.'); },
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough cash yet.'); c.grew(r, p, x); return {}; },
@@ -423,7 +433,7 @@ const ACTIONS = {
   emote(c, r, e) { const t = c.now(); if (!has(EMOTES, e) || t - (r.tmp.emote || 0) < 900) return no('One moment.'); r.tmp.emote = t; r.s.said++; c.all({ t: 'emote', id: r.id, e }); if (r.s.said === 1) c.push(r); return {}; },
   // live events
   grab(c, r, i) {
-    const l = c.live; if (l?.kind !== 'rain' || c.now() < l.start || !Number.isInteger(i) || !l.coins[i] || l.taken[i]) return no('Gone'); const [x, z, big] = l.coins[i]; if (!near(c, r, x, z, 5)) return no('Too far'); l.taken[i] = r.id; const pay = Math.max(1, Math.round(JOB_PAY[r.topRank()] * 0.07 * (big ? 5 : 1))) + l.share; const g = (l.got[r.id] ||= { n: 0, pay: 0 }); g.n += big ? 5 : 1; g.pay += pay; r.earn(pay, 'event'); c.all({ t: 'coin', i, id: r.id, n: g.n, pay }); c.push(r); return { pay };
+    const l = c.live; if (l?.kind !== 'rain' || c.now() < l.start || !Number.isInteger(i) || !l.coins[i] || l.taken[i]) return no('Gone'); const [x, z, big] = l.coins[i]; if (!near(c, r, x, z, 5)) return no('Too far'); l.taken[i] = r.id; const pay = Math.max(1, Math.round(JOB_PAY[r.topRank()] * 0.07 * (big ? 5 : 1) * c.speeds.coins)) + l.share; const g = (l.got[r.id] ||= { n: 0, pay: 0 }); g.n += big ? 5 : 1; g.pay += pay; r.earn(pay, 'event'); c.all({ t: 'coin', i, id: r.id, n: g.n, pay }); c.push(r); return { pay };
   },
   gate(c, r, i) {
     const l = c.live; const t = c.now(); if (l?.kind !== 'race' || t < l.start) return no('Wait for the start'); const at = l.at[r.id] || 0; if (i !== at || !l.gates[i]) return no('Wrong gate'); const [x, z] = l.gates[i]; if (!near(c, r, x, z, 6)) return no('Too far');
@@ -437,4 +447,4 @@ const ACTIONS = {
   moveCode(c, r) { for (const [k, m] of c.moves) if (m.id === r.id || m.until < c.now()) c.moves.delete(k); const k = code(8); c.moves.set(k, { id: r.id, until: c.now() + 6e5 }); return { code: k }; },
 };
 for (const p of PARTS) { Object.assign(ACTIONS, p.actions); for (const q of p.quiet || []) QUIET.add(q); }
-export { ACTIONS, STEPS };
+export { ACTIONS, STEPS, code };
