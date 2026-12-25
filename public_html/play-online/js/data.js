@@ -45,6 +45,7 @@ export const PAINTS = [
 // The eight companies. Each one is a building that is bought once, and then belongs to whoever has its shares.
 // Demand is a straight line: the higher the price, the fewer people buy. `top` is the price where nobody buys.
 // `wage` is what its own staff costs every day, and `pay` is what a player gets for one normal shift there.
+// `fee` is what a room costs for a night until the owner of the hotel changes it.
 // `job` is the work inside: 'rush' at the counter, 'team' in a yard, 'fix' with tools, 'show' on stage, or 'stay' for the hotel, where guests are what workers are elsewhere.
 export const BIZ = {
   coffee: {
@@ -111,7 +112,7 @@ export const COMPANY_COLORS = ['#ff5d47', '#ff8a4c', '#ffc83d', '#12a871', '#1f9
 export const RIDES = {
   board: { name: 'Skateboard', cost: 60, speed: 1.4, note: 'Get around faster, so you fit more deals into a day.' },
   scooter: { name: 'E-scooter', cost: 400, speed: 1.8, note: 'Zips across town. No petrol, no parking.' },
-  car: { name: 'Sports car', cost: 9000, speed: 2.5, note: 'Looks amazing. Costs $90 a day to run, and it earns nothing.', upkeep: 90 },
+  car: { name: 'Sports car', cost: 9000, speed: 2.5, upkeep: 90, get note() { return `Looks amazing. Costs $${this.upkeep.toLocaleString('en-US')} a day to run, and it earns nothing.`; } },
   truck: { name: 'Food truck', cost: 600, speed: 1.9, food: true, note: 'Drive it anywhere, park, and sell food to everybody who walks by.' },
   // Prizes from the Fun Park, never sold in a shop.
   hover: { name: 'Hoverboard', cost: 4500, speed: 2, tix: 380, note: 'Floats a hand above the ground.' },
