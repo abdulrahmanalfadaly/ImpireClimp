@@ -2,7 +2,6 @@
 // which keeps the art style consistent and the number of draw calls low enough for phones.
 import * as THREE from 'three';
 import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from './../vendor/RoundedBoxGeometry.js';
 
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -18,13 +17,26 @@ export const mats = {
   neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
 };
 
+// A box with round edges, whose triangles share their corners.
+function roundBox(w, h, d, seg, r) {
+  const n = seg * 2 + 1; const g = new THREE.BoxGeometry(1, 1, 1, n, n, n); const p = g.attributes.position; const v = new THREE.Vector3(); const e = 0.5 / n;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [Math.sign(p.getX(i)), Math.sign(p.getY(i)), Math.sign(p.getZ(i))];
+    v.fromBufferAttribute(p, i); v.set(v.x - x * e, v.y - y * e, v.z - z * e).normalize(); g.attributes.normal.setXYZ(i, v.x, v.y, v.z);
+    p.setXYZ(i, x * (w / 2 - r) + v.x * r, y * (h / 2 - r) + v.y * r, z * (d / 2 - r) + v.z * r);
+  }
+  return g;
+}
+
 export class Kit {
   constructor(grime = 0) {
     this.parts = {};
     this.grime = grime;
   }
   add(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], g = 'solid', clean = false } = {}) {
-    let geom = geo.index ? geo.toNonIndexed() : geo.clone();
+    // Triangles keep sharing their corners, which saves the graphics card most of its work.
+    const geom = geo.clone();
+    if (!geom.index) geom.setIndex([...Array(geom.attributes.position.count).keys()]);
     geom.deleteAttribute('uv');
     geom.applyMatrix4(M.compose(V(p), Q.setFromEuler(E.set(...r)), V(s)));
     if (this.base) geom.applyMatrix4(this.base);
@@ -44,7 +56,7 @@ export class Kit {
   at(x, y = 0, z = 0, turn = 0) { this.base = x === undefined ? null : new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z); return this; }
   // Boxes are placed by the centre of their base, which makes stacking things easy.
   box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
-    const geo = o.round ? new RoundedBoxGeometry(w, h, d, o.seg || 2, Math.min(o.round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
+    const geo = o.round ? roundBox(w, h, d, o.seg || 2, Math.min(o.round, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
     return this.add(geo, color, { ...o, p: [x, y + h / 2, z] });
   }
   cyl(rt, rb, h, color, x = 0, y = 0, z = 0, o = {}) {

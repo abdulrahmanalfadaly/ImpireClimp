@@ -7,10 +7,11 @@ import { icon, esc, plural } from '../ui.js';
 import { FURNITURE } from '../content.js';
 import { posePet } from '../pets.js';
 import { makePal } from './others.js';
-import { buildHouse, buildYard, OUT, PADS, gardenSpot, HOUSE_SIZE } from '../garden.js';
+import { simple } from '../loft.js';
+import { buildGarden, buildHouse, buildYard, PADS, gardenSpot, HOUSE_SIZE } from '../garden.js';
 import { PLOTS, plotAt, plotName, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, LETS_MAX, KEEP_FREE, RENTS, rentOf, SELL_BACK, GARDEN, gardenFits, charm } from './homes-rules.js';
 
-const FAR = 125; const HIGH = { cabin: 5.6, family: 8.2, villa: 7.3, mansion: 10 };
+const FAR = 125; const CLEAR = 19; /* from here on gardens are drawn with less detail */ const HIGH = { cabin: 5.6, family: 8.2, villa: 7.3, mansion: 10 };
 
 export class Garden extends Home {
   get list() { return this.game.s.house.garden; }
@@ -56,9 +57,9 @@ export class Homes {
     this.board ||= sign('FOR SALE', { w: 2.7, h: 0.9, fg: '#c93a27' }); const m = new THREE.InstancedMesh(this.board.geometry, this.board.material, Math.max(1, list.length)); m.count = list.length; list.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 1.7, p.z + 8.68))); m.computeBoundingSphere(); this.lawns.add(m); m.geometry = m.geometry.clone();
   }
   build(id) {
-    const p = plotAt(id); const old = this.built[id]; if (old) { free(old.g); delete this.built[id]; } const h = this.house(id); if (!h) return; const k = new Kit(); buildYard(k); buildHouse(k, h); for (const it of h.garden) { const q = gardenSpot(it); k.at(q.x, 0.1, q.z, -it.r * (Math.PI / 2)); OUT[it.id](k); k.at(); }
+    const p = plotAt(id); const old = this.built[id]; if (old) { free(old.g); delete this.built[id]; } const h = this.house(id); if (!h) return; const k = new Kit(); buildYard(k); buildHouse(k, h);
     k.box(0.14, 1.5, 0.14, '#8a5a33', 3.2, 0, 10.5); k.box(2.7, 0.8, 0.1, '#1b2747', 3.2, 1.35, 10.5, { round: 0.04 }); const g = k.build(); const n = sign(h.name, { w: 2.5, h: 0.62, ...(h.let && { bg: '#12a871' }) }); n.position.set(3.2, 1.76, 10.57); g.add(n); if (h.likes) { const l = sign(plural(h.likes, 'like'), { w: 1.4, h: 0.36, bg: '#ff5d47' }); l.position.set(3.2, 1.12, 10.57); g.add(l); }
-    g.position.set(p.x, 0.02, p.z); this.world.scene.add(g); this.built[id] = { g, p, sig: JSON.stringify([h.name, h.size, h.wall, h.roof, h.door, h.garden, h.likes]) };
+    const garden = buildGarden(h.garden); g.add(garden); g.position.set(p.x, 0.02, p.z); this.world.scene.add(g); this.built[id] = { g, p, garden, sig: JSON.stringify([h.name, h.size, h.wall, h.roof, h.door, h.garden, h.likes]) };
   }
   balloons() { const id = this.data.open?.id; const h = id && this.data.list.find((x) => x.id === id); if (this.party && this.party.id !== h?.plot) { free(this.party.g); this.party = null; } if (!h || this.party) return; const k = new Kit(); const c = ['#ff5d47', '#ffc83d', '#22c58b', '#2e9bff', '#8b5cf6', '#ff7eb6']; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (1.6 + (i % 3) * 0.45); const y = 2.6 + (i % 2) * 0.7 + i * 0.12; k.ball(0.38, c[(i + (s > 0 ? 3 : 0)) % 6], x, y, 10.3 + (i % 2) * 0.3, { s: [1, 1.2, 1], seg: 10, rows: 8, g: 'shiny' }); k.cyl(0.015, 0.015, y - 1, '#ffffff', (x + s * 1.3) / 2, 1, 10.3, { seg: 4, r: [0, 0, -(x - s * 1.3) * 0.4] }); } const g = k.build({ shadow: false }); const p = plotAt(h.plot); g.position.set(p.x, 0, p.z); this.world.scene.add(g); this.party = { id: h.plot, g }; }
   // Pets that stay at home walk around in the garden, between the things that stand there.
@@ -71,7 +72,7 @@ export class Homes {
   }
   update(dt) {
     // Building a house takes a moment, so only one is built each frame, the closest first.
-    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } for (const id in this.built) { const { g, p } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
+    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } const cam = this.world.camera.position; for (const id in this.built) { const { g, p, garden } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; const d = Math.hypot(Math.max(0, Math.abs(p.x - cam.x) - 6), cam.y, Math.max(0, Math.abs(p.z + 7 - cam.z) - 3)); simple(garden, d > (garden.userData.simple ? CLEAR : CLEAR + 2)); this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
   }
   ready() { while (this.todo.length) this.build(this.todo.pop()); }
   solid() { return Object.values(this.built).map((b) => b.g); }
