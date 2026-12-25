@@ -161,7 +161,7 @@ async function boot() {
   me.on('change', () => { dirty = true; }); me.on('tickchange', () => { dirty = true; });
   me.on('grown', (d) => { sound.play('big'); cheer(); ui.toast('paw', `${d.name} grew up`, `${d.name} is now a ${PET_STAGES[d.stage][0].toLowerCase()} pet, worth about ${fmt(d.value)}.`); });
   me.on('walked', (d) => { sound.play('perfect'); ui.toast('paw', '', `${d.name} enjoyed the walk.`); });
-  me.on('floor', (n) => { sound.play('big'); ui.toast('home', 'You are climbing', `Your place is now ${n} floor${n === 1 ? '' : 's'} up, so there is more room.`); });
+  me.on('floor', (n) => { if (!me.s.house) return; /* without a house there is no place that could grow */ sound.play('big'); ui.toast('home', 'You are climbing', `Your place is now ${n} floor${n === 1 ? '' : 's'} up, so there is more room.`); });
   world.onVisit = (id, pos) => { const b = me.city?.shops[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
 
   // ---- what the city tells us ----
