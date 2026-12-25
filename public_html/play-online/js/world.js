@@ -9,6 +9,7 @@ import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places
 import { makePet, posePet } from './pets.js';
 import { PROJECTS } from './content.js';
 import { DOCK } from './net/sea-rules.js';
+import { newJump, press, rise, poseJump } from './net/jump.js';
 import { ROADS, WALKS, GROUND, BOUNDS, Paths, cut, onRoad } from './net/land.js';
 
 const PI = Math.PI;
@@ -260,7 +261,7 @@ export class World {
     root.add(person); this.scene.add(root);
     root.position.set(-42 + (Math.random() - 0.5) * 7, 0.14, -5.6 + Math.random() * 0.9); // not everyone on the same spot
     if (at) root.position.copy(at);
-    this.player = { root, person, v: V3(0, 0, 0), face: 0, air: this.player?.air ?? null /* how high your feet are, while you are not on the ground */, target: null, path: [], work: 0, ride: null, rideId: null };
+    this.player = { root, person, v: V3(0, 0, 0), face: 0, air: this.player?.air ?? null /* how high your feet are, while you are not on the ground */, target: null, path: [], work: 0, ride: null, rideId: null, jump: newJump() };
     this.setRide();
     this.setPet();
   }
@@ -418,16 +419,26 @@ export class World {
     const speed = Math.hypot(p.v.x, p.v.z);
     if (speed > 0.4) { const want = Math.atan2(p.v.x, p.v.z); let d = want - p.face; while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; p.face += d * Math.min(1, dt * 12); }
     p.root.rotation.y = p.face; p.speed = speed;
-    pos.y += (this.groundY(pos.x, pos.z) - pos.y) * Math.min(1, dt * 14);
-    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : seat ? 'sit' : p.rideId ? 'ride' : 'walk');
+    this.upDown(dt);
+    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : seat ? 'sit' : p.rideId ? 'ride' : 'walk'); if (p.jump.up && !seat && !p.rideId) poseJump(p.person, p.jump.vy);
     p.work = Math.max(0, p.work - dt);
     this.dest.visible = !!p.target; if (p.target) this.dest.position.set(p.target.x, 0.2, p.target.z);
+  }
+
+  // ---- jumping ----
+  // Not in a car or a boat, not while you hold on to something, and not while something else moves you.
+  jump() { const p = this.player; if (!p || this.fly || this.afloat || this.sitting || p.rideId === 'car' || p.rideId === 'kart' || p.work > 0) return; press(p.jump); }
+  // In the city there is only the ground to land on. A game can put its own `stand(pos, y)` in here, with things in the air to stand on.
+  upDown(dt) {
+    const p = this.player; const pos = p.root.position; const j = p.jump; const ground = () => ({ y: this.groundY(pos.x, pos.z) }); j.y = pos.y;
+    if (!this.stand && (this.afloat || this.sitting)) { Object.assign(j, newJump()); pos.y += (ground().y - pos.y) * Math.min(1, dt * 14); p.air = null; return; }
+    const what = rise(j, dt, this.stand ? (y) => this.stand(pos, y) : ground); pos.y = j.y; p.air = j.up || this.stand ? pos.y : null; if (what) this.onJump?.(what, pos);
   }
 
   updateCamera(dt) {
     const p = this.player; const c = this.camera;
     if (this.cine) { this.cine(dt); c.updateMatrixWorld(); return; }
-    if (p) { const g = V3(p.root.position.x + p.v.x * 0.22, 1.6, p.root.position.z + p.v.z * 0.16); this.focus.lerp(g, Math.min(1, dt * 6)); }
+    if (p) { const g = V3(p.root.position.x + p.v.x * 0.22, 1.6 + (this.high || 0), p.root.position.z + p.v.z * 0.16); this.focus.lerp(g, Math.min(1, dt * 6)); }
     // You can look all the way round. When a building is in the way the camera climbs to see over it, and moves closer if that is not enough.
     const spot = (pitch) => { const r = Math.cos(pitch) * this.dist; return V3(this.focus.x + Math.sin(this.yaw) * r, this.focus.y + Math.sin(pitch) * this.dist, this.focus.z + Math.cos(this.yaw) * r); };
     let want = this.pitch; let open = this.clearView(spot(want)); while (open < 1 && want < 1.25) { want = Math.min(1.25, want + 0.08); open = this.clearView(spot(want)); }

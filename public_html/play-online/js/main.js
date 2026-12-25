@@ -228,13 +228,17 @@ async function boot() {
     if (e.code === 'Escape') { if (ui.open && ui.closable) ui.close(); else if (!ui.open && playing && !fix.active) ui.phone(); return; }
     if (ui.open || fix.active || !playing) return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code);
-    if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !e.repeat && near) { if (near.hold) holding = true; else use(near); }
+    if (e.code === 'Space' && !e.repeat) hop(); if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && near) { if (near.hold) holding = true; else use(near); }
   });
-  addEventListener('keyup', (e) => { keys.delete(e.code); if (scene) scene.key?.(e, false); if (['KeyE', 'Space', 'Enter'].includes(e.code)) holding = false; });
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (scene) scene.key?.(e, false); if (['KeyE', 'Enter'].includes(e.code)) holding = false; });
   addEventListener('blur', () => { keys.clear(); holding = false; });
   const pb = $('#prompt button'); pb.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); if (near?.hold) { holding = true; pb.setPointerCapture(e.pointerId); } }); pb.addEventListener('pointerup', () => { holding = false; }); pb.addEventListener('pointercancel', () => { holding = false; }); pb.addEventListener('click', () => { if (near && !near.hold && !ui.open) use(near); });
   const sk = $('#stick'); const knob = sk.firstElementChild; const moveStick = (e) => { const r = sk.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 48; let y = (e.clientY - r.top - r.height / 2) / 48; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = -y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
   sk.addEventListener('pointerdown', (e) => { sk.setPointerCapture(e.pointerId); sound.wake(); moveStick(e); sk.onpointermove = moveStick; }); const dropStick = () => { stick.x = stick.y = 0; knob.style.transform = ''; sk.onpointermove = null; }; sk.addEventListener('pointerup', dropStick); sk.addEventListener('pointercancel', dropStick);
+
+  // Jumping. In a game the button does what the space key does there.
+  const hop = () => { if (scene?.jump) scene.jump(); else if (!scene && playing && !ui.open && !busy && !fix.active && !holding) world.jump(); };
+  const jb = $('#jump'); jb.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); hop(); }); world.onJump = (what, pos) => { if (what === 'jump') sound.play('jump'); else if (what === 'land' && !scene) world.burst(V(pos.x, pos.y + 0.05, pos.z), ['#efe6d6', '#ffffff'], 5, { speed: 1.8, up: 1, life: 0.35, size: 0.11 }); };
 
   const view = $('#view'); const ptr = new Map(); let dragged = 0; let pinch = 0; const ray = new THREE.Raycaster(); const ground = new THREE.Plane(V(0, 1, 0), 0);
   view.addEventListener('pointerdown', (e) => { sound.wake(); view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; pinch = 0; });
@@ -278,7 +282,7 @@ async function boot() {
     if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
     me.advance(dt); tell(dt); live.update(dt);
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
-    $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
+    $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing; jb.hidden = !touch || !playing || (scene ? !scene.jump : ui.open || world.fly || ['car', 'kart'].includes(world.player?.rideId));
     if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) { others.update(dt, false); areas.update(dt); } return; }
     if (ui.perkDue && playing && !ui.open && !ui.talking && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;

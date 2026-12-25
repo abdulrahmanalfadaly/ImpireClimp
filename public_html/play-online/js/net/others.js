@@ -11,6 +11,7 @@ import { renderThumbs } from '../fix.js';
 import { ITEMS, PAINTS, RIDES } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
+import { poseJump } from './jump.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
@@ -113,8 +114,8 @@ export class Others {
       const close = o.d < NEAR; o.root.visible = true; simple(o.root, o.d > (o.root.userData.simple ? CLEAR : CLEAR + 2)); // In a crowd only the nearest few get a shadow and a name, so it stays light and readable.
       const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark && q.userData.dark !== false; }); }
       
-      const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
-      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
+      const wasY = o.y; const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
+      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
       if (o.pet) { o.pet.visible = close && ride !== 'kart' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && (o.talk.tick(t) ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });

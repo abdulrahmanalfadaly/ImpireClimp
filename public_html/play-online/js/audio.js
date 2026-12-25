@@ -33,6 +33,9 @@ export class Sound {
       case 'no': T(190, 0, 0.12, { type: 'square', v: 0.08 }); T(150, 0.12, 0.18, { type: 'square', v: 0.08 }); break;
       case 'scrub': this.noise(0, 0.07, { v: 0.12, f: 3200 + Math.random() * 1500 }); break;
       case 'pop': T(380, 0, 0.1, { to: 900, v: 0.25 }); break;
+      case 'jump': T(300, 0, 0.13, { to: 620, v: 0.13 }); break;
+      case 'boing': T(180, 0, 0.32, { type: 'sine', to: 760, v: 0.3 }); break;
+      case 'splash': this.noise(0, 0.5, { v: 0.32, f: 1100, q: 0.6 }); T(240, 0, 0.2, { v: 0.12, to: 90 }); break;
       case 'ratchet': this.noise(0, 0.03, { v: 0.25, f: 1800, q: 4 }); break;
       case 'perfect': T(784, 0, 0.1, { v: 0.25 }); T(1175, 0.08, 0.25, { v: 0.25 }); break;
       case 'siren': for (let i = 0; i < 4; i++) { T(620, i * 0.62, 0.32, { type: 'sine', v: 0.16, to: 930 }); T(930, i * 0.62 + 0.31, 0.32, { type: 'sine', v: 0.16, to: 620 }); } break;
