@@ -23,7 +23,7 @@ export const $ = (s) => document.querySelector(s);
 // Your money at a glance: the card is what is in the bank, the note under it is the cash on you.
 export const TIERS = ['sky', 'mint', 'coral', 'gold', 'silver', 'legend'];
 export const TIER_COLORS = ['#2e7bff', '#12a871', '#ef4f39', '#e39a08', '#8797b8', 'linear-gradient(135deg, #5b2bb5, #0b7fa6)'];
-export const bankCard = (g, big = false) => { const s = g.s; return `<div class="bcard ${TIERS[g.rankIndex()]} ${big ? 'xl' : ''}"><div class="bc-top"><span>${CHEVRON}Climb Bank</span><i class="chip2"></i></div><small class="bc-lab">In the bank${s.loan > 0 ? `, owe ${fmt(s.loan)}` : ''}</small><b class="big num">${fmt(Math.floor(s.savings * 100) / 100)}</b><div class="bc-low"><span>${esc(s.player?.name || '')}</span><span class="lvl" aria-label="Level ${s.level}"><b>${s.level}</b><i><u style="width:${(s.xp / xpFor(s.level)) * 100}%"></u></i></span></div></div>`; };
+export const bankCard = (g, big = false, rank = g.rankIndex()) => { const s = g.s; return `<div class="bcard ${TIERS[rank]} ${big ? 'xl' : ''}"><div class="bc-top"><span>${CHEVRON}Climb Bank</span><i class="chip2"></i></div><small class="bc-lab">In the bank${s.loan > 0 ? `, owe ${fmt(s.loan)}` : ''}</small><b class="big num">${fmt(Math.floor(s.savings * 100) / 100)}</b><div class="bc-low"><span>${esc(s.player?.name || '')}</span><span class="lvl" aria-label="Level ${s.level}"><b>${s.level}</b><i><u style="width:${(s.xp / xpFor(s.level)) * 100}%"></u></i></span></div></div>`; };
 export const cashNote = (n) => `<div class="cnote"><i>$</i><span>Cash</span><b class="num">${fmt(Math.floor(n * 100) / 100)}</b></div>`;
 
 export class UI {

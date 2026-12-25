@@ -89,9 +89,10 @@ export class Climb extends Timed {
   secret() { return [this.fire?.mesh, this.string].filter(Boolean); }
 
   // ---- a new rank ----
+  // The news comes a moment before your new numbers, so the card is told which rank to show.
   ranked(rank) {
     const { ui, snd, me } = this; const { name } = RANKS[rank]; snd.play('big'); this.hooks.cheer(); if (rank < 3 || ui.open || !this.hooks.canMeet()) { ui.toast('up', `You are ${an(name)} now!`, gainOf(rank).split('. ')[0].replace(/\.$/, '') + '.', { label: 'Your climb', go: () => this.open() }); return; }
-    ui.show(`<header><div><h2>You are ${an(name)}!</h2><p>${gainOf(rank)}</p></div></header><div class="stack">${bankCard(me, true)}<p class="muted">Your bank card has a new look.${rank === LEGEND ? '' : ` ${RANKS[rank + 1].name} is next.`}</p><button class="btn gold wide" data-a="${rank === LEGEND ? 'party' : 'climb'}">${rank === LEGEND ? 'To the party!' : 'See your climb'}</button></div>`, { climb: () => ui.phone('climb'), party: () => { ui.close(); this.hooks.teleport.go(PARTY_AT); } });
+    ui.show(`<header><div><h2>You are ${an(name)}!</h2><p>${gainOf(rank)}</p></div></header><div class="stack">${bankCard(me, true, rank)}<p class="muted">Your bank card has a new look.${rank === LEGEND ? '' : ` ${RANKS[rank + 1].name} is next.`}</p><button class="btn gold wide" data-a="${rank === LEGEND ? 'party' : 'climb'}">${rank === LEGEND ? 'To the party!' : 'See your climb'}</button></div>`, { climb: () => ui.phone('climb'), party: () => { ui.close(); this.hooks.teleport.go(PARTY_AT); } });
   }
   page() {
     const { me } = this; const here = me.rankIndex(); const net = Math.max(0, me.net()); const dot = (i, text) => `<i class="dotc" style="background:${TIER_COLORS[i]}">${text}</i>`; const deeds = (i) => { const l = deedsFor(me, i); return l.length ? `<ul class="deeds">${l.map((d) => `<li class="${d.done ? 'ok' : ''}"><em>${d.done ? TICK : ''}</em><span>${d.name}${d.done ? '' : `<small>${d.how}</small>`}</span>${d.need > 1 ? `<b class="num">${d.n} of ${d.need}</b>` : d.now && !d.done ? `<b>${d.now} now</b>` : ''}</li>`).join('')}</ul>` : ''; };
