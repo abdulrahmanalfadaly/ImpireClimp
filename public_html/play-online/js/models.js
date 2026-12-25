@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Kit, sign, skins, skinDark } from './kit.js';
+import { Kit, sign, bothSides, skins, skinDark } from './kit.js';
+import { BIZ } from './data.js';
+import { EMPTY, textOn, signText, dusty, nameBoard, tallSign, saleSign, unlit } from './signs.js';
 import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
 
 const PI = Math.PI;
@@ -118,6 +120,7 @@ function awning(k, w, y, z, a, b = '#ffffff', depth = 1.5) {
   const n = Math.max(3, Math.round(w / 0.8));
   for (let i = 0; i < n; i++) k.box(w / n, 0.12, depth, i % 2 ? b : a, -w / 2 + (i + 0.5) * (w / n), y, z + depth / 2 - 0.1, { r: [0.38, 0, 0] });
 }
+const shift = (m, z) => { m.geometry.translate(0, 0, z); return m; };
 const door = (k, x, z, c = '#5b3a29', w = 1.5, h = 2.5) => { k.box(w + 0.3, h + 0.18, 0.16, '#ffffff', x, 0.3, z); k.box(w, h, 0.2, c, x, 0.3, z + 0.02); k.box(w * 0.7, h * 0.5, 0.06, '#cfe8f5', x, 1.4, z + 0.12); k.ball(0.07, GOLD, x + w * 0.36, 1.45, z + 0.16); };
 function bulbs(k, w, y, z, n = 10) { for (let i = 0; i < n; i++) { const u = i / (n - 1); k.ball(0.1, ['#ffe08a', '#ff9d7a', '#9fe8ff'][i % 3], -w / 2 + u * w, y - Math.sin(u * PI) * 0.5, z, { g: 'neon', seg: 8, rows: 6 }); } }
 
@@ -157,86 +160,107 @@ const PLACES = {
     k.ball(0.95, '#ff9ec2', 4.6, 1.35, 5.4, { s: [1.2, 1, 1] }); k.cyl(0.32, 0.36, 0.3, '#ff7eae', 4.6 - 1.2, 1.2, 5.4, { r: [0, 0, PI / 2] }); for (const x of [-0.5, 0.5]) for (const z of [-0.4, 0.4]) k.cyl(0.2, 0.22, 0.6, '#ff7eae', 4.6 + x, 0.1, 5.4 + z); for (const z of [-0.45, 0.45]) { k.ball(0.09, '#30202a', 4.6 - 0.9, 1.65, 5.4 + z); k.box(0.3, 0.4, 0.12, '#ff7eae', 4.6 - 0.45, 2.1, 5.4 + z, { round: 0.05 }); } k.cyl(0.42, 0.42, 0.1, GOLD, 4.7, 2.3, 5.4, { r: [PI / 2, 0, 0], g: 'shiny', seg: 24 });
     add(sign('CLIMB BANK', { w: 6, h: 0.8, fg: '#1b2747' }), 0, 6.2, 4.36);
   },
-  lemon(k, g, add, level) {
-    k.box(3.4, 1.05, 1.7, '#ffd84d', 0, 0.45, 0, { round: 0.1 }); k.box(3.7, 0.16, 2, '#ffffff', 0, 1.5, 0, { round: 0.06 });
-    for (let i = 0; i < 5; i++) k.box(0.34, 1.0, 0.06, '#ffffff', -1.36 + i * 0.68, 0.48, 0.86);
-    for (const x of [-1.2, 1.2]) for (const s of [-1, 1]) { k.torus(0.4, 0.08, '#7a4f2e', x, 0.45, s * 0.98); k.box(0.76, 0.05, 0.05, '#7a4f2e', x, 0.42, s * 0.98); k.box(0.05, 0.76, 0.05, '#7a4f2e', x, 0.07, s * 0.98); }
-    k.cyl(0.06, 0.06, 3, '#ffffff', 0, 1.5, -0.3); const n = 10;
-    for (let i = 0; i < n; i++) k.add(new THREE.ConeGeometry(2.6, 1, 1, 1, false, (i / n) * PI * 2, (PI * 2) / n), i % 2 ? '#ffffff' : '#ffc02e', { p: [0, 4.2, -0.3] });
-    k.ball(0.16, '#ff5d47', 0, 4.75, -0.3);
-    k.cyl(0.26, 0.22, 0.62, '#fff1a8', -0.9, 1.66, 0.1, { g: 'shiny' }); k.cyl(0.2, 0.18, 0.4, '#ffd021', -0.9, 1.7, 0.1); for (let i = 0; i < 5; i++) k.ball(0.15, '#ffd021', 0.5 + (i % 3) * 0.28, 1.8 + (i > 2 ? 0.2 : 0), 0.1 + (i > 2 ? 0.1 : 0), { s: [1.25, 1, 1] }); for (let i = 0; i < 3; i++) k.cyl(0.1, 0.08, 0.24, '#ffffff', -0.3 + i * 0.24, 1.66, 0.55);
-    if (level > 1) { k.box(1.3, 1.1, 1.4, '#ff9d3d', 2.6, 0.1, 0, { round: 0.1 }); k.cyl(0.4, 0.36, 0.9, '#fff1a8', 2.6, 1.2, 0, { g: 'shiny' }); k.cyl(0.36, 0.33, 0.6, '#ffb52e', 2.6, 1.22, 0); }
-    if (level > 2) { bulbs(k, 5, 3.6, 1.6, 12); for (const x of [-2.5, 2.5]) k.cyl(0.05, 0.05, 3.6, '#ffffff', x, 0, 1.6); }
-    add(sign('LEMONADE', { w: 2.4, h: 0.6, fg: '#e2542f', bg: '#ffffff' }), 0, 1.0, 0.93);
+  // The cafe has two good sides: the front with the door, and a window at the back for people who come from the park.
+  coffee(k, g, add, level, { name, color, sale }) {
+    const wood = '#b97a45'; const wall = '#fff0d9'; const dark = '#5b3420'; const X = -1.35; // the middle of the house; the terrace is next to it
+    k.box(8.4, 0.16, 4, '#dcb98a'); for (let i = 0; i < 9; i++) k.box(0.03, 0.012, 3.96, '#b98f5e', -3.4 + i * 0.85, 0.16, 0);
+    k.box(5.5, 2.75, 3.1, wall, X, 0.16, -0.35); k.box(5.62, 0.62, 3.22, color, X, 0.16, -0.35); k.box(5.66, 0.08, 3.26, '#ffffff', X, 0.78, -0.35); for (const x of [-2.75, 2.75]) for (const z of [-1.55, 1.55]) k.box(0.2, 2.75, 0.2, '#ffffff', X + x, 0.16, z - 0.35);
+    k.box(5.95, 0.34, 3.5, color, X, 2.86, -0.35, { round: 0.08 }); k.box(5.4, 0.06, 2.95, '#e9dcc4', X, 3.18, -0.35);
+    // the front: a door, a big window and a board with today's coffee
+    const f = 1.22; door(k, X - 1.85, f, color, 1.05, 2.05); k.window(2.7, 1.25, X + 0.75, 1.05, f, { g: 'winA' }); k.box(3, 0.12, 0.34, '#ffffff', X + 0.75, 0.9, f + 0.14); k.at(X, 0, 0); awning(k, 5.5, 2.52, f + 0.02, color, '#ffffff', 1); k.at();
+    // the back: a window with a counter, and the machine that everybody comes for
+    k.at(X, 0, -1.93, PI); k.box(3.5, 1.24, 0.1, '#ffffff', 0, 1.02, 0); k.box(3.26, 1.06, 0.08, sale ? '#61707c' : dark, 0, 1.11, 0.05); k.box(3.7, 0.12, 0.62, wood, 0, 0.98, 0.26, { round: 0.04 }); awning(k, 5.5, 2.52, 0, color, '#ffffff', 1); if (!sale) { for (const x of level > 2 ? [-1.05, 0.15] : [-1.05]) { k.box(0.95, 0.58, 0.36, x < 0 ? '#ff5d47' : '#c8d0de', x, 1.12, 0.14, { round: 0.06, g: 'shiny' }); k.box(0.75, 0.1, 0.12, '#30343f', x, 1.34, 0.34); for (const u of [-0.2, 0.2]) k.cyl(0.07, 0.05, 0.13, '#ffffff', x + u, 1.12, 0.38, { seg: 10 }); } for (let i = 0; i < 3; i++) k.cyl(0.08, 0.06, 0.14, i % 2 ? '#ffffff' : color, 1 + i * 0.22, 1.1, 0.42, { seg: 10 }); } k.at();
+    // the terrace
+    if (!sale) {
+      const table = (x, z) => { k.cyl(0.46, 0.46, 0.06, '#ffffff', x, 0.86, z, { seg: 18 }); k.cyl(0.05, 0.05, 0.7, '#30343f', x, 0.16, z, { seg: 8 }); k.cyl(0.25, 0.28, 0.05, '#30343f', x, 0.16, z, { seg: 12 }); k.cyl(0.08, 0.06, 0.14, '#ffffff', x + 0.14, 0.92, z + 0.1, { seg: 10 }); for (const u of [-1, 1]) { k.cyl(0.2, 0.2, 0.06, wood, x + u * 0.7, 0.58, z, { seg: 12 }); k.cyl(0.04, 0.14, 0.42, '#30343f', x + u * 0.7, 0.16, z, { seg: 8 }); } };
+      table(2.8, -0.75); if (level > 1) table(2.8, 1.15); k.cyl(0.04, 0.04, 2.5, '#ffffff', 2.8, 0.16, -0.75, { seg: 8 }); for (let i = 0; i < 8; i++) k.add(new THREE.ConeGeometry(1.3, 0.55, 1, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? '#ffffff' : color, { p: [2.8, 2.72, -0.75] }); k.ball(0.09, GOLD, 2.8, 3.04, -0.75, { seg: 8, rows: 6 });
+      k.box(0.7, 1.05, 0.08, dark, X + 2.55, 0.16, 1.75, { r: [-0.16, 0, 0] }); for (let i = 0; i < 3; i++) k.box(0.44 - i * 0.08, 0.05, 0.02, '#fff0d9', X + 2.55, 0.92 - i * 0.2, 1.755 + i * 0.032, { r: [-0.16, 0, 0] });
+    }
+    for (const [x, z] of [[4, 0.9], [4, -1.6]]) { k.box(0.36, 0.5, 0.95, '#ffffff', x, 0.16, z, { round: 0.05 }); for (let i = 0; i < 3; i++) { k.ball(0.2, i % 2 ? '#3fa35b' : '#55bd72', x, 0.78, z - 0.3 + i * 0.3, { seg: 7, rows: 5 }); if (!sale) k.ball(0.08, i % 2 ? '#ff7eb6' : GOLD, x, 0.98, z - 0.3 + i * 0.3, { seg: 6, rows: 5 }); } }
+    // a glass cabinet with cakes, and in the end lights over the terrace
+    if (level > 1) { const x = X + 0.75; k.box(2.4, 0.08, 0.5, wood, x, 1.02, f + 0.3); for (let i = 0; i < 4; i++) { const u = x - 0.87 + i * 0.58; k.cyl(0.2, 0.2, 0.03, '#ffffff', u, 1.1, f + 0.32, { seg: 12 }); if (i % 2) { k.cyl(0.15, 0.17, 0.15, ['#ff9ec2', '#8a5a33'][i >> 1], u, 1.13, f + 0.32, { seg: 12 }); k.ball(0.05, '#ff3b30', u, 1.31, f + 0.32, { seg: 7, rows: 5 }); } else k.torus(0.11, 0.055, ['#e0a050', '#ffc02e'][i >> 1], u, 1.18, f + 0.32, { r: [PI / 2, 0, 0], seg: 12, rows: 6 }); } }
+    if (level > 2) { k.at(2.75, 0, 0); for (const z of [-1.85, 1.85]) { bulbs(k, 2.6, 3.1, z, 7); k.cyl(0.04, 0.04, 3, '#ffffff', 1.3, 0.16, z, { seg: 8 }); } k.at(); }
+    // on the roof: the name, readable from both sides, and a cup of coffee
+    k.box(4.14, 0.86, 0.16, '#ffffff', X + 0.6, 3.22, -0.35, { round: 0.06 }); add(bothSides(shift(sign(signText('coffee', name), { w: 3.9, h: 0.64, bg: dusty(color, k.grime), fg: dusty(textOn(color), k.grime) }), 0.09)), X + 0.6, 3.65, -0.35);
+    const cx = X - 2.1; k.cyl(0.44, 0.34, 0.74, '#ffffff', cx, 3.2, -0.35, { seg: 20 }); k.cyl(0.38, 0.38, 0.03, '#8a5a33', cx, 3.93, -0.35, { seg: 20 }); k.torus(0.2, 0.06, '#ffffff', cx - 0.46, 3.58, -0.35, { seg: 14 }); k.torus(0.13, 0.05, color, cx, 3.58, 0.03, { seg: 12, r: [0.1, 0, 0] });
+    if (sale) saleSign(k, add, sale, { x: 2.72, z: -0.75, y: 0.95, w: 2.1, h: 1.3, both: true });
   },
-  coffee(k, g, add, level) {
-    k.box(6, 2.7, 2.7, '#1f9e8f', 0, 0.55, 0, { round: 0.3, seg: 3 }); k.box(6.02, 0.5, 2.74, '#fff6e6', 0, 0.8, 0, { round: 0.1 });
-    k.box(1.7, 1.8, 2.5, '#1f9e8f', 3.4, 0.55, 0, { round: 0.3, seg: 3 }); k.window(0.2, 0.9, 4.2, 1.35, -0.1, { frame: false }); k.box(0.1, 0.85, 1.9, '#9fd4ee', 4.22, 1.35, 0, { g: 'shiny' });
-    k.box(3.6, 1.2, 0.12, '#2b1d16', -0.7, 1.6, 1.36); k.box(3.9, 0.14, 0.7, '#ffffff', -0.7, 1.5, 1.6, { round: 0.05 }); awning(k, 4, 2.9, 1.35, '#ff7a45');
-    for (const x of [-2, 2.7]) for (const z of [-1.15, 1.15]) { k.cyl(0.52, 0.52, 0.34, '#22242e', x, 0.35, z, { r: [PI / 2, 0, 0], seg: 20 }); k.cyl(0.24, 0.24, 0.38, '#fff6e6', x, 0.33, z, { r: [PI / 2, 0, 0] }); }
-    k.cyl(0.75, 0.55, 1.5, '#ffffff', -1.6, 3.25, 0); k.cyl(0.79, 0.72, 0.6, '#b9743d', -1.6, 3.65, 0); k.cyl(0.85, 0.85, 0.16, '#7a4527', -1.6, 4.75, 0); k.cyl(0.65, 0.75, 0.2, '#7a4527', -1.6, 4.9, 0);
-    for (let i = 0; i < 3; i++) k.cyl(0.12, 0.09, 0.26, '#ffffff', -1.9 + i * 0.4, 1.64, 1.65);
-    if (level > 1) { k.box(1.2, 0.5, 0.5, '#ffe2b8', 0.6, 1.64, 1.55, { round: 0.05 }); for (const x of [-4.2, -5.6]) { k.cyl(0.55, 0.55, 0.08, '#ffffff', x, 0.95, 2.2); k.cyl(0.06, 0.06, 0.95, '#30343f', x, 0, 2.2); } }
-    if (level > 2) { bulbs(k, 6.4, 3.9, 1.8, 14); }
-    add(sign('COFFEE', { w: 2.6, h: 0.75, fg: '#fff6e6' }), 1.2, 3.4, 0.1, 3, 0.95, '#7a4527', k);
-  },
-  bikes(k, g, add, level) {
-    shell(k, 11.6, 5, 8, '#ff8a4c', '#ffffff'); k.window(5.2, 2.6, -2.3, 0.9, 4.02, { g: 'winA' }); door(k, 3.4, 4.02, '#1b2747'); awning(k, 11, 3.9, 4, '#1b2747');
+  bikes(k, g, add, level, { name, color, sale }) {
+    shell(k, 11.6, 5, 8, '#ffb27d', color); k.window(5.2, 2.6, -2.3, 0.9, 4.02, { g: 'winA' }); door(k, 3.4, 4.02, NAVY); awning(k, 11, 3.9, 4, color);
     k.torus(1.7, 0.2, '#22242e', 3.6, 7.4, 2.6, { seg: 36 }); k.torus(1.48, 0.07, '#ffffff', 3.6, 7.4, 2.6, { seg: 36 }); for (let i = 0; i < 8; i++) k.box(3, 0.05, 0.05, '#ffffff', 3.6, 7.38, 2.6, { r: [0, 0, (i * PI) / 8] }); k.ball(0.25, GOLD, 3.6, 7.4, 2.7);
-    ['#2e9bff', '#22c58b', '#ffc02e'].slice(0, level + 1).forEach((c, i) => { const x = -4.8 + i * 1.9; k.torus(0.42, 0.06, '#22242e', x - 0.45, 0.45, 5.6); k.torus(0.42, 0.06, '#22242e', x + 0.5, 0.45, 5.6); k.box(0.9, 0.08, 0.08, c, x, 0.8, 5.6); k.box(0.07, 0.7, 0.07, c, x - 0.25, 0.45, 5.6, { r: [0, 0, 0.35] }); k.box(0.07, 0.8, 0.07, c, x + 0.4, 0.45, 5.6, { r: [0, 0, 0.25] }); k.box(0.3, 0.08, 0.16, '#20222b', x - 0.3, 1.15, 5.6); k.box(0.07, 0.07, 0.5, '#20222b', x + 0.32, 1.2, 5.6); });
+    (sale ? [] : ['#ff5d47', '#22c58b', '#ffc02e']).slice(0, level + 1).forEach((c, i) => { const x = -4.8 + i * 1.9; k.torus(0.42, 0.06, '#22242e', x - 0.45, 0.45, 5.6); k.torus(0.42, 0.06, '#22242e', x + 0.5, 0.45, 5.6); k.box(0.9, 0.08, 0.08, c, x, 0.8, 5.6); k.box(0.07, 0.7, 0.07, c, x - 0.25, 0.45, 5.6, { r: [0, 0, 0.35] }); k.box(0.07, 0.8, 0.07, c, x + 0.4, 0.45, 5.6, { r: [0, 0, 0.25] }); k.box(0.3, 0.08, 0.16, '#20222b', x - 0.3, 1.15, 5.6); k.box(0.07, 0.07, 0.5, '#20222b', x + 0.32, 1.2, 5.6); });
     if (level > 1) k.box(5, 0.5, 2, '#c8d0de', 2.8, 5.75, -2);
     if (level > 2) bulbs(k, 11.4, 5.2, 4.7, 18);
-    add(sign('WHEEL HOUSE', { w: 6, h: 1.2, fg: '#d9480f' }), -2.2, 6.45, 4.36, 6.4, 1.4, '#ffffff', k);
+    nameBoard(k, add, signText('bikes', name), { x: -2.2, y: 6.5, z: 4.4, w: 6.4, h: 1.2, color });
+    if (sale) saleSign(k, add, sale, { x: -2.4, z: 4.75, y: 0.95 });
   },
-  arcade(k, g, add, level) {
-    shell(k, 12.6, 6.6, 9, '#3a2a78', '#241a52'); const n = k.grime > 0.4 ? 'solid' : 'neon';
-    for (const [y, c] of [[2.95, '#ff4fa3'], [6.2, '#38e8ff']]) k.box(12.7, 0.16, 0.2, c, 0, y, 4.5, { g: n });
+  arcade(k, g, add, level, { name, color, sale }) {
+    shell(k, 12.6, 6.6, 9, '#3a2a78', color); const n = k.grime ? 'solid' : 'neon';
+    for (const [y, c] of [[2.95, '#ff4fa3'], [6.2, color]]) k.box(12.7, 0.16, 0.2, c, 0, y, 4.5, { g: n });
     for (const x of [-6.2, 6.2]) k.box(0.16, 6.2, 0.2, '#ffc83d', x, 0.4, 4.5, { g: n });
     for (const x of [-4.1, 4.1]) k.window(3, 1.9, x, 0.8, 4.5, { g: 'winA', frame: '#ff4fa3' }); k.box(3, 2.6, 0.1, '#120c30', 0, 0.3, 4.52); for (const x of [-0.75, 0.75]) k.box(1.35, 2.4, 0.06, '#5fd4ff', x, 0.35, 4.6, { g: 'shiny' });
     const inv = ['0010000100', '0001001000', '0011111100', '0110110110', '1111111111', '1011111101', '1010000101', '0001101100']; inv.forEach((row, r) => [...row].forEach((b, c) => b === '1' && k.box(0.3, 0.3, 0.25, '#8dff6a', 3.4 + (c - 5) * 0.3, 10 - r * 0.3, 3, { g: n })));
     k.cyl(1.5, 1.7, 0.6, '#20222b', -3.4, 7.3, 1.5, { seg: 24 }); k.cyl(0.22, 0.22, 2, '#c8d0de', -3.4, 7.8, 1.5); k.ball(0.85, '#ff4a3d', -3.4, 10.1, 1.5, { g: 'shiny' });
     if (level > 1) { k.box(5, 2.2, 4, '#2c2060', 2.5, 7.3, -2); k.box(5.1, 0.14, 4.1, '#8dff6a', 2.5, 8.4, -2, { g: n }); }
     if (level > 2) bulbs(k, 12, 7.1, 4.9, 20);
-    add(sign('NEON ARCADE', { w: 7.4, h: 1.7, fg: '#ffffff', glow: k.grime < 0.4 }), 0, 4.7, 4.62);
+    nameBoard(k, add, signText('arcade', name), { y: 4.68, z: 4.72, w: 7.6, h: 1.5, color, frame: GOLD, glow: true });
+    if (sale) saleSign(k, add, sale, { x: 4.1, z: 5.05, y: 0.95 });
   },
-  hotel(k, g, add, level) {
-    const fl = 5; const h = 2.5; k.box(12.4, 0.3, 9.4, '#d9d3c7'); k.box(11.4, 3, 8.4, '#c94f4f', 0, 0.3, 0);
-    for (let f = 0; f < fl; f++) { const y = 3.3 + f * h; k.box(11.4, h, 8.4, f % 2 ? '#f0a07c' : '#f4b08d', 0, y, 0); k.box(11.7, 0.18, 8.7, '#ffffff', 0, y, 0); for (let i = 0; i < 4; i++) { const x = -4.2 + i * 2.8; k.window(1.3, 1.45, x, y + 0.6, 4.2); if ((i + f) % 2 || level > 2) { k.box(2, 0.12, 1, '#ffffff', x, y + 0.18, 4.7); k.box(2, 0.6, 0.08, level > 2 ? '#22c58b' : '#4a5a86', x, y + 0.3, 5.18); k.ball(0.2, '#3fa35b', x + 0.7, y + 0.75, 4.95, { seg: 7, rows: 5 }); } } for (const s of [-1, 1]) for (const z of [-2.2, 1.6]) k.box(0.1, 1.4, 1.3, '#ffffff', s * 5.7, y + 0.6, z, { g: Math.random() < 0.6 ? 'winA' : 'winB' }); }
-    const top = 3.3 + fl * h; k.box(11.9, 0.5, 8.9, '#ffffff', 0, top, 0, { round: 0.1 });
-    k.cyl(1.2, 1.2, 1.7, '#9a6238', 3.4, top + 1.3, -1.6, { seg: 14 }); k.cyl(0.05, 1.35, 0.9, '#5b3a29', 3.4, top + 3, -1.6, { seg: 14 }); for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) k.box(0.14, 1, 0.14, '#4a4f60', 3.4 + x, top + 0.4, -1.6 + z);
-    if (level > 1) for (let i = 0; i < 7; i++) k.ball(0.55 + (i % 3) * 0.15, i % 2 ? '#4fb56a' : '#3fa35b', -4.6 + i * 0.95, top + 0.9, 2.4 - (i % 2) * 1.2, { seg: 8, rows: 6 });
-    door(k, 0, 4.2, '#1b2747', 2, 2.3); for (const x of [-3.7, 3.7]) k.window(2.2, 1.5, x, 0.9, 4.2, { g: 'winA' }); awning(k, 3, 2.95, 4.2, '#ffc02e');
-    add(sign('SUNSET FLATS', { w: 5.4, h: 0.9, fg: '#1b2747' }), 0, top + 1.0, 4.2, 5.8, 1.1, '#ffc83d', k);
+  hotel(k, g, add, level, { name, color, sale }) {
+    const F = 3; const n = k.grime ? 'solid' : 'neon'; const floors = 4; const h = 2.5; const W = 11.4; const D = 7.3; const mid = F - D / 2; const wall = ['#ffe3bf', '#ffd6a8'];
+    k.box(12.4, 0.3, 9.4, '#e3d6c0'); k.box(W, 3.1, D, '#f7efe2', 0, 0.3, mid); k.box(W + 0.1, 0.7, D + 0.1, color, 0, 0.3, mid);
+    // the lobby: two wide windows and a glass door under a roof on golden posts
+    for (const s of [-1, 1]) { k.window(2.7, 1.75, s * 3.85, 1.15, F, { g: 'winA' }); k.box(1.16, 2.35, 0.1, '#9fd4ee', s * 0.62, 0.32, F + 0.08, { g: 'shiny' }); k.box(0.08, 0.7, 0.1, GOLD, s * 0.14, 1.1, F + 0.17, { g: 'shiny' }); k.cyl(0.09, 0.09, 2.6, GOLD, s * 2, 0.3, F + 1.45, { g: 'shiny', seg: 12 }); k.cyl(0.18, 0.2, 0.14, GOLD, s * 2, 0.3, F + 1.45, { g: 'shiny', seg: 12 }); }
+    k.box(2.9, 2.75, 0.14, '#ffffff', 0, 0.3, F); k.box(1.8, 0.03, 1.7, '#d63b4f', 0, 0.3, F + 0.9); k.box(4.6, 0.36, 1.85, color, 0, 2.88, F + 0.85, { round: 0.08 }); k.box(4.7, 0.08, 1.95, GOLD, 0, 2.84, F + 0.85, { g: 'shiny' });
+    // rooms
+    for (let f = 0; f < floors; f++) {
+      const y = 3.4 + f * h; k.box(W, h, D, wall[f % 2], 0, y, mid); k.box(W + 0.3, 0.18, D + 0.3, '#ffffff', 0, y, mid);
+      for (const x of [-4.35, -2.05, 2.05, 4.35]) {
+        k.window(1.25, 1.45, x, y + 0.62, F); for (const s of [-1, 1]) k.box(0.3, 1.5, 0.08, color, x + s * 0.92, y + 0.6, F + 0.05);
+        if (level > 2) { k.box(1.9, 0.12, 0.95, '#ffffff', x, y + 0.2, F + 0.45); k.box(1.9, 0.08, 0.06, GOLD, x, y + 0.92, F + 0.9, { g: 'shiny' }); for (let i = 0; i < 6; i++) k.box(0.05, 0.6, 0.05, '#ffffff', x - 0.88 + i * 0.352, y + 0.32, F + 0.9); if (!sale) k.ball(0.18, '#3fa35b', x + 0.66, y + 0.5, F + 0.66, { seg: 7, rows: 5 }); }
+        else if (!sale) { k.box(1.4, 0.22, 0.28, '#ffffff', x, y + 0.3, F + 0.2); for (let i = 0; i < 4; i++) k.ball(0.14, ['#3fa35b', '#ff7eb6', '#55bd72', '#ffc83d'][(i + f) % 4], x - 0.48 + i * 0.32, y + 0.58, F + 0.22, { seg: 7, rows: 5 }); }
+      }
+      for (const s of [-1, 1]) for (const z of [-2.1, 1]) k.box(0.1, 1.4, 1.3, '#ffffff', s * (W / 2), y + 0.6, mid + z, { g: (f + z + s) % 2 > 0 ? 'winA' : 'winB' });
+    }
+    const top = 3.4 + floors * h; k.box(W + 0.7, 0.5, D + 0.7, color, 0, top, mid, { round: 0.1 }); k.box(W - 0.2, 0.06, D - 0.2, '#e9dcc4', 0, top + 0.48, mid);
+    // HOTEL from top to bottom, between the windows
+    k.box(1.5, 7.7, 0.4, color, 0, 5.25, F + 0.2, { round: 0.1 }); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) k.ball(0.075, '#ffe9a8', s * 0.63, 5.55 + i * 0.885, F + 0.43, { g: n, seg: 7, rows: 5 }); add(tallSign('HOTEL', { w: 1, h: 7.2, bg: dusty(color, k.grime), fg: dusty(textOn(color), k.grime), glow: !k.grime }), 0, 9.1, F + 0.42);
+    nameBoard(k, add, signText('hotel', name), { y: 3.98, z: F + 1.5, w: 6.4, h: 1.05, color, frame: GOLD, glow: true }); for (const s of [-1, 1]) k.box(0.12, 0.3, 0.12, GOLD, s * 2, 3.2, F + 1.4);
+    if (!sale) { for (const s of [-1, 1]) { k.cyl(0.34, 0.28, 0.6, '#ffffff', s * 2.75, 0.3, F + 1.1, { seg: 12 }); k.ball(0.42, '#3fa35b', s * 2.75, 1.25, F + 1.1, { seg: 9, rows: 7 }); k.ball(0.28, '#55bd72', s * 2.75, 1.85, F + 1.1, { seg: 9, rows: 7 }); }
+      // a trolley with suitcases
+      k.box(1.3, 0.1, 0.7, GOLD, 4.7, 0.5, F + 1, { g: 'shiny' }); for (const s of [-1, 1]) { k.box(0.06, 1.5, 0.06, GOLD, 4.7 + s * 0.6, 0.5, F + 1, { g: 'shiny' }); k.cyl(0.1, 0.1, 0.6, '#30343f', 4.7 + s * 0.45, 0.1, F + 1, { r: [PI / 2, 0, 0], seg: 10 }); } k.box(1.26, 0.06, 0.06, GOLD, 4.7, 2, F + 1, { g: 'shiny' }); k.box(0.8, 0.45, 0.5, '#2e9bff', 4.6, 0.6, F + 1, { round: 0.06 }); k.box(0.6, 0.35, 0.44, '#ff5d47', 4.75, 1.05, F + 1, { round: 0.06 }); }
+    // the roof: first a small house for the stairs, then a garden to sit in
+    k.box(2.6, 1.5, 2.2, wall[0], -3.6, top + 0.4, mid - 1.6); k.box(2.9, 0.2, 2.5, color, -3.6, top + 1.9, mid - 1.6);
+    if (level > 1) {
+      for (let i = 0; i < 8; i++) { const x = -5 + i * 1.43; k.box(1.2, 0.4, 0.5, '#ffffff', x, top + 0.5, F - 0.2, { round: 0.05 }); k.ball(0.42 + (i % 3) * 0.08, i % 2 ? '#4fb56a' : '#3fa35b', x, top + 1.15, F - 0.2, { seg: 8, rows: 6 }); if (!sale) k.ball(0.12, ['#ff7eb6', GOLD][i % 2], x + 0.2, top + 1.4, F + 0.12, { seg: 6, rows: 5 }); }
+      for (const [x, z] of [[4.4, -1.8], [-0.6, -1.9]]) { k.cyl(0.14, 0.18, 1.5, '#8a5a33', x, top + 0.5, mid + z, { seg: 8 }); k.rock(1, '#4fb56a', x, top + 2.6, mid + z, { detail: 1 }); } k.cyl(0.05, 0.05, 2, '#ffffff', 2, top + 0.5, mid + 0.6, { seg: 8 }); for (let i = 0; i < 8; i++) k.add(new THREE.ConeGeometry(1.5, 0.6, 1, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? '#ffffff' : color, { p: [2, top + 2.6, mid + 0.6] });
+    }
+    // glass lifts up both corners
+    if (level > 2) for (const s of [-1, 1]) { const x = s * (W / 2 - 0.02); k.box(0.95, top - 0.2, 0.95, '#bfe6f6', x, 0.3, F - 0.1, { g: 'shiny' }); for (const u of [-1, 1]) k.box(0.1, top, 0.1, GOLD, x + u * 0.48, 0.3, F + 0.4, { g: 'shiny' }); for (let f = 0; f <= floors; f++) k.box(1.1, 0.12, 1.1, '#ffffff', x, 3.2 + f * h, F - 0.1); k.box(0.8, 1.5, 0.1, '#ffe9a8', x, s < 0 ? 6.4 : 11.3, F + 0.38, { g: n }); k.box(1.2, 0.3, 1.2, color, x, top + 0.2, F - 0.1, { round: 0.06 }); }
+    if (sale) saleSign(k, add, sale, { x: 3.85, z: F + 1.1, y: 0.95 });
   },
-  studio(k, g, add, level) {
-    const n = k.grime > 0.4 ? 'solid' : 'neon'; k.box(13.4, 0.3, 10, '#c8d0de'); k.box(12.4, 7, 9, '#22315c', 0, 0.3, 0);
+  studio(k, g, add, level, { name, color, sale }) {
+    const n = k.grime ? 'solid' : 'neon'; k.box(13.4, 0.3, 10, '#c8d0de'); k.box(12.4, 7, 9, '#22315c', 0, 0.3, 0);
     for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) if (!(y === 0 && (i === 2 || i === 3))) k.window(1.7, 1.75, -5 + i * 2, 0.8 + y * 2.2, 4.5, { frame: '#3b4f8c' });
-    k.box(9, 8, 7, '#2b3f78', 0, 7.3, -0.4); k.box(12.8, 0.4, 9.4, GOLD, 0, 7.2, 0, { g: 'shiny' }); k.box(9.4, 0.4, 7.4, GOLD, 0, 15.2, -0.4, { g: 'shiny' });
+    k.box(9, 8, 7, '#2b3f78', 0, 7.3, -0.4); k.box(12.8, 0.4, 9.4, color, 0, 7.2, 0, { g: 'shiny' }); k.box(9.4, 0.4, 7.4, color, 0, 15.2, -0.4, { g: 'shiny' });
     k.box(7.6, 4.8, 0.3, '#0c1020', 0, 9, 3.2); const c = ['#ff4fa3', '#38e8ff', '#ffc83d', '#8dff6a', '#a78bfa']; for (let i = 0; i < 15; i++) { const hh = 0.6 + Math.abs(Math.sin(i * 1.7)) * 3.2; k.box(0.34, hh, 0.1, c[i % 5], -3.3 + i * 0.47, 9.3, 3.4, { g: n }); }
     k.cyl(0.08, 0.14, 5, '#c8d0de', 2.6, 15.4, -1); k.ball(0.22, '#ff4a3d', 2.6, 20.5, -1, { g: 'neon' }); k.cyl(1.9, 0.5, 0.8, '#ffffff', -2.4, 16.6, -1, { r: [0.7, 0, 0.4], seg: 24 }); k.box(0.3, 1.3, 0.3, '#c8d0de', -2.4, 15.5, -1);
-    k.box(3.6, 0.3, 2.4, GOLD, 0, 3, 5.4, { g: 'shiny' }); k.box(3.4, 2.5, 0.12, '#9fd4ee', 0, 0.35, 4.52, { g: 'shiny' }); k.box(1.8, 0.04, 3, '#d63b4f', 0, 0.3, 6);
+    k.box(3.6, 0.3, 2.4, color, 0, 3, 5.4, { g: 'shiny' }); k.box(3.7, 0.08, 2.5, GOLD, 0, 2.94, 5.4, { g: 'shiny' }); k.box(3.4, 2.5, 0.12, '#9fd4ee', 0, 0.35, 4.52, { g: 'shiny' }); k.box(1.8, 0.04, 3, '#d63b4f', 0, 0.3, 6);
     if (level > 1) for (const x of [-5.4, 5.4]) { k.box(1, 9, 1, '#1a2648', x, 7.3, 3.4); k.box(1.04, 0.3, 1.04, '#38e8ff', x, 15.6, 3.4, { g: n }); }
     if (level > 2) bulbs(k, 12, 8.4, 4.8, 22);
-    add(sign('SKYLINE', { w: 4.6, h: 1, fg: '#ffffff', glow: k.grime < 0.4 }), 0, 14, 3.4);
+    nameBoard(k, add, signText('studio', name), { y: 14.05, z: 3.42, w: 7.2, h: 1.15, color, frame: GOLD, glow: true });
+    if (sale) saleSign(k, add, sale, { x: 4.2, z: 5.05, y: 0.95 });
   },
 };
-export const SIZE = { garage: [11.6, 9], scrap: [14, 9], bank: [12.6, 10], lemon: [4, 2.4], coffee: [8.4, 3], bikes: [11.8, 8.4], arcade: [12.8, 9.2], hotel: [12, 9], studio: [13, 9.6] };
+export const SIZE = { garage: [11.6, 9], scrap: [14, 9], bank: [12.6, 10], coffee: [8.4, 4], bikes: [11.8, 8.4], arcade: [12.8, 9.2], hotel: [12, 9], studio: [13, 9.6] };
 
-export function makePlace(id, { level = 1, grime = 0 } = {}) {
-  const k = new Kit(grime);
-  const signs = [];
+// A company shows its owner's name and colour. With `sale`, a price such as "$3,000", nobody owns it: it stands empty behind a FOR SALE sign.
+export function makePlace(id, { level = 1, sale = null, grime = sale ? EMPTY : 0, name = null, color = null } = {}) {
+  const k = new Kit(grime); const signs = []; const firm = BIZ[id];
   const add = (mesh, x, y, z, w, h, bg, kit) => { if (bg) kit.box(w, h, 0.2, bg, x, y - h / 2, z - 0.12, { round: 0.08 }); mesh.position.set(x, y, z); signs.push(mesh); };
-  PLACES[id](k, null, add, level);
-  if (grime > 0.3) {
-    // Boarded up, with weeds and rubbish, so fixing it feels like a real change.
-    const [w, d] = SIZE[id]; const z = d / 2 + 0.12; const big = w > 9;
-    const n = Math.round((big ? 7 : 3) * grime);
-    for (let i = 0; i < n; i++) { const x = -w * 0.38 + ((i * 0.37) % 0.8) * w; const y = big ? 1 + (i % 3) * 0.95 : 0.7 + (i % 2) * 0.5; k.box(big ? 3 : 1.5, 0.32, 0.12, i % 2 ? '#a7794c' : '#8f6239', x, y, z + (i % 2) * 0.1, { r: [0, 0, ((i % 3) - 1) * 0.2 + 0.07], clean: true }); }
-    for (let i = 0; i < 9; i++) k.rock(0.22 + (i % 3) * 0.12, i % 2 ? '#7d9a4a' : '#6b7f45', -w / 2 + (i / 8) * w, 0.14, z + 0.5 + (i % 2) * 0.5, { clean: true });
-  }
-  const group = k.build();
-  signs.forEach((s) => { if (grime > 0.3 && s.material.color) s.material.color.set('#9b958a'); group.add(s); });
-  return group;
+  PLACES[id](k, null, add, level, { name, color: color || firm?.color, sale }); if (sale) unlit(k);
+  const group = k.build(); group.add(...signs); if (id !== 'coffee') return group;
+  const o = new THREE.Group(); group.rotation.y = PI; o.add(group); return o; // the cafe stands on the other side of the street, so its front looks the other way
 }
 
 // Your tower: one floor for every net worth milestone, topped with the Empire Climb chevron.
