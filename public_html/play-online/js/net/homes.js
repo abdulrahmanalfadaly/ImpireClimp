@@ -11,7 +11,7 @@ import { simple } from '../loft.js';
 import { buildGarden, buildHouse, buildYard, PADS, gardenSpot, HOUSE_SIZE } from '../garden.js';
 import { PLOTS, plotAt, plotName, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, MOVE_FEE, moveCost, LETS_MAX, KEEP_FREE, RENTS, rentOf, SELL_BACK, GARDEN, gardenFits, charm } from './homes-rules.js';
 
-const FAR = 125; const CLEAR = 19; /* from here on gardens are drawn with less detail */ const HIGH = { cabin: 5.6, family: 8.2, villa: 7.3, mansion: 10 };
+const FAR = 125; const CLEAR = 19; /* from here on gardens are drawn with less detail */ const PASSING = 11; /* the same, while you fly over them */ const HIGH = { cabin: 5.6, family: 8.2, villa: 7.3, mansion: 10 };
 
 export class Garden extends Home {
   get list() { return this.game.s.house.garden; }
@@ -72,7 +72,7 @@ export class Homes {
   }
   update(dt) {
     // Building a house takes a moment, so only one is built each frame, the closest first.
-    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } const cam = this.world.camera.position; for (const id in this.built) { const { g, p, garden } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; const d = Math.hypot(Math.max(0, Math.abs(p.x - cam.x) - 6), cam.y, Math.max(0, Math.abs(p.z + 7 - cam.z) - 3)); simple(garden, d > (garden.userData.simple ? CLEAR : CLEAR + 2)); this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
+    const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } const cam = this.world.camera.position; for (const id in this.built) { const { g, p, garden } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; const d = Math.hypot(Math.max(0, Math.abs(p.x - cam.x) - 6), cam.y, Math.max(0, Math.abs(p.z + 7 - cam.z) - 3)); const clear = this.world.fly ? PASSING : CLEAR; simple(garden, d > (garden.userData.simple ? clear : clear + 2)); this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
   }
   ready() { while (this.todo.length) this.build(this.todo.pop()); }
   solid() { return Object.values(this.built).map((b) => b.g); }

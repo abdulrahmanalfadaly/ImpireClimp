@@ -17,7 +17,7 @@ class Sky {
     this.root = new THREE.Group(); this.w = world; world.scene.add(this.root); const geo = new THREE.TorusGeometry(RING, 0.17, 8, 44); const mat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
     this.rings = flight.rings.map((r) => { const m = new THREE.Mesh(geo, mat('#f2ae2b')); m.position.set(r.x, r.y, r.z); m.rotation.y = r.f; this.root.add(m); return { m, state: 'wait', t: 0 }; });
     const g = this.target = new THREE.Group(); g.position.set(flight.target.x, world.groundY(flight.target.x, flight.target.z) + 0.07, flight.target.z); const flat = (a, b, color, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 48).rotateX(-PI / 2), mat(color, o)); m.renderOrder = 2; g.add(m); return m; }; const [[a], [b], [c]] = TARGET;
-    flat(b, c, '#ffffff', 0.4); flat(c - 0.5, c, '#ff5d47', 0.95); flat(a, b, '#ff5d47', 0.62); flat(0, a, GOLD, 0.95); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1, a, 46, 20, 1, true).translate(0, 23, 0), mat(GOLD, 0.24)); this.beam.material.side = THREE.DoubleSide; g.add(this.beam); this.root.add(g);
+    flat(b, c, '#ffffff', 0.4); flat(c - 0.5, c, '#ff5d47', 0.95); flat(a, b, '#ff5d47', 0.62); flat(0, a, GOLD, 0.95); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1, a, 46, 20, 1, true).translate(0, 23, 0), mat(GOLD, 0.24)); this.beam.material.side = THREE.DoubleSide; this.beam.material.forceSinglePass = true; g.add(this.beam); this.root.add(g);
   }
   done(i, how) { const q = this.rings[i]; q.state = how; q.t = 0; if (how === 'miss') { q.m.material.color.set('#aab4c8'); q.m.material.transparent = true; } }
   update(dt, next, t, far) {

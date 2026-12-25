@@ -107,9 +107,9 @@ export class Others {
   hit(ray) { let id = null; let bd = 1e9; const box = this.box ||= new THREE.Box3(); for (const o of this.who.values()) if (o.root?.visible) { const r = o.p.ride === 'truck' ? 1.5 : o.m === 2 ? 1 : 0.45; box.min.set(o.x - r, o.y, o.z - r); box.max.set(o.x + r, o.y + (r > 1 ? 2.7 : 1.95), o.z + r); const h = ray.ray.intersectBox(box, this.v); const d = h && h.distanceTo(ray.ray.origin); if (h && d < bd) { bd = d; id = o.id; } } return id && { id, d: bd }; }
 
   update(dt, tags) {
-    this.t += dt; const t = this.t; this.frame++; const c = this.w.focus; const near = [];
+    this.t += dt; const t = this.t; this.frame++; const c = this.w.focus; const near = []; const high = this.w.fly ? this.w.camera.position.y : 0; // from the air, people on the ground are further away than they look on the map
     for (const o of this.who.values()) {
-      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; o.turned = a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
+      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; o.turned = a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z, high - (high && o.y > 2.5 ? o.y : 0)); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
     }
     near.sort((x, y) => x.d - y.d); let built = 0;
     near.forEach((o, i) => {

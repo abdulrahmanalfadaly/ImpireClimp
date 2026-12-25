@@ -485,7 +485,7 @@ export class World {
         }
       } else p.wait = 0.1;
       const road = Math.abs(m.z) < 5; m.y += ((road ? 0 : 0.14) - m.y) * Math.min(1, dt * 12);
-      posePerson(p.m, p.t, v);
+      posePerson(p.m, p.t, v); p.m.visible = !this.fly || Math.hypot(m.x - this.camera.position.x, m.z - this.camera.position.z) < 90; // from the air you see the whole city at once, and that far away they are only dots
     }
   }
 

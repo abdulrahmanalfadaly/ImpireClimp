@@ -278,7 +278,7 @@ async function boot() {
   const moves = () => { const mv = { x: stick.x, y: stick.y }; if (keys.has('KeyW') || keys.has('ArrowUp')) mv.y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mv.y -= 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.x -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mv.x += 1; return mv; };
   // Shadows are the slowest part of a frame, so they are redrawn every second or third frame. Nobody can see the difference.
   renderer.shadowMap.autoUpdate = false; let shot = 0; let drawn = null;
-  const paint = (sc, cam) => { const every = { low: 3, medium: 2, high: 2 }[quality]; if (drawn !== sc || ++shot % every === 0) renderer.shadowMap.needsUpdate = true; drawn = sc; renderer.render(sc, cam); };
+  const paint = (sc, cam) => { const every = world.fly && world.player?.root.position.y > 6 ? 3 : { low: 3, medium: 2, high: 2 }[quality]; /* high up, the shadows are far below */ if (drawn !== sc || ++shot % every === 0) renderer.shadowMap.needsUpdate = true; drawn = sc; renderer.render(sc, cam); };
   function step(dt, draw = true) {
     if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
     me.advance(dt); tell(dt); live.update(dt);
