@@ -1,14 +1,16 @@
 // Everyone else in the city: where they are, what they wear, what they say, and the stands where they show things off.
 import * as THREE from 'three';
-import { makePerson, posePerson, makeRide, makeItem } from '../models.js';
+import { posePerson } from '../models.js';
+import { makeRide } from '../rides.js';
+import { makeItem } from '../things.js';
+import { rough } from '../loft.js';
+import { makePlayer, putOn, sits } from '../people.js';
 import { makePet, posePet } from '../pets.js';
 import { Kit, free, sign } from '../kit.js';
 import { renderThumbs } from '../fix.js';
 import { ITEMS, PAINTS, RIDES } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
-import { FURNITURE } from '../content.js';
-import { makeFurniture } from '../furniture.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
@@ -16,15 +18,16 @@ import { makeThing as makeHide } from './hide-things.js';
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
 const NEAR = 32; // beyond this, movement is updated less often and shadows and pets are left out
-// Where somebody stands on what they ride: up, sideways and back.
-const LIFT = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.1, 0, -0.45], hover: [0.39, 0, 0], kart: [0, 0, -0.3], ...Object.fromEntries(Object.entries(RIDES).filter(([, r]) => r.sea).map(([id, r]) => [id, r.sits[0]])) };
-const stance = (ride) => (ride === 'car' || ride === 'kart' || RIDES[ride]?.sea ? 'sit' : ride ? 'ride' : 'walk');
+const stance = (ride) => (sits(ride) ? 'sit' : ride ? 'ride' : 'walk');
 function finished(type, finish) { const o = makeItem(type, FINISH[finish].hex); const m = o.userData.paint.material; m.roughness = finish === 'gold' ? 0.22 : 0.08; m.metalness = finish === 'gold' ? 0.75 : 0.2; m.emissive = new THREE.Color(finish === 'gold' ? '#a35c00' : finish === 'crystal' ? '#1a8fb0' : '#4a1fb8'); m.emissiveIntensity = finish === 'galaxy' ? 0.7 : 0.45; if (finish === 'crystal') { m.transparent = true; m.opacity = 0.72; } return o; }
 
 // The movement for each emote is added on top of the normal walk, by moving the whole person.
 export function poseEmote(person, e, t) {
-  if (e.e === 'wave') posePerson(person, t * 0.55, 0, 'work'); const end = Math.max(0, Math.min(1, (e.until - t) * 3));
-  if (e.e === 'cheer') person.position.y += Math.abs(Math.sin(t * 9)) * 0.42 * end; else if (e.e === 'dance') { person.position.y += Math.abs(Math.sin(t * 8)) * 0.14 * end; person.rotation.y = Math.sin(t * 5) * 0.8 * end; person.rotation.z = Math.sin(t * 8) * 0.13 * end; } else if (e.e === 'spin') { person.rotation.y = (t * 9 % (PI * 2)) * end; person.position.y += 0.15 * end; } else if (e.e === 'sneak') { posePerson(person, t * 0.45, 0, 'work'); person.rotation.x = 0.3 * end; person.position.y -= 0.12 * end; } else if (e.e === 'shock') { const { armL, armR } = person.userData; armL.rotation.x = armR.rotation.x = -2.9; person.position.y += Math.abs(Math.sin(t * 12)) * 0.3 * end; } else if (e.e === 'laugh') person.rotation.x = Math.sin(t * 18) * 0.06 * end - 0.08 * end; else person.rotation.z = Math.sin(t * 9) * 0.1 * end;
+  const end = Math.max(0, Math.min(1, (e.until - t) * 3)); const { armL, armR, elbowL, elbowR } = person.userData;
+  // Arms first. `to` moves an arm from where it hangs to where the emote wants it, and back at the end.
+  const to = (arm, elbow, x, z, fold) => { arm.rotation.x += (x - arm.rotation.x) * end; arm.rotation.z += (z - arm.rotation.z) * end; elbow.rotation.x += (fold - elbow.rotation.x) * end; };
+  if (e.e === 'wave') to(armR, elbowR, -2.75, 0.45 + Math.sin(t * 11) * 0.28, -0.35); else if (e.e === 'cheer') { to(armL, elbowL, -2.8, -0.3, -0.3); to(armR, elbowR, -2.8, 0.3, -0.3); } else if (e.e === 'dance') { const s = Math.sin(t * 8) * 0.6; to(armL, elbowL, -0.9 + s, 0, -1.5); to(armR, elbowR, -0.9 - s, 0, -1.5); } else if (e.e === 'laugh') { to(armL, elbowL, -0.35, 0.25, -1.7); to(armR, elbowR, -0.35, -0.25, -1.7); } else if (e.e === 'love') { to(armL, elbowL, -0.75, 0.35, -1.5); to(armR, elbowR, -0.75, -0.35, -1.5); }
+  if (e.e === 'cheer') person.position.y += Math.abs(Math.sin(t * 9)) * 0.42 * end; else if (e.e === 'dance') { person.position.y += Math.abs(Math.sin(t * 8)) * 0.14 * end; person.rotation.y = Math.sin(t * 5) * 0.8 * end; person.rotation.z = Math.sin(t * 8) * 0.13 * end; } else if (e.e === 'spin') { person.rotation.y = (t * 9 % (PI * 2)) * end; person.position.y += 0.15 * end; } else if (e.e === 'sneak') { posePerson(person, t * 0.45, 0, 'work'); person.rotation.x = 0.3 * end; person.position.y -= 0.12 * end; } else if (e.e === 'shock') { armL.rotation.x = armR.rotation.x = -2.9; person.position.y += Math.abs(Math.sin(t * 12)) * 0.3 * end; } else if (e.e === 'laugh') person.rotation.x = Math.sin(t * 18) * 0.06 * end - 0.08 * end; else person.rotation.z = Math.sin(t * 9) * 0.1 * end;
 }
 // Babies have big heads, and a star pet wears a gold ring of light.
 export function growPal(o, stage) { o.scale.setScalar(PET_STAGES[stage][2]); if (stage < 2) o.userData.head.scale.setScalar(stage ? 1.1 : 1.28); if (stage >= 3) { const k = new Kit(); k.torus(0.2, 0.035, '#ffc83d', 0, 0, 0, { r: [PI / 2, 0, 0], g: 'neon' }); if (stage === 4) for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; k.rock(i % 2 ? 0.05 : 0.075, ['#ff7eb6', '#9ff3ff', '#ffe27a', '#b79bff', '#9dff7a'][i % 5], Math.cos(a) * 0.62, -0.3 + Math.sin(i * 2.4) * 0.34, Math.sin(a) * 0.62, { g: 'neon' }); } const h = k.build({ shadow: false }); h.position.set(0, 0.52, 0); o.userData.head.add(h); } return o; }
@@ -43,13 +46,13 @@ function buildMarket() {
 export const fullLook = (p) => ({ ...p.look, shoes: '#ffffff', extras: Object.values(p.wear || {}) });
 // A model of a thing somebody owns, in its paint or its rare finish.
 export const makeThing = (it) => (FINISH[it.finish] ? finished(it.type, it.finish) : makeItem(it.type, PAINTS.find((p) => p.id === it.paint)?.hex));
-export function restEmote(person, on) { const l = LIFT[on] || [0, 0, 0]; person.rotation.set(0, 0, 0); person.position.set(l[1], l[0], l[2]); }
+export function restEmote(person, on) { person.rotation.set(0, 0, 0); person.userData.armL.rotation.z = person.userData.armR.rotation.z = 0; putOn(person, on); }
 export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
   // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88]), Object.keys(FURNITURE).filter((id) => FURNITURE[id].gift).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.4, 0.3, 0.9])];
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
   const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
@@ -57,10 +60,10 @@ export function cityThumbs(base) {
 // The top of somebody's head as the camera sees it: from the middle of the head straight up the screen. A fixed point in the air would drift away sideways when the camera turns, and leave a bigger gap up close.
 const ROUND = 0.14; export const NAME_GAP = 8; // how round the corners of a head are, and the pixels between a head and a name
 export function overHead(root, person, camera, out) {
-  const { head } = person.userData; const box = head.userData.box ||= head.children.reduce((q, m) => { m.geometry.computeBoundingBox(); return q.union(m.geometry.boundingBox); }, new THREE.Box3());
-  const e = camera.matrixWorld.elements; const c = Math.cos(root.rotation.y); const s = Math.sin(root.rotation.y); const half = (k) => (box.max[k] - box.min[k]) / 2 - ROUND;
+  const { head, top, headY } = person.userData; const tall = top.scale.y; const big = tall * head.scale.y; const box = head.userData.box ||= head.children.reduce((q, m) => { m.geometry.computeBoundingBox(); return q.union(m.geometry.boundingBox); }, new THREE.Box3());
+  const e = camera.matrixWorld.elements; const c = Math.cos(root.rotation.y); const s = Math.sin(root.rotation.y); const half = (k) => ((box.max[k] - box.min[k]) / 2) * big - ROUND;
   const up = half('x') * Math.abs(e[4] * c - e[6] * s) + half('y') * Math.abs(e[5]) + half('z') * Math.abs(e[4] * s + e[6] * c) + ROUND + 0.05;
-  out.copy(person.position); out.y += 1.12 + (box.max.y + box.min.y) / 2; out.applyQuaternion(root.quaternion).add(root.position); out.x += e[4] * up; out.y += e[5] * up; out.z += e[6] * up; return out;
+  out.copy(person.position); out.y += top.position.y + headY * tall + ((box.max.y + box.min.y) / 2) * big; out.applyQuaternion(root.quaternion).add(root.position); out.x += e[4] * up; out.y += e[5] * up; out.z += e[6] * up; return out;
 }
 
 // What somebody said lately, over their head. The newest is at the bottom and pushes the older ones up, so nothing is lost when they type fast.
@@ -88,7 +91,7 @@ export class Others {
   at(list) { for (const [id, x, z, f, v, m] of list) { const o = this.who.get(id); if (!o) continue; o.to = { x, z, f, v, m }; if (!o.seen || Math.hypot(x - o.x, z - o.z) > 14) { o.x = x; o.z = z; o.f = f; o.seen = true; if (o.pet) o.pet.position.set(x - 1, 0.14, z); } } }
   drop(o) { if (o.root) { free(o.root); o.root = null; } if (o.pet) { free(o.pet); o.pet = null; } }
   build(o) {
-    const { p } = o; o.root = new THREE.Group(); o.person = makePerson({ ...fullLook(p) }); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); if (p.ride) o.root.add(makeRide(p.ride));
+    const { p } = o; o.root = new THREE.Group(); o.person = makePlayer(fullLook(p)); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); if (p.ride) o.root.add(makeRide(p.ride));
     this.w.scene.add(o.root); if (p.pet) { o.pet = makePal(p.pet, p.petStage || 0); o.pet.position.set(o.x - 1, 0.14, o.z); this.w.scene.add(o.pet); }
   }
   say(id, text) { const o = this.who.get(id); if (o) o.talk.say(text, this.t); }
@@ -138,7 +141,7 @@ export class Avenue {
   clear(s, keep) { if (s.group) { free(s.group); s.group = null; } this.spin = this.spin.filter((o) => o.slot !== s); s.sig = null; if (!keep) s.id = null; }
   build(s, p) {
     const g = s.group = buildStand(p.name, p.hearts ? `${p.hearts} heart${p.hearts === 1 ? '' : 's'}` : '');
-    [[0, 0.95], [-0.92, 0.5], [0.92, 0.5]].forEach(([x, y], i) => { const it = p.show[i]; if (!it) return; const o = makeThing(it); const box = new THREE.Box3().setFromObject(o); const c = box.getCenter(V(0, 0, 0)); const size = box.getSize(V(0, 0, 0)); const sc = (i ? 1.05 : 1.55) / Math.max(size.x, size.y, size.z); const hold = new THREE.Group(); o.position.copy(c).multiplyScalar(-1); hold.add(o); hold.scale.setScalar(sc); hold.position.set(x, y + (size.y * sc) / 2 + 0.06, 0); g.add(hold); this.spin.push({ slot: s, o: hold, i }); });
+    [[0, 0.95], [-0.92, 0.5], [0.92, 0.5]].forEach(([x, y], i) => { const it = p.show[i]; if (!it) return; const o = rough(() => makeThing(it)); const box = new THREE.Box3().setFromObject(o); const c = box.getCenter(V(0, 0, 0)); const size = box.getSize(V(0, 0, 0)); const sc = (i ? 1.05 : 1.55) / Math.max(size.x, size.y, size.z); const hold = new THREE.Group(); o.position.copy(c).multiplyScalar(-1); hold.add(o); hold.scale.setScalar(sc); hold.position.set(x, y + (size.y * sc) / 2 + 0.06, 0); g.add(hold); this.spin.push({ slot: s, o: hold, i }); });
     g.position.set(s.x, 0.14, s.z); g.rotation.y = s.side * (PI / 2); g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); this.w.scene.add(g);
   }
   update(t) { const f = this.w.focus; if (f.z > 24) return; for (const s of this.spin) s.o.rotation.y = t * 0.6 + s.i * 1.3; }

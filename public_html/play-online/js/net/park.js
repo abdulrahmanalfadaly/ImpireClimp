@@ -6,7 +6,7 @@ import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { STYLE, FURNITURE, PETS } from '../content.js';
 import { RIDES } from '../data.js';
-import { makeRide } from '../models.js';
+import { makeRide } from '../rides.js';
 import { makeFurniture } from '../furniture.js';
 import { shopFront, lamp, planter, bench, bunting, fitted } from '../town.js';
 import { PARK, SPOT, TRACK, LAPS, GATES, START, trackAt, trackDir, gridSpot, BOOSTS, FLOOR, FLOOR_COLORS, onFloor, QUIZ_ROUNDS, PRIZES } from './park-rules.js';

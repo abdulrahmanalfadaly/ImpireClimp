@@ -1,0 +1,78 @@
+// Smooth shapes for the detailed models: a stack of rounded outlines joined into one skin, like clothes on a body.
+import * as THREE from 'three';
+import { Kit } from './kit.js';
+
+const PI = Math.PI;
+// How finely everything is made. Weak computers get fewer, larger pieces.
+let fine = 1; export const setDetail = (k) => { fine = k; };
+// Draws something with less detail, for things that stand around in the city in large numbers.
+export const rough = (draw) => { const old = fine; fine = Math.min(old, 0.6); try { return draw(); } finally { fine = old; } };
+const less = (n, min) => (n > min ? Math.max(min, Math.round(n * fine)) : n);
+const pow = (v, n) => Math.sign(v) * Math.abs(v) ** (2 / n);
+// Points between the outlines, so a few outlines already give a smooth shape.
+const spline = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+
+// An outline is [height, half width, half depth, x, z]. `n` is how square it is: 2 is an oval, 4 almost a box.
+// `from` and `to` cut out a part of the way around, as angles from the front, so a pocket or a stripe can lie on the same skin.
+// They can also be functions of how far up you are (0 to 1). `out` lifts the skin off the shape below it, `lift` moves points up
+// by their angle, `foot: false` leaves the first end open and `flip` turns the skin inside out.
+export function loft(rings, { n = 2, seg = 18, steps = 2, from = 0, to = PI * 2, out = 0, low = 0, high = 1, caps = true, foot = caps, lift = null, flip = false } = {}) {
+  seg = less(seg, 8); steps = less(steps, 1);
+  const at = (i) => rings[Math.max(0, Math.min(rings.length - 1, i))];
+  const rows = Math.max(1, Math.round((rings.length - 1) * steps * (high - low)));
+  const full = typeof from === 'number' && typeof to === 'number' && Math.abs(to - from - PI * 2) < 1e-6;
+  const cols = full ? seg : seg + 1;
+  const pos = []; const index = [];
+  for (let r = 0; r <= rows; r++) {
+    const v = r / rows; const u = (low + (high - low) * v) * (rings.length - 1); const i = Math.min(rings.length - 2, Math.floor(u)); const t = u - i;
+    const [y, w, d, x = 0, z = 0] = [0, 1, 2, 3, 4].map((k) => spline(...[-1, 0, 1, 2].map((q) => at(i + q)[k] || 0), t));
+    const a0 = typeof from === 'function' ? from(v) : from; const a1 = typeof to === 'function' ? to(v) : to;
+    for (let c = 0; c < cols; c++) { const a = a0 + ((a1 - a0) * c) / seg; pos.push(x + pow(Math.sin(a), n) * (Math.max(0, w) + out), y + (lift ? lift(a, v) : 0), z + pow(Math.cos(a), n) * (Math.max(0, d) + out)); }
+  }
+  const turned = typeof from === 'function' ? from(1) + from(0) > to(1) + to(0) : from > to;
+  const up = (rings[rings.length - 1][0] > rings[0][0]) !== turned !== flip;
+  const tri = (a, b, c) => (up ? index.push(a, b, c) : index.push(a, c, b));
+  for (let r = 0; r < rows; r++) for (let c = 0; c < seg; c++) {
+    const a = r * cols + c; const b = r * cols + ((c + 1) % cols); const e = a + cols; const f = b + cols;
+    tri(a, b, e); tri(b, f, e);
+  }
+  if (full) for (const r of [0, rows]) {
+    if (!(r ? caps : foot)) continue;
+    const m = pos.length / 3; let x = 0; let z = 0; for (let c = 0; c < cols; c++) { x += pos[(r * cols + c) * 3]; z += pos[(r * cols + c) * 3 + 2]; }
+    pos.push(x / cols, pos[r * cols * 3 + 1], z / cols);
+    for (let c = 0; c < cols; c++) { const a = r * cols + c; const b = r * cols + ((c + 1) % cols); if (r) tri(a, b, m); else tri(b, a, m); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
+  return g;
+}
+// Any sheet: f says where the point is that lies u along and v up (both 0 to 1). `both` draws the back as well.
+export function sheet(f, nu, nv, { flip = false, both = false } = {}) {
+  const a = less(nu, 6); const b = less(nv, 4); const pos = []; const index = []; for (const back of both ? [false, true] : [false]) { const at = pos.length / 3; for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) pos.push(...f(i / a, j / b)); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) { const p = at + i * (b + 1) + j; const q = p + b + 1; if (flip !== back) index.push(p, p + 1, q, q, p + 1, q + 1); else index.push(p, q, p + 1, q, q + 1, p + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
+}
+// A round tube that follows points.
+export const tube = (pts, r, { seg = 12, sides = 7, closed = false } = {}) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), less(seg, Math.min(seg, 6)), r, less(sides, 5), closed);
+// A lock of hair: a tube that is thick in the middle and ends in a point.
+export function lock(pts, r, { seg = 10, sides = 6, flat = 1, start = 0.55 } = {}) {
+  seg = less(seg, 6); sides = less(sides, 5); const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))); const g = new THREE.TubeGeometry(curve, seg, r, sides); const p = g.attributes.position; const v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) { const u = i / seg; const c = curve.getPointAt(u); const k = Math.max(0.02, u < 0.4 ? start + (1 - start) * Math.sin((u / 0.4) * PI * 0.5) : Math.cos(((u - 0.4) / 0.6) * PI * 0.5) ** 0.7); for (let j = 0; j <= sides; j++) { const q = i * (sides + 1) + j; v.fromBufferAttribute(p, q).sub(c).multiplyScalar(k); v.y *= flat; v.add(c); p.setXYZ(q, v.x, v.y, v.z); } }
+  g.computeVertexNormals(); return g;
+}
+// The same colour, a little lighter or darker.
+export const shade = (color, by) => { const c = new THREE.Color(color); return `#${(by < 0 ? c.multiplyScalar(1 + by) : c.multiplyScalar(1 + by * 3).lerp(new THREE.Color('#ffffff'), by * 0.12)).getHexString()}`; };
+
+// A builder for detailed models. Round shapes follow the graphics setting, and small boxes get simple corners.
+export class Fine extends Kit {
+  box(w, h, d, color, x, y, z, o = {}) { const seg = o.seg || (Math.max(w, h, d) < 0.4 || Math.min(w, h, d) < 0.1 ? 1 : 2); if (o.round && o.round <= 0.02 && fine <= 0.6) o = { ...o, round: 0 }; return super.box(w, h, d, color, x, y, z, o.round ? { ...o, seg: Math.max(1, Math.round(seg * fine)) } : o); }
+  cyl(rt, rb, h, color, x, y, z, o = {}) { return super.cyl(rt, rb, h, color, x, y, z, { ...o, seg: less(o.seg || 16, 8) }); }
+  ball(r, color, x, y, z, o = {}) { return super.ball(r, color, x, y, z, { ...o, seg: less(o.seg || 14, 7), rows: less(o.rows || 10, 5) }); }
+  torus(r, t, color, x, y, z, o = {}) { return super.torus(r, t, color, x, y, z, { ...o, seg: less(o.seg || 24, 10), rows: less(o.rows || 7, 4) }); }
+  // Draws something in a place of its own: moved, turned and sized as one.
+  put([x, y, z], draw, { r = [0, 0, 0], s = 1 } = {}) { const old = this.base; this.base = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(s, s, s)); if (old) this.base.premultiply(old); draw(this); this.base = old; return this; }
+  recolor(color) { const c = new THREE.Color(color); for (const l of Object.values(this.parts)) for (const g of l) { const a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b); } return this; }
+  // Moves everything into another builder, so that both become one model.
+  into(kit) { for (const g in this.parts) (kit.parts[g] ||= []).push(...this.parts[g]); this.parts = {}; }
+}
+// Calls f with the angle and number of each of n things around a circle.
+export const ring = (n, f) => { for (let i = 0; i < n; i++) f((i / n) * PI * 2, i); };
+export const S = { g: 'shiny' }; export const N = { g: 'neon' };

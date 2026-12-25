@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Kit, sign, mats } from './kit.js';
-import { wear } from './pets.js';
 
 const PI = Math.PI;
 const GOLD = '#ffc83d';
@@ -21,7 +20,7 @@ export const LOOKS = [
   { skin: 1, shirt: '#1f7a8c', hair: 'curly', hairColor: '#7a4a24' },
 ];
 
-export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#34416b', shoes = '#ffffff', extras = [] } = {}) {
+export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#34416b', shoes = '#ffffff' } = {}) {
   const sk = SKINS[skin] || skin;
   const root = new THREE.Group();
   const body = new Kit();
@@ -47,7 +46,6 @@ export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairCo
     if (hair === 'curly') for (let i = 0; i < 13; i++) { const a = (i / 13) * PI * 2; head.ball(0.19, hairColor, Math.cos(a) * 0.32, 0.62 - (i % 2) * 0.1, Math.sin(a) * 0.28 - 0.06, { seg: 8, rows: 6 }); }
     if (hair === 'cap') { head.box(0.84, 0.3, 0.76, hairColor, 0, 0.48, 0, { round: 0.14 }); head.box(0.56, 0.07, 0.4, hairColor, 0, 0.48, 0.45, { round: 0.03 }); }
   }
-  if (extras.length) wear(head, body, extras);
   const limb = (color, len, w, tip, tipD) => {
     const k = new Kit();
     k.box(w, len, w, color, 0, -len, 0, { round: w * 0.4 });
@@ -66,154 +64,39 @@ export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairCo
 }
 
 export function posePerson(person, t, speed, mode = 'walk') {
-  const { legL, legR, armL, armR, body, head } = person.userData;
+  // Players have knees and elbows as well, and their heads are higher up.
+  const { legL, legR, armL, armR, body, head, bend, headY: high = 1.12 } = person.userData;
   if (mode === 'ride') {
     legL.rotation.x = 0.25; legR.rotation.x = -0.25;
     armL.rotation.x = -0.5; armR.rotation.x = 0.3 + Math.sin(t * 3) * 0.08;
-    body.rotation.x = 0.06; head.position.y = 1.12;
+    body.rotation.x = 0.06; head.position.y = high; bend?.(person, t, speed, mode);
     return;
   }
-  if (mode === 'sit') { legL.rotation.x = legR.rotation.x = -1.4; armL.rotation.x = armR.rotation.x = -1.1; return; }
+  if (mode === 'sit') { legL.rotation.x = legR.rotation.x = -1.4; armL.rotation.x = armR.rotation.x = -1.1; head.position.y = high; body.rotation.x = 0; bend?.(person, t, speed, mode); return; }
   if (mode === 'work') {
     legL.rotation.x = legR.rotation.x = 0; armL.rotation.x = -1.3 + Math.sin(t * 16) * 0.4; armR.rotation.x = -1.3 - Math.sin(t * 16) * 0.4;
-    head.position.y = 1.12 + Math.abs(Math.sin(t * 16)) * 0.02;
+    head.position.y = high + Math.abs(Math.sin(t * 16)) * 0.02; bend?.(person, t, speed, mode);
     return;
   }
   const a = Math.min(1, speed / 4) * 0.85;
   const s = Math.sin(t * (6 + speed * 0.75));
   legL.rotation.x = s * a; legR.rotation.x = -s * a;
   armL.rotation.x = -s * a * 0.9; armR.rotation.x = s * a * 0.9;
-  head.position.y = 1.12 + (speed > 0.2 ? Math.abs(s) * 0.045 : Math.sin(t * 2) * 0.012);
-  body.rotation.x = Math.min(0.12, speed * 0.01);
+  head.position.y = high + (speed > 0.2 ? Math.abs(s) * 0.045 : Math.sin(t * 2) * 0.012);
+  body.rotation.x = Math.min(0.12, speed * 0.01); bend?.(person, t, speed, mode);
 }
 
-// ---------- rides ----------
-export function makeRide(id) {
-  const k = new Kit();
-  if (id === 'board') {
-    k.box(0.42, 0.07, 1.25, GOLD, 0, 0.14, 0, { round: 0.03 });
-    for (const x of [-0.16, 0.16]) for (const z of [-0.42, 0.42]) k.cyl(0.08, 0.08, 0.08, '#ffffff', x, 0.04, z, { r: [0, 0, PI / 2] });
-  } else if (id === 'scooter') {
-    k.box(0.36, 0.1, 1.2, '#2e9bff', 0, 0.16, 0, { round: 0.04 });
-    k.box(0.09, 1.1, 0.09, NAVY, 0, 0.2, 0.56, { r: [-0.12, 0, 0] });
-    k.box(0.72, 0.08, 0.08, NAVY, 0, 1.24, 0.48, { round: 0.03 });
-    k.ball(0.07, '#fff6c9', 0, 1.12, 0.58, { g: 'neon' });
-    for (const z of [-0.5, 0.58]) k.cyl(0.15, 0.15, 0.1, '#20222b', 0, 0.1, z, { r: [0, 0, PI / 2] });
-  } else if (id === 'hover') {
-    k.box(0.5, 0.09, 1.4, '#8b5cf6', 0, 0.3, 0, { round: 0.04, seg: 3 }); k.box(0.4, 0.05, 1.2, '#38e8ff', 0, 0.23, 0, { g: 'neon' }); for (const z of [-0.45, 0.45]) k.cyl(0.17, 0.12, 0.08, '#30343f', 0, 0.2, z);
-  } else if (id === 'row' || id === 'sail' || id === 'fisher' || id === 'speeder' || id === 'pirate') {
-    const [w, l, h, c, in_] = { row: [1.5, 3.6, 0.55, '#c98a4e', '#8a5a33'], sail: [1.8, 4.8, 0.7, '#ffffff', '#c98a4e'], fisher: [2.4, 6.2, 1, '#2e7bff', '#c98a4e'], speeder: [2, 5.6, 0.75, '#ff3b30', '#ffffff'], pirate: [3.2, 8.4, 1.4, '#7a4a2c', '#c98a4e'] }[id];
-    const hull = (s, color, y, hh) => { const p = new THREE.Shape(); const a = (w / 2) * s; const b = (l / 2) * s; p.moveTo(-a * 0.8, -b); p.lineTo(a * 0.8, -b); p.quadraticCurveTo(a * 1.05, 0, a * 0.95, b * 0.35); p.quadraticCurveTo(a * 0.6, b * 0.8, 0, b); p.quadraticCurveTo(-a * 0.6, b * 0.8, -a * 0.95, b * 0.35); p.quadraticCurveTo(-a * 1.05, 0, -a * 0.8, -b); k.add(new THREE.ExtrudeGeometry(p, { depth: hh, bevelEnabled: false, curveSegments: 8 }), color, { p: [0, y + hh, 0], r: [PI / 2, 0, 0], g: id === 'speeder' ? 'shiny' : 'solid' }); };
-    const f = h * 0.45; hull(1, c, -0.3, h + 0.3); hull(1.05, id === 'pirate' ? NAVY : '#ffffff', h - 0.1, 0.14); hull(0.86, in_, h - 0.02, 0.09); void f;
-    if (id === 'row') { for (const z of [-0.55, 0.75]) k.box(1.2, 0.08, 0.36, '#e0b070', 0, h + 0.05, z - 0.1); for (const s of [-1, 1]) { k.cyl(0.04, 0.04, 1.7, '#8a5a33', s * 1.15, h - 0.65, 0.1, { r: [0, 0, s * -0.95], seg: 6 }); } }
-    if (id === 'sail') { k.cyl(0.07, 0.09, 5, '#8a5a33', 0, h, 0.7, { seg: 8 }); const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(-2.6, 0); s.lineTo(0, 4); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }), '#ff5d47', { p: [0, h + 0.9, 0.62], r: [0, -PI / 2, 0] }); const j = new THREE.Shape(); j.moveTo(0, 0); j.lineTo(1.4, 0); j.lineTo(0, 3); k.add(new THREE.ExtrudeGeometry(j, { depth: 0.05, bevelEnabled: false }), '#ffffff', { p: [0, h + 0.7, 0.86], r: [0, -PI / 2, 0] }); }
-    if (id === 'fisher') { k.box(1.5, 1.7, 0.2, '#ffffff', 0, h, -0.75, { round: 0.06 }); for (const s of [-1, 1]) k.box(0.14, 1.7, 1.6, '#ffffff', s * 0.75, h, -1.5); k.box(2, 0.18, 2.5, '#ffc83d', 0, h + 1.7, -1.5, { round: 0.06 }); k.box(1.1, 0.55, 0.06, '#7fb4d6', 0, h + 0.95, -0.63); k.cyl(0.06, 0.06, 1.7, '#59617c', 0, h + 1.8, -1.5, { seg: 6 }); for (const s of [-1, 1]) k.cyl(0.03, 0.05, 2.6, '#8a5a33', s * 1.05, h, 0.4, { r: [0, 0, -s * 0.5], seg: 6 }); }
-    if (id === 'speeder') { k.box(1.5, 0.5, 0.08, '#7fd4ff', 0, h + 0.05, 1.05, { r: [-0.5, 0, 0], g: 'shiny' }); k.box(1.2, 0.5, 0.2, NAVY, 0, h, -0.5, { round: 0.06 }); k.box(1.5, 0.45, 0.24, NAVY, 0, h, -2.3, { round: 0.06 }); k.box(0.6, 0.9, 0.5, '#30343f', 0, h - 0.5, -2.95, { round: 0.1 }); k.box(0.3, 0.03, 1.4, '#ffffff', 0, h + 0.06, 1.8); }
-    if (id === 'pirate') { k.box(2.5, 0.75, 1.9, '#8a5a33', 0, h, -3, { round: 0.06 }); k.box(2.7, 0.1, 2, '#ffc83d', 0, h + 0.7, -3); for (const [z, hh] of [[1.7, 5.4], [-0.9, 6.6]]) { k.cyl(0.11, 0.15, hh, '#5b3a29', 0, h, z, { seg: 8 }); k.box(3, hh * 0.44, 0.1, NAVY, 0, h + hh * 0.36, z + 0.14, { round: 0.04 }); k.box(3.3, 0.12, 0.12, '#5b3a29', 0, h + hh * 0.8, z + 0.1); k.box(3.3, 0.12, 0.12, '#5b3a29', 0, h + hh * 0.35, z + 0.1); } k.ball(0.36, '#ffffff', 0, h + 4, -0.68, { s: [1, 1, 0.35] }); for (const s of [-1, 1]) { k.box(1.2, 0.13, 0.1, '#ffffff', 0, h + 3.45, -0.68, { r: [0, 0, s * 0.45] }); k.ball(0.09, NAVY, s * 0.13, h + 4.05, -0.53); for (const z of [-1.8, 0, 1.6]) { k.cyl(0.14, 0.14, 0.5, '#30343f', s * 1.6, h * 0.5, z, { r: [0, 0, PI / 2], seg: 10 }); } } k.cyl(0.05, 0.12, 2, '#ffc83d', 0, h, 3.9, { r: [1.15, 0, 0], seg: 8 }); k.box(0.8, 0.45, 0.04, '#e8344e', 0.42, h + 6.5, -0.9); }
-  } else if (id === 'kart') {
-    k.box(1.1, 0.16, 2.1, '#2e7bff', 0, 0.16, 0, { round: 0.06, g: 'shiny' }); k.box(0.9, 0.24, 0.62, '#2e7bff', 0, 0.26, 0.86, { round: 0.12, seg: 3, g: 'shiny' }); k.box(0.3, 0.02, 0.6, '#ffffff', 0, 0.5, 0.86); for (const s of [-1, 1]) k.box(0.24, 0.24, 1, '#ffc83d', s * 0.6, 0.18, -0.05, { round: 0.1, seg: 3 }); k.box(0.66, 0.6, 0.14, NAVY, 0, 0.3, -0.62, { r: [-0.2, 0, 0], round: 0.06 }); k.box(0.6, 0.12, 0.5, NAVY, 0, 0.3, -0.36, { round: 0.04 }); k.box(0.7, 0.34, 0.34, '#59617c', 0, 0.3, -0.94, { round: 0.05 }); k.cyl(0.03, 0.03, 0.5, NAVY, 0, 0.45, 0.42, { r: [-0.9, 0, 0], seg: 6 }); k.torus(0.17, 0.035, NAVY, 0, 0.84, 0.24, { r: [-0.7, 0, 0] });
-    for (const x of [-0.66, 0.66]) for (const z of [-0.78, 0.8]) { k.cyl(0.25, 0.25, 0.26, '#20222b', x, 0.12, z, { r: [0, 0, PI / 2], seg: 16 }); k.cyl(0.12, 0.12, 0.28, GOLD, x, 0.11, z, { r: [0, 0, PI / 2], seg: 10 }); }
-  } else {
-    car(k, '#ff3b30', true);
-  }
-  return k.build();
-}
-
-export function car(k, color, sport = false) {
-  const h = sport ? 0.42 : 0.55;
-  k.box(1.7, h, 3.9, color, 0, 0.32, 0, { round: 0.2, seg: 3, g: 'shiny' });
-  if (sport) {
-    k.box(1.3, 0.16, 0.9, NAVY, 0, 0.72, 0.35, { round: 0.07, r: [-0.35, 0, 0], g: 'shiny' });
-    k.box(1.6, 0.08, 0.4, color, 0, 1.0, -1.72, { round: 0.03 });
-    for (const s of [-0.6, 0.6]) k.box(0.1, 0.26, 0.2, NAVY, s, 0.76, -1.7);
-    k.box(0.3, 0.02, 3.7, '#ffffff', 0, 0.735, 0);
-  } else {
-    k.box(1.45, 0.62, 2, '#2b3a55', 0, 0.8, -0.15, { round: 0.2, seg: 3, g: 'shiny' });
-    k.box(1.48, 0.1, 1.5, color, 0, 1.38, -0.15, { round: 0.05, g: 'shiny' });
-  }
+// ---------- cars on the road ----------
+export function car(k, color) {
+  k.box(1.7, 0.55, 3.9, color, 0, 0.32, 0, { round: 0.2, seg: 3, g: 'shiny' });
+  k.box(1.45, 0.62, 2, '#2b3a55', 0, 0.8, -0.15, { round: 0.2, seg: 3, g: 'shiny' });
+  k.box(1.48, 0.1, 1.5, color, 0, 1.38, -0.15, { round: 0.05, g: 'shiny' });
   for (const x of [-0.8, 0.8]) for (const z of [-1.2, 1.2]) {
     k.cyl(0.36, 0.36, 0.26, '#20222b', x, 0.23, z, { r: [0, 0, PI / 2], seg: 18 });
     k.cyl(0.18, 0.18, 0.28, '#d8dde6', x, 0.22, z, { r: [0, 0, PI / 2], seg: 10 });
   }
   for (const x of [-0.55, 0.55]) { k.box(0.34, 0.14, 0.06, '#fff6c9', x, 0.58, 1.94, { g: 'neon' }); k.box(0.34, 0.12, 0.06, '#ff4a3d', x, 0.58, -1.94, { g: 'neon' }); }
   return k;
-}
-
-// ---------- things to fix ----------
-// Each returns a group with `paint` (the recolourable mesh) and `part` (the missing piece).
-export function makePart(id) {
-  const k = new Kit();
-  if (id === 'wheels') for (const x of [-0.24, 0.24]) { k.cyl(0.17, 0.17, 0.16, '#fff3d6', x, -0.08, 0, { r: [0, 0, PI / 2] }); k.cyl(0.07, 0.07, 0.18, '#9aa3b5', x, -0.09, 0, { r: [0, 0, PI / 2] }); k.cyl(0.04, 0.04, 0.5, '#9aa3b5', 0, -0.25, 0, { r: [0, 0, PI / 2] }); }
-  if (id === 'speaker') { k.cyl(0.36, 0.36, 0.16, '#30343f', 0, -0.08, 0, { r: [PI / 2, 0, 0], seg: 28 }); k.cyl(0.27, 0.18, 0.1, '#5b6274', 0, -0.05, 0.08, { r: [PI / 2, 0, 0], seg: 28 }); k.ball(0.1, GOLD, 0, 0, 0.12); }
-  if (id === 'bikewheel') { k.torus(0.55, 0.07, '#22242e', 0, 0, 0, { seg: 32 }); k.torus(0.47, 0.025, '#d8dde6', 0, 0, 0, { seg: 32 }); for (let i = 0; i < 6; i++) k.box(0.95, 0.018, 0.018, '#d8dde6', 0, -0.009, 0, { r: [0, 0, (i * PI) / 6] }); k.cyl(0.07, 0.07, 0.16, '#9aa3b5', 0, -0.08, 0, { r: [PI / 2, 0, 0] }); }
-  if (id === 'stick') { k.cyl(0.24, 0.27, 0.1, '#30343f', 0, -0.05, 0, { r: [PI / 2, 0, 0], seg: 24 }); k.cyl(0.06, 0.06, 0.24, '#9aa3b5', 0, -0.12, 0.14, { r: [PI / 2, 0, 0] }); k.ball(0.17, '#ff4a3d', 0, 0, 0.32); }
-  if (id === 'propeller') { k.box(1.05, 0.04, 0.13, '#30343f', 0, 0, 0, { round: 0.02, r: [0.12, 0, 0] }); k.cyl(0.08, 0.08, 0.14, GOLD, 0, -0.05, 0); }
-  if (id === 'battery') { k.box(0.5, 0.42, 0.34, '#22c58b', 0, -0.21, 0, { round: 0.05 }); k.box(0.52, 0.1, 0.36, '#20222b', 0, 0.12, 0, { round: 0.03 }); for (const x of [-0.13, 0.13]) k.cyl(0.05, 0.05, 0.08, GOLD, x, 0.2, 0); k.box(0.08, 0.2, 0.02, '#ffffff', 0, -0.12, 0.17); k.box(0.2, 0.08, 0.02, '#ffffff', 0, -0.06, 0.17); }
-  return k.build();
-}
-
-export function makeItem(type, color = '#a9a294') {
-  const root = new THREE.Group();
-  const p = new Kit(); // painted
-  const k = new Kit(); // everything else
-  let part; let at = [0, 0, 0]; let rot = [0, 0, 0]; let scale = 1;
-  if (type === 'skateboard') {
-    p.box(0.9, 0.12, 2.5, '#ffffff', 0, 0, 0, { round: 0.055 });
-    for (const s of [-1, 1]) p.box(0.9, 0.12, 0.55, '#ffffff', 0, 0.09, s * 1.4, { round: 0.055, r: [s * -0.42, 0, 0] });
-    k.box(0.82, 0.02, 2.4, '#2b2f3d', 0, 0.12, 0);
-    k.box(0.3, 0.025, 0.3, GOLD, 0, 0.125, 0.2, { r: [0, PI / 4, 0] });
-    for (const z of [-0.85, 0.85]) k.box(0.3, 0.14, 0.26, '#9aa3b5', 0, -0.13, z);
-    for (const x of [-0.34, 0.34]) k.cyl(0.17, 0.17, 0.16, '#fff3d6', x, -0.3, -0.85, { r: [0, 0, PI / 2] });
-    part = 'wheels'; at = [0, -0.22, 0.85]; scale = 1.35;
-  }
-  if (type === 'boombox') {
-    p.box(2.6, 1.35, 0.7, '#ffffff', 0, -0.68, 0, { round: 0.14, seg: 3 });
-    k.box(0.75, 0.5, 0.06, '#2b2f3d', 0, 0, 0.35, { round: 0.03 }); k.box(0.6, 0.12, 0.05, '#8fe3ff', 0, 0.26, 0.39, { g: 'neon' });
-    for (let i = 0; i < 4; i++) k.box(0.14, 0.09, 0.08, i ? '#e8ebf2' : '#ff4a3d', -0.27 + i * 0.18, -0.25, 0.36, { round: 0.02 });
-    k.cyl(0.42, 0.42, 0.14, '#30343f', -0.85, -0.12, 0.34, { r: [PI / 2, 0, 0], seg: 28 }); k.cyl(0.32, 0.2, 0.1, '#5b6274', -0.85, -0.1, 0.42, { r: [PI / 2, 0, 0], seg: 28 }); k.ball(0.11, GOLD, -0.85, -0.05, 0.45);
-    k.box(1.9, 0.12, 0.16, '#30343f', 0, 1.0, 0, { round: 0.05 }); for (const x of [-0.9, 0.9]) k.box(0.12, 0.42, 0.14, '#30343f', x, 0.65, 0);
-    k.cyl(0.02, 0.02, 1.1, '#d8dde6', 1.05, 0.65, -0.2, { r: [0, 0, -0.5] });
-    part = 'speaker'; at = [0.85, -0.05, 0.38]; scale = 1.18;
-  }
-  if (type === 'bike') {
-    const tube = (x1, y1, x2, y2, kit = p, t = 0.06, c = '#ffffff') => { const l = Math.hypot(x2 - x1, y2 - y1); kit.cyl(t, t, l, c, (x1 + x2) / 2, (y1 + y2) / 2 - l / 2, 0, { r: [0, 0, Math.atan2(y2 - y1, x2 - x1) - PI / 2], seg: 10 }); };
-    tube(-0.35, -0.3, -0.5, 0.55); tube(-0.35, -0.3, 0.62, 0.5); tube(-0.47, 0.42, 0.6, 0.55); tube(-1.05, -0.25, -0.35, -0.3); tube(-1.05, -0.25, -0.48, 0.42); tube(0.58, 0.72, 0.98, -0.25);
-    k.box(0.5, 0.12, 0.24, '#20222b', -0.52, 0.55, 0, { round: 0.05 }); k.box(0.1, 0.1, 0.95, '#20222b', 0.55, 0.78, 0, { round: 0.04 }); tube(0.58, 0.65, 0.54, 0.82, k, 0.045, '#d8dde6');
-    k.torus(0.55, 0.07, '#22242e', -1.05, -0.25, 0, { seg: 32 }); k.torus(0.47, 0.025, '#d8dde6', -1.05, -0.25, 0, { seg: 32 }); for (let i = 0; i < 6; i++) k.box(0.95, 0.018, 0.018, '#d8dde6', -1.05, -0.259, 0, { r: [0, 0, (i * PI) / 6] });
-    k.cyl(0.17, 0.17, 0.06, '#9aa3b5', -0.35, -0.33, 0.1, { r: [PI / 2, 0, 0] }); for (const s of [-1, 1]) k.box(0.24, 0.06, 0.14, '#20222b', -0.35 + s * 0.2, -0.33 + s * 0.2, s * 0.2);
-    part = 'bikewheel'; at = [0.98, -0.25, 0];
-  }
-  if (type === 'console') {
-    p.box(2.3, 0.4, 1.5, '#ffffff', 0, -0.35, 0.2, { round: 0.14, seg: 3 }); p.box(2.3, 1.5, 0.35, '#ffffff', 0, -0.1, -0.5, { round: 0.13, seg: 3, r: [-0.2, 0, 0] });
-    k.box(1.9, 1.08, 0.08, '#10131f', 0, 0.12, -0.32, { round: 0.03, r: [-0.2, 0, 0] });
-    const px = ['#8fe3ff', '#ffc83d', '#22c58b', '#ff5d47']; for (let i = 0; i < 9; i++) k.box(0.13, 0.13, 0.03, px[i % 4], -0.7 + (i % 5) * 0.35, 0.36 + (i % 3) * 0.24, -0.29 - (i % 3) * 0.045, { g: 'neon' });
-    for (let i = 0; i < 4; i++) k.cyl(0.11, 0.11, 0.1, px[i], 0.42 + (i % 2) * 0.32, 0.03, 0.2 + Math.floor(i / 2) * 0.34);
-    part = 'stick'; at = [-0.55, 0.08, 0.4]; rot = [-PI / 2, 0, 0]; scale = 1.1;
-  }
-  if (type === 'drone') {
-    p.box(1.1, 0.42, 1.3, '#ffffff', 0, -0.2, 0, { round: 0.18, seg: 3 });
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      p.box(0.16, 0.12, 1.05, '#ffffff', x * 0.62, -0.02, z * 0.62, { round: 0.05, r: [0, x * z * (PI / 4), 0] }); k.cyl(0.13, 0.15, 0.26, '#30343f', x * 1.0, -0.06, z * 1.0);
-      if (!(x === 1 && z === 1)) { k.box(1.05, 0.04, 0.13, '#30343f', x, 0.22, z, { round: 0.02, r: [0, x + z, 0] }); k.cyl(0.08, 0.08, 0.12, GOLD, x, 0.2, z); }
-    }
-    k.ball(0.22, '#20222b', 0, -0.2, 0.62); k.ball(0.11, '#8fe3ff', 0, -0.2, 0.8, { g: 'neon' });
-    for (const x of [-0.5, 0.5]) { k.box(0.06, 0.4, 0.06, '#30343f', x, -0.55, 0); k.box(0.08, 0.06, 1.3, '#30343f', x, -0.6, 0, { round: 0.02 }); }
-    part = 'propeller'; at = [1, 0.25, 1];
-  }
-  if (type === 'moped') {
-    p.box(0.55, 0.62, 1.15, '#ffffff', 0, 0.02, -0.65, { round: 0.2, seg: 3 }); p.box(0.55, 0.16, 0.8, '#ffffff', 0, -0.1, 0.2, { round: 0.07 }); p.box(0.62, 1.0, 0.18, '#ffffff', 0, -0.05, 0.68, { round: 0.08, r: [-0.22, 0, 0] }); p.box(0.36, 0.16, 0.7, '#ffffff', 0, -0.06, 1.05, { round: 0.07, r: [0.15, 0, 0] });
-    k.box(0.48, 0.14, 1.05, '#4a2c20', 0, 0.62, -0.62, { round: 0.06 }); k.box(1.1, 0.09, 0.09, '#30343f', 0, 1.0, 0.52, { round: 0.04 }); k.box(0.4, 0.28, 0.26, '#e8ebf2', 0, 0.84, 0.56, { round: 0.1 }); k.ball(0.12, '#fff6c9', 0, 0.98, 0.68, { g: 'neon' });
-    for (const z of [-0.95, 1.1]) { k.torus(0.3, 0.12, '#22242e', 0, -0.4, z, { r: [0, PI / 2, 0] }); k.cyl(0.18, 0.18, 0.12, '#d8dde6', 0, -0.46, z, { r: [0, 0, PI / 2] }); }
-    part = 'battery'; at = [0, 0.22, 0.2]; scale = 0.9;
-  }
-  const paint = p.build({ materials: { solid: new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.08 }) } }).children[0];
-  paint.userData.ownMaterial = true;
-  root.add(paint, k.build());
-  const partObj = makePart(part);
-  partObj.position.set(...at); partObj.rotation.set(...rot); partObj.scale.setScalar(scale);
-  root.add(partObj);
-  root.userData = { paint, part: partObj };
-  return root;
 }
 
 // ---------- places ----------

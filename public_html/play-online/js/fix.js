@@ -1,6 +1,6 @@
 // The workbench: scrub off the grime, tighten the bolts, fit the right part, pick a colour.
 import * as THREE from 'three';
-import { makeItem, makePart } from './models.js';
+import { makeItem } from './things.js';
 import { Kit, free } from './kit.js';
 import { ITEMS, PART_NAMES, CONDITIONS, PAINTS } from './data.js';
 
@@ -11,24 +11,31 @@ const STEPS = ['Clean', 'Tighten', 'Fit', 'Paint'];
 // `flat` is how much level surface a point needs around it, so bolts sit properly.
 function surfacePoints(root, count, ok, flat = 0) {
   root.updateMatrixWorld(true);
-  const inv = root.matrixWorld.clone().invert(); const tris = []; let total = 0;
-  const meshes = []; root.traverseVisible((o) => { if (o.isMesh) meshes.push(o); });
-  const a = V(); const b = V(); const c = V();
-  for (const m of meshes) {
-    const pos = m.geometry.attributes.position; const mt = inv.clone().multiply(m.matrixWorld);
-    for (let i = 0; i < pos.count; i += 3) { a.fromBufferAttribute(pos, i).applyMatrix4(mt); b.fromBufferAttribute(pos, i + 1).applyMatrix4(mt); c.fromBufferAttribute(pos, i + 2).applyMatrix4(mt); const n = b.clone().sub(a).cross(c.clone().sub(a)); const area = n.length(); if (area < 1e-6) continue; total += area; tris.push({ a: a.clone(), b: b.clone(), c: c.clone(), n: n.normalize(), sum: total }); }
-  }
-  const ray = new THREE.Raycaster(); const pts = [];
+  const inv = root.matrixWorld.clone().invert(); const list = []; const sums = []; let total = 0; const a = V(); const b = V(); const c = V(); const n = V();
+  root.traverseVisible((m) => {
+    if (!m.isMesh) return; const pos = m.geometry.attributes.position; const ix = m.geometry.index; const at = (i) => (ix ? ix.getX(i) : i); const mt = inv.clone().multiply(m.matrixWorld);
+    for (let i = 0; i < (ix || pos).count; i += 3) { a.fromBufferAttribute(pos, at(i)).applyMatrix4(mt); b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(mt).sub(a); c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(mt).sub(a); const area = n.crossVectors(b, c).length(); if (area < 1e-6) continue; total += area; sums.push(total); list.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, n.x / area, n.y / area, n.z / area); }
+  });
+  // Each piece takes twelve numbers: a corner, the two edges from there, and the way it faces. `first` is how far it is from `o` along `d` to the first of them.
+  const tri = new Float32Array(list); const first = (o, d) => {
+    let best = Infinity;
+    for (let i = 0; i < tri.length; i += 12) {
+      const det = -(d.x * tri[i + 9] + d.y * tri[i + 10] + d.z * tri[i + 11]); if (det <= 1e-6) continue; // faces away
+      const x = o.x - tri[i]; const y = o.y - tri[i + 1]; const z = o.z - tri[i + 2]; const t = (x * tri[i + 9] + y * tri[i + 10] + z * tri[i + 11]) / det; if (t < 0 || t >= best) continue;
+      const px = x + d.x * t; const py = y + d.y * t; const pz = z + d.z * t; const ax = tri[i + 3]; const ay = tri[i + 4]; const az = tri[i + 5]; const bx = tri[i + 6]; const by = tri[i + 7]; const bz = tri[i + 8];
+      const aa = ax * ax + ay * ay + az * az; const ab = ax * bx + ay * by + az * bz; const bb = bx * bx + by * by + bz * bz; const pa = px * ax + py * ay + pz * az; const pb = px * bx + py * by + pz * bz; const k = aa * bb - ab * ab; const u = (bb * pa - ab * pb) / k; const v = (aa * pb - ab * pa) / k;
+      if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0002) best = t;
+    }
+    return best;
+  };
+  const pts = [];
   for (let k = 0; k < 700 && pts.length < 60; k++) {
-    const r = Math.random() * total; const t = tris.find((x) => x.sum >= r) || tris[0];
+    const r = Math.random() * total; let lo = 0; let hi = sums.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (sums[mid] < r) lo = mid + 1; else hi = mid; } const i = lo * 12;
     let u = Math.random(); let v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
-    const p = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
-    if (!ok(t.n, p)) continue;
-    const w = p.clone().applyMatrix4(root.matrixWorld); const n = t.n.clone().transformDirection(root.matrixWorld);
-    ray.set(w.clone().addScaledVector(n, 5), n.clone().negate()); const hit = ray.intersectObjects(meshes, false)[0];
-    if (!hit || Math.abs(hit.distance - 5) > 0.03) continue;
-    if (flat) { const s = V(n.y, n.z, n.x).cross(n).normalize(); const u2 = s.clone().cross(n); const level = [s, u2, s.clone().negate(), u2.clone().negate()].every((o) => { ray.set(w.clone().addScaledVector(n, 5).addScaledVector(o, flat), n.clone().negate()); const h = ray.intersectObjects(meshes, false)[0]; return h && Math.abs(h.distance - 5) < 0.06; }); if (!level) continue; }
-    pts.push({ p, n: t.n.clone() });
+    const p = V(tri[i] + tri[i + 3] * u + tri[i + 6] * v, tri[i + 1] + tri[i + 4] * u + tri[i + 7] * v, tri[i + 2] + tri[i + 5] * u + tri[i + 8] * v); const m = V(tri[i + 9], tri[i + 10], tri[i + 11]);
+    if (!ok(m, p)) continue; const back = m.clone().negate(); const far = p.clone().addScaledVector(m, 5); if (Math.abs(first(far, back) - 5) > 0.03) continue;
+    if (flat) { const s = V(m.y, m.z, m.x).cross(m).normalize(); const w = s.clone().cross(m); if (![s, w, s.clone().negate(), w.clone().negate()].every((o) => Math.abs(first(far.clone().addScaledVector(o, flat), back) - 5) < 0.06)) continue; }
+    pts.push({ p, n: m });
   }
   const out = []; if (pts.length) out.push(pts.pop());
   while (out.length < count && pts.length) {
@@ -193,4 +200,3 @@ export function renderThumbs(list, type = 'image/png') {
   }
   r.dispose(); r.forceContextLoss(); return out;
 }
-export { makePart };
