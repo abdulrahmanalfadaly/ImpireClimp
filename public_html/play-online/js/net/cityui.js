@@ -14,7 +14,7 @@ import { houseWorth, homeOf, HOME_NAMES, FEES } from './homes-rules.js';
 import { companyPages } from './company.js';
 import { SHIRTS, SKINS, HAIRS } from '../models.js';
 import { muralUrl } from '../murals.js';
-import { BIZ, BIZ_ORDER, SHARES, SAVINGS_CAP, SHOW_MAX, itemName, itemThumb, itemNote, nameOf, started, sharePrice, workBrings, emptyOffer, petKind, offerCount, offerValue, thingValue, styleValue, furValue, rideValue, balance, PET_STAGES, NEW_LEVEL, petStage, petValue, DESKS } from './rules.js';
+import { BIZ, BIZ_ORDER, SHARES, SAVINGS_CAP, SHOW_MAX, itemName, itemThumb, itemNote, nameOf, started, sharePrice, workBrings, emptyOffer, petKind, offerCount, offerValue, losesBoss, thingValue, styleValue, furValue, rideValue, balance, PET_STAGES, NEW_LEVEL, petStage, petValue, DESKS } from './rules.js';
 import { SHOW } from '../show-rules.js';
 
 Object.assign(I, {
@@ -282,7 +282,8 @@ export class CityUI extends GameUI {
   }
   table2() {
     const t = this.deal; if (!t) return; this.trading = true; const a = t.mine.value; const b = t.theirs.value; const wait = performance.now() < this.lockTill; const some = offerCount(t.mine) + offerCount(t.theirs); const o = this.table; const send = () => this.g.act('tradeSet', t.id, o);
-    this.show(`<header><div><h2>Trading with ${esc(t.name)}</h2><p>If anything changes, both of you have to say yes again.</p></div></header><div class="stack"><div class="deal2"><section class="${t.okMine ? 'ok' : ''}"><h3>You give</h3>${this.goods(t.mine)}<p class="num muted">Value ${fmt(a)}</p>${t.okMine ? '<em>You said yes</em>' : ''}</section><section class="${t.okTheirs ? 'ok' : ''}"><h3>You get</h3>${this.goods(t.theirs)}<p class="num muted">Value ${fmt(b)}</p>${t.okTheirs ? `<em>${esc(t.name)} said yes</em>` : ''}</section></div>${this.scale(a, b, t.name)}<div class="row"><button class="btn mint" data-a="ok" ${wait || !some || t.okMine ? 'disabled' : ''}>${t.okMine ? `Waiting for ${esc(t.name)}` : wait ? 'Have a look first' : 'Yes, trade'}</button><button class="btn ghost" data-a="stop">Stop</button></div><h3>Your things</h3>${this.picker(o, true)}</div>`, { ...this.pickActs(o, send), ok: () => this.ask('tradeOk', t.id, t.ver), stop: () => this.g.act('tradeCancel', t.id) }, { cls: 'large trade', closable: false });
+    const gone = Object.keys(t.mine.shares).filter((id) => losesBoss(this.g.city.shops[id], this.g.id, t.mine.shares[id], t.with));
+    this.show(`<header><div><h2>Trading with ${esc(t.name)}</h2><p>If anything changes, both of you have to say yes again.</p></div></header><div class="stack"><div class="deal2"><section class="${t.okMine ? 'ok' : ''}"><h3>You give</h3>${this.goods(t.mine)}<p class="num muted">Value ${fmt(a)}</p>${t.okMine ? '<em>You said yes</em>' : ''}</section><section class="${t.okTheirs ? 'ok' : ''}"><h3>You get</h3>${this.goods(t.theirs)}<p class="num muted">Value ${fmt(b)}</p>${t.okTheirs ? `<em>${esc(t.name)} said yes</em>` : ''}</section></div>${this.scale(a, b, t.name)}${gone.length ? `<p class="talk bad">Careful: after this trade you are not the boss of ${gone.map((id) => esc(this.shopName(id))).join(' and ')} any more.</p>` : ''}<div class="row"><button class="btn mint" data-a="ok" ${wait || !some || t.okMine ? 'disabled' : ''}>${t.okMine ? `Waiting for ${esc(t.name)}` : wait ? 'Have a look first' : 'Yes, trade'}</button><button class="btn ghost" data-a="stop">Stop</button></div><h3>Your things</h3>${this.picker(o, true)}</div>`, { ...this.pickActs(o, send), ok: () => this.ask('tradeOk', t.id, t.ver), stop: () => this.g.act('tradeCancel', t.id) }, { cls: 'large trade', closable: false });
   }
 
   // ---- talking ----
