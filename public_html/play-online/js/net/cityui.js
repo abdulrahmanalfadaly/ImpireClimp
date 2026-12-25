@@ -15,6 +15,7 @@ import { companyPages } from './company.js';
 import { SHIRTS, SKINS, HAIRS } from '../models.js';
 import { muralUrl } from '../murals.js';
 import { BIZ, BIZ_ORDER, SHARES, SAVINGS_CAP, SHOW_MAX, itemName, itemThumb, itemNote, nameOf, started, sharePrice, workBrings, emptyOffer, petKind, offerCount, offerValue, thingValue, styleValue, furValue, rideValue, balance, PET_STAGES, NEW_LEVEL, petStage, petValue, DESKS } from './rules.js';
+import { SHOW } from '../show-rules.js';
 
 Object.assign(I, {
   admin: '<path d="M12 3l7.500 2.800v5.400c0 4.500-3 8-7.500 9.800-4.500-1.800-7.500-5.300-7.500-9.800V5.800z"/><path d="M8.800 12l2.300 2.300 4.200-4.500"/>',
@@ -25,11 +26,11 @@ const cleanAmount = (t) => { const v = t.replace(/[٠-٩]/g, (d) => d.charCodeAt
 // The phone, in four small groups. Whatever is not listed here is reached from another page.
 const GROUPS = [['Play', ['today', 'play', 'jobs', 'map']], ['Friends', ['people', 'gifts', 'crew', 'boards']], ['Your things', ['homes', 'pets', 'album', 'perks']], ['Money and more', ['money', 'shops', 'settings', 'admin']]];
 const APPS = { people: ['People', 'people', '#2e7bff'], gifts: ['Presents', 'gift', '#e0559b'], pets: ['Pets', 'paw', '#c9731f'], boards: ['Leaders', 'trophy', '#ffc83d'], shops: ['Companies', 'slice', '#12a871'], jobs: ['Jobs', 'job', '#ff8a4c'], map: ['Map', 'map', '#22c58b'], perks: ['Perks', 'perk', '#8b5cf6'], money: ['Money', 'chart', '#2e7bff'], album: ['Album', 'book', '#1f9e8f'], moves: ['Money moves', 'bulb', '#f0a500'], settings: ['Settings', 'gear', '#5a678c'], admin: ['Admin', 'admin', '#ff5d47'] };
-// What working at each company is like. The studio brings its own words, see jobs-show.js.
+// What working at each company is like.
 const DESK_WORK = {
   coffee: { skill: 'Look after people', how: ['Tap what the customer wants, then tap the customer.', 'Watch the bars. People leave when theirs runs out.', 'Serve several in a row without a mistake for bigger tips.'] },
   bikes: { skill: 'Careful hands', how: ['A customer brings a bike that needs care.', 'Clean it, screw it together and paint it, just like in your garage.', 'Good work earns more, and it goes back to its owner.'] },
-  studio: { skill: 'Good timing', how: ['The show is live, and the whole city can hear it.', 'Do what the show needs at the right moment.', 'The better the show, the more it earns.'] },
+  studio: { skill: 'Keep the beat', how: SHOW.how },
 }; DESK_WORK.arcade = DESK_WORK.coffee;
 const ago = (at) => { const m = Math.round((Date.now() - at) / 6e4); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? plural(Math.round(m / 60), 'hour') + ' ago' : plural(Math.round(m / 1440), 'day') + ' ago'; };
 
@@ -138,7 +139,7 @@ export class CityUI extends GameUI {
   // ---- jobs ----
   jobInfo(id) {
     const d = BIZ[id]; if (!d) return { ...JOBS[id], img: `place-${JOBS[id].place}` }; const w = DESK_WORK[id]; const sh = this.g.city.shops[id];
-    return { name: RUSH[id]?.name || (id === 'bikes' ? 'Fix a bike' : 'Run the show'), how: w.how, pitch: `Work at ${esc(this.shopName(id))} for a while.${this.g.isBoss(id) ? '' : ` ${sh.boss ? esc(this.name(sh.boss)) : 'The boss'} pays your wage.`}`, img: `place-${id}-${sh.level}`, skill: w.skill };
+    return { name: RUSH[id]?.name || (id === 'bikes' ? 'Fix a bike' : SHOW.name), how: w.how, pitch: `Work at ${esc(this.shopName(id))} for a while.${this.g.isBoss(id) ? '' : ` ${sh.boss ? esc(this.name(sh.boss)) : 'The boss'} pays your wage.`}`, img: `place-${id}-${sh.level}`, skill: w.skill };
   }
   job(id) {
     const g = this.g; const j = this.jobInfo(id); const s = g.s; const head = `<header>${this.img(j.img)}<div><h2>${j.name}</h2><p>${j.pitch}</p></div></header>`; if (!BIZ[id] && !g.jobOpen(id)) return this.show(`${head}<div class="stack"><p class="talk">They only take people with a bit of experience. ${j.unlock} and this job is yours.</p><button class="btn gold wide" data-a="close">Got it</button></div>`);

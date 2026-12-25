@@ -22,6 +22,7 @@ import { playerSteps, bustSteps } from './people.js';
 import { setDetail, jointed } from './loft.js';
 import { Kit, free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
+import { ShowJob } from './jobs-show.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Home } from './home.js';
 import { Tour } from './net/tour.js';
@@ -132,7 +133,7 @@ async function boot() {
 
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
   let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
-  const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob }[k](ctx)); };
+  const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob, studio: ShowJob }[k](ctx)); };
   const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
   function play(id, practice) {
