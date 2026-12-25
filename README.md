@@ -69,6 +69,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `public_html/play-online/js/net/values.js`: what everything is normally worth in a trade. Changes made on the dashboard are saved in the city and win over this file.
 - `public_html/play-online/js/net/rules.js`: the rules that the game and the server share, such as wages, tips and how pets grow
 - `public_html/play-online/js/net/`: the rest of the code for playing together
+- `server/fresh.js`: tells open pages when the game's files changed, so they load the new version by themselves
 - `server/start.js`: starts the server, and starts it again for an update
 - `server/window.js` and `server/window/`: the server window and its page
 - `server/city.js`: the city itself. The server decides everything, so nobody can cheat from their browser.

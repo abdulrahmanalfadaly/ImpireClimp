@@ -17,6 +17,7 @@ import { City } from './city.js';
 import { accept } from './ws.js';
 import { Dashboard, atHome } from './dashboard.js';
 import { roleOf } from './control.js';
+import { Fresh } from './fresh.js';
 import { saneText } from '../public_html/play-online/js/net/rules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,7 +59,9 @@ const restart = {
   plan(secs, words) { clearTimeout(plan?.timer); const ms = peers.size && secs ? secs * 1000 : 400; plan = { at: Date.now() + ms, words: saneText(words, 80), timer: setTimeout(() => bye('update'), ms) }; tellPlan(); return peers.size; },
   cancel() { if (!plan) return false; clearTimeout(plan.timer); plan = null; tellPlan(); return true; },
 };
-const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () => save(), swap, restart, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
+// Open pages hear about new files of the game, and load them by themselves.
+const fresh = await new Fresh({ web: WEB, main: fileURLToPath(import.meta.url), tell: (build) => { const text = JSON.stringify({ t: 'fresh', build }); for (const p of peers.values()) p.send(text); } }).start();
+const dash = new Dashboard({ build: () => `${RUN} ${fresh.build}`, dir: DATA, port: PORT, city: () => city, save: () => save(), swap, restart, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
 // restart.js asks for the same thing with a file, so only somebody on this computer can. One that was left lying around is thrown away.
 const ASK = path.join(here, `.restart-${PORT}`); if (starter) { fs.rmSync(ASK, { force: true }); setInterval(() => {
   let ask; try { ask = JSON.parse(fs.readFileSync(ASK, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return; } try { fs.rmSync(ASK, { force: true }); } catch { return; }
@@ -75,7 +78,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return stop(405, 'No');
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return stop(400, 'Bad address'); }
   // The game asks this to find out whether it is on the same computer as the city.
-  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT, run: RUN, how: process.env.CITY_UPDATE || null })); }
+  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT, run: RUN, build: fresh.build, how: process.env.CITY_UPDATE || null })); }
   if (p === '/dashboard/') { res.writeHead(302, { Location: '/dashboard' }); return res.end(); } if (p === '/dashboard') p = '/dashboard.html'; if (p.endsWith('/')) p += 'index.html';
   const file = path.resolve(WEB, `.${p}`); const type = TYPES[path.extname(file)];
   if (!file.startsWith(WEB + path.sep) || !type || p.includes('\0') || /(^|\/)\./.test(p)) return stop(404, 'Not found');
@@ -109,7 +112,7 @@ server.on('upgrade', (req, socket) => {
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', run: RUN, restart: coming(), id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      reply({ t: 'welcome', run: RUN, build: fresh.build, restart: coming(), id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
       city.push(me); if (city.rules.hello) send(me.id, { t: 'fx', type: 'notice', data: { title: `Welcome to ${city.name}`, text: city.rules.hello } }); return;
     }
     if (!me || peers.get(me.id) !== peer) return;

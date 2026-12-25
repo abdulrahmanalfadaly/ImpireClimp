@@ -27,7 +27,7 @@ export function atHome(req) {
 const BODY_MAX = 200000;
 export class Dashboard {
   // city() gives the city that is running. The other functions save it, swap it for a copy, restart it and close it.
-  constructor({ dir, port, city, save, swap, restart, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, restart, close, link, now, signed: path.join(dir, 'signed-in.json'), sessions: new Map(), wrong: new Map() });
+  constructor({ dir, port, build = () => null, city, save, swap, restart, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, build, city, save, swap, restart, close, link, now, signed: path.join(dir, 'signed-in.json'), sessions: new Map(), wrong: new Map() });
     try { for (const [k, x] of Object.entries(JSON.parse(fs.readFileSync(this.signed, 'utf8')))) if (x.until > now()) this.sessions.set(k, x); } catch { /* nobody is signed in yet */ }
   }
   // Read every time, so a reset works while the city is running.
@@ -87,7 +87,7 @@ export class Dashboard {
   }
   note(by, text) { const c = this.city(); c.note({ kind: 'control', by: by.id, who: by.name, text }); c.dirty = true; }
   // The accounts page also shows who has a dashboard password, and the settings page shows the copies.
-  more(r, by, d) { if (r.page === 'accounts') for (const p of r.list) p.dash = has(d.logins, p.id) ? 'yes' : d.codes.some((q) => q.id === p.id && q.until > this.now()) ? 'code' : null; if (r.page === 'city') r.link = this.link(); if (r.page === 'settings') { r.copies = this.list(); r.owner = d.owner.name; r.restart = this.restart.view(); } return r; }
+  more(r, by, d) { r.build = this.build(); if (r.page === 'accounts') for (const p of r.list) p.dash = has(d.logins, p.id) ? 'yes' : d.codes.some((q) => q.id === p.id && q.until > this.now()) ? 'code' : null; if (r.page === 'city') r.link = this.link(); if (r.page === 'settings') { r.copies = this.list(); r.owner = d.owner.name; r.restart = this.restart.view(); } return r; }
 
   // ---- copies of the city, made only when the owner asks ----
   list() { try { return fs.readdirSync(this.copies).filter((f) => /^city [\w .-]+\.json$/.test(f)).sort().reverse().map((f) => ({ id: f, at: fs.statSync(path.join(this.copies, f)).mtimeMs })); } catch { return []; } }

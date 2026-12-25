@@ -14,6 +14,7 @@ export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.char
 const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 const names = (o) => Object.keys(o).map((k) => [k, o[k].name]);
 const TIMES = [[10, '10 minutes'], [60, '1 hour'], [1440, '1 day'], [10080, '1 week'], [43200, '30 days']];
+const AGAIN = 'empire-climb-dash'; // the page to open after this one loaded itself again
 const WARN = [[60, '1 minute before'], [30, '30 seconds before'], [300, '5 minutes before'], [600, '10 minutes before'], [0, 'No warning']];
 const UPDATED = { new: 'The last restart brought a new version.', same: 'The last restart found nothing newer.', failed: 'The last restart could not get the newest version, so the city still has the one before. The window of the city says why.', back: 'The newest version did not start, so the city went back to the one before.' };
 const KINDS = [['cash', 'Money'], ['item', 'A garage thing'], ['pet', 'A pet or an egg'], ['style', 'An outfit'], ['ride', 'A ride'], ['fur', 'Furniture'], ['tickets', 'Fun Park tickets'], ['maps', 'Treasure maps'], ['title', 'A title']];
@@ -36,7 +37,7 @@ export class Panel {
     this.main = root.querySelector('main'); this.tell = root.querySelector('.say'); this.askBox = root.querySelector('.ask');
     this.on('click', (e) => this.click(e)); this.on('input', (e) => this.typed(e)); this.on('change', (e) => this.picked(e)); this.on('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.closest('[data-form]')?.querySelector('[data-do],[data-srv],[data-local]')?.click(); if (e.key === 'Escape' && !this.askBox.hidden) this.askDone(false); else if (e.key === 'Escape') return; e.stopPropagation(); });
     this.main.addEventListener('toggle', (e) => { const k = e.target.dataset?.k; if (k) this.opened[e.target.open ? 'add' : 'delete'](k); }, true);
-    this.timer = setInterval(() => { if (!root.isConnected) this.stop(); else if (!document.hidden && !this.busy && this.askBox.hidden && !this.main.contains(document.activeElement?.closest('input,select,textarea'))) this.load(true); }, 4000); this.go('city');
+    this.timer = setInterval(() => { if (!root.isConnected) this.stop(); else if (!document.hidden && !this.busy && this.askBox.hidden && !this.main.contains(document.activeElement?.closest('input,select,textarea'))) this.load(true); }, 4000); let page; try { page = this.by.dash && sessionStorage.getItem(AGAIN); sessionStorage.removeItem(AGAIN); } catch { /* then it starts at the first page */ } this.go(this.pages.includes(page) ? page : 'city');
   }
   stop() { clearInterval(this.timer); clearInterval(this.countT); }
   can(p) { return this.by.owner || this.by.can.includes(p); }
@@ -46,7 +47,9 @@ export class Panel {
   async load(quiet) {
     const n = ++this.n; const r = await this.call('view', this.who ? ['person', this.who] : [this.page]); if (n !== this.n) return; if (r.need) { this.stop(); this.onEnd?.(); return; }
     if (r.restart) this.run = r.restart.run; if (!r.err) this.count(r.restart?.plan);
-    if (r.err) { if (this.who && !quiet) { this.go('players'); this.note(r.err, true); } else if (!this.data) this.main.innerHTML = `<p class="m">${esc(r.err)}</p>`; return; } this.data = r; this.draw();
+    if (r.err) { if (this.who && !quiet) { this.go('players'); this.note(r.err, true); } else if (!this.data) this.main.innerHTML = `<p class="m">${esc(r.err)}</p>`; return; }
+    // The city or its files are newer than this page. What you typed is not thrown away for that.
+    if (r.build && this.build && r.build !== this.build && !Object.keys(this.vals).length) { this.reload(); return; } this.build ||= r.build; this.data = r; this.draw();
   }
   draw() {
     const d = this.data; if (!d) return; const { on, city, day } = d.head; this.root.querySelector('.here').textContent = `${on === 1 ? '1 person is' : on ? `${on} people are` : 'Nobody is'} playing in ${city}. Day ${day}.`;
@@ -151,7 +154,9 @@ export class Panel {
     return card('Update and restart', `${this.form(this.pick('rsecs', 'Warn players', WARN), this.field('rwords', 'Your own words, if you like', { max: 80, ph: 'New: a bigger harbor!' }))}<div class="r">${this.btn('Update and restart', 'restart', [['$rsecs', '$rwords']], { srv: true, cls: 'gold' })}</div>${UPDATED[r.how] ? `<p class="m">${UPDATED[r.how]}</p>` : ''}`, 'Players see a countdown, wait a moment and go back in by themselves. The city gets the newest version from GitHub while it is closed.');
   }
   count(plan) { clearInterval(this.countT); if (!plan) return; const till = performance.now() + plan.in; const tick = () => { const ms = till - performance.now(); const s = this.main.querySelector('.count span'); if (s) s.textContent = timeLeft(ms); if (ms <= 0) this.waitForIt(); }; tick(); this.countT = setInterval(tick, 250); }
-  async waitForIt() { if (this.waiting) return; this.waiting = true; this.stop(); this.root.innerHTML = '<div class="door"><section class="box"><h2>Updating the city</h2><p>This page opens again by itself when the city is back.</p></section></div>'; await backAgain(this.run); location.reload(); }
+  async waitForIt() { if (this.waiting) return; this.waiting = true; this.stop(); this.root.innerHTML = '<div class="door"><section class="box"><h2>Updating the city</h2><p>This page opens again by itself when the city is back.</p></section></div>'; await backAgain(this.run); this.reload(); }
+  // Brings the newest dashboard, and opens the page you were on.
+  reload() { this.stop(); try { sessionStorage.setItem(AGAIN, this.page); } catch { /* then it starts at the first page */ } location.reload(); }
   settings(d) {
     const doors = ['join', 'closed', 'chat']; const part = (l) => this.rules(Object.fromEntries(l.map((k) => [k, d.rules[k]])));
     return this.restartCard(d.restart) + card('Doors', part(doors) + this.form(this.field('max', 'Most people in this city', { type: 'number', value: d.max, min: 1 }), this.btn('Save', 'most', ['$max'])))

@@ -145,18 +145,22 @@ async function boot() {
     thinOut(); ui.refresh();
   };
   const setCity = (city) => { me.setCity(city); areas.city(); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
-  const restart = new Restart(sound); net.on('restart', (m) => restart.set(m.plan)); net.on('away', (m) => { areas.drop(); restart.away(m.why); });
+  const restart = new Restart(sound, {
+    place: () => { const p = world.player?.root.position; return p && { x: p.x, z: p.z, face: world.player.face, yaw: world.yaw, pitch: world.pitch, dist: world.dist }; },
+    free: () => { if (!playing || net.state !== 'on' || ui.open || ui.talking || ui.sayBox.value || ui.deal || ui.trading || scene || fix.active || busy || live.racing || areas.busy() || areas.blocked() || holding || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return null; const m = moves(); return m.x || m.y || world.player.target ? 'walking' : 'still'; },
+  }); net.on('fresh', (m) => restart.fresh(m.build));
+  net.on('restart', (m) => restart.set(m.plan)); net.on('away', (m) => { areas.drop(); restart.away(m.why); });
   net.on('welcome', (m) => {
-    if (playing && m.run !== restart.run) { restart.reload(); return; } restart.run = m.run; if (m.restart || !$('#restart').hidden) restart.set(m.restart); // a city that was started again may be a newer version
+    if (playing && m.run !== restart.run) { restart.reload(); return; } restart.run = m.run; restart.fresh(m.build); if (m.restart || !$('#restart').hidden) restart.set(m.restart); // a city that was started again may be a newer version
     const again = playing; joining = false; me.id = m.id; me.role = m.role || null; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
-  let pending = null; let wait = null;
+  let pending = null; let wait = null; let back = local.get().key ? cameBack() : null;
   net.on('me', (m) => {
     const old = me.s; me.apply(m.s, m.gifts, m.shifts); if (wait) { const w = wait; const p = pending; wait = pending = null; begin(w, p); return; }
     if (world.player) { if (old.ride !== me.s.ride) world.setRide(); world.setPet(); dress(); } ui.refresh();
   });
   function begin(how, m) {
-    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (m.isNew || m.back) ui.welcome(m); } else dress();
+    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back) ui.toast('up', '', `Your shops made ${fmt(m.back.amount)} meanwhile.`); back = null; } else dress();
     world.refresh(); setPeople(m.people); others.at(m.at); ui.clockKey = null; ui.hud();
   }
   net.on('nope', (m) => { joining = false; if (m.need === 'out') { if (playing) { location.reload(); return; } title(m.err); return; } if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
@@ -244,7 +248,7 @@ async function boot() {
   let ct = 0; world.cine = (dt) => { ct += dt; const x = Math.sin(ct * 0.09) * 26; world.focus.set(x, 5, -14); world.camera.position.set(x + 15, 13, 33); world.camera.lookAt(world.focus); };
   me.s.minute = 17.6 * 60; resize();
   const urlCode = (new URLSearchParams(location.search).get('city') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); let known = local.get().key ? local.get().name || 'you' : null;
-  const title = (err) => ui.enter({ code: urlCode, known, err, join: (o) => { if (joining) return; joining = true; sound.wake(); net.join(o || { key: local.get().key }); } }); const back = cameBack() && known;
+  const title = (err) => ui.enter({ code: urlCode, known, err, join: (o) => { if (joining) return; joining = true; sound.wake(); net.join(o || { key: local.get().key }); } }); 
   const shown = () => { const b = $('#boot'); if (!b || b.classList.contains('off')) return; b.classList.add('off'); setTimeout(() => b.remove(), 500); };
   // After an update you go straight back in, without the title screen in between.
   title(); if (back) { net.on('me', shown); for (const k of ['nope', 'offline']) net.on(k, shown); joining = true; net.join({ key: local.get().key }); } else shown();
