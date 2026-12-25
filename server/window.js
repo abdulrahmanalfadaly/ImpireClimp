@@ -69,7 +69,7 @@ function open(update) {
   });
   function end(code) {
     if (child !== p) return; child = null; city = null; ran = null; go('closed'); if (!wanted || code === 0) { wanted = false; note('The city is closed. Everything is saved.', 'did'); renew(); return; }
-    problem = bad.trim().split(/\r?\n/).slice(-12).join('\n') || 'It did not say why.'; note('The city stopped by itself, because something went wrong.', 'bad'); wanted = false; const t = Date.now(); while (falls[0] < t - 6e5) falls.shift(); falls.push(t);
+    problem = bad.trim().split(/\r?\n/).filter((l) => !/^\s+at /.test(l)).slice(-12).join('\n') || 'It did not say why.'; note('The city stopped by itself, because something went wrong.', 'bad'); wanted = false; const t = Date.now(); while (falls[0] < t - 6e5) falls.shift(); falls.push(t);
     // Only a city that was really open is opened again, and not over and over.
     if (set.again && t - at > 20000 && falls.length < 4) { note('Opening it again.', 'did'); const why = problem; setTimeout(() => { if (!child && phase === 'closed') { open(); problem = why; } }, 1500); }
   }
