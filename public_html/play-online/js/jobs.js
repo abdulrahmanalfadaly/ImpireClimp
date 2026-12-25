@@ -174,15 +174,31 @@ export function makeIngredient(id) {
   if (id === 'topbun') { k.ball(0.5, '#e0a050', 0, -0.1, 0, { s: [1, 0.62, 1] }); for (let i = 0; i < 9; i++) k.ball(0.04, '#fff3d6', Math.cos(i * 2.4) * 0.28, 0.16, Math.sin(i * 2.4) * 0.28, { s: [1.3, 0.7, 1] }); }
   return k.build();
 }
-export class RushJob extends Job {
+// Making orders: a tray of things to tap, and what is on the counter. The counter rush and the food trucks both work like this.
+export class Counter extends Job {
+  tray(food) { this.set = RUSH[food]; this.all = [...this.set.base, ...this.set.extras]; return `<div class="job-tray ings">${this.all.map((g, i) => `<button class="ing" data-j="add" data-v="${g}"><img src="${this.thumbs[`ing-${g}`]}" alt=""><span>${INGREDIENTS[g][0]}</span><kbd>${i + 1}</kbd></button>`).join('')}<button class="ing bin" data-j="bin"><b>Start over</b></button></div>`; }
+  on_add(v) { if (this.over || this.ready > 0) return; if (this.cup.includes(v)) { this.snd.play('no'); return; } if (this.set.base.includes(v)) this.cup = this.cup.filter((g) => !this.set.base.includes(g)); this.cup.push(v); this.snd.tone(420 + this.cup.length * 90, 0, 0.1, { v: 0.22 }); this.drawCup(); this.mark(); }
+  on_bin() { if (!this.cup.length) return; this.cup = []; this.snd.play('spend'); this.drawCup(); this.mark(); }
+  matches(s) { return s && s.want.length === this.cup.length && s.want.every((g) => this.cup.includes(g)); }
+  mark() { this.el.querySelectorAll('.order').forEach((b, i) => b.classList.toggle('match', !!this.matches(this.slots[i]))); this.el.querySelectorAll('.ing[data-v]').forEach((b) => b.classList.toggle('on', this.cup.includes(b.dataset.v))); }
+  // What is on the counter so far.
+  onCounter() {
+    const g = new THREE.Group(); const k = new Kit(); const base = this.cup.find((x) => this.set.base.includes(x)); const plate = this.set.holder === 'plate'; let y = 0.1;
+    if (plate) { k.cyl(0.8, 0.6, 0.08, '#ffffff', 0, 0, 0, { seg: 28 }); k.cyl(0.52, 0.48, 0.2, '#e0a050', 0, 0.08, 0, { seg: 24 }); y = 0.36; } else if (this.set.holder === 'mug') { k.cyl(0.5, 0.4, 0.78, '#ffffff', 0, 0, 0, { seg: 24 }); k.torus(0.24, 0.07, '#ffffff', 0.55, 0.4, 0); if (base) k.cyl(0.46, 0.46, 0.03, INGREDIENTS[base][1], 0, 0.77, 0, { seg: 24 }); y = 0.86; } else { if (base) k.cyl(0.42, 0.34, 0.8, INGREDIENTS[base][1], 0, 0.06, 0, { seg: 24 }); y = 0.92; }
+    g.add(k.build()); if (this.set.holder === 'glass') { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 1.05, 24, 1, true), this.glass ||= new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.38, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false })); m.position.y = 0.53; g.add(m); }
+    const order = plate ? ['patty', 'chicken', 'veggie', 'cheese', 'tomato', 'lettuce', 'topbun'] : this.all; let n = 0; for (const id of order.filter((x) => this.cup.includes(x) && (plate || x !== base))) { const o = makeIngredient(id); if (plate) { o.position.y = y + (id === 'topbun' ? 0.14 : 0); y += { topbun: 0, cheese: 0.1, tomato: 0.12, lettuce: 0.14 }[id] ?? 0.2; } else { o.scale.setScalar(id === 'straw' ? 0.8 : 0.48); const a = n * 2.1 + 0.6; o.position.set(Math.cos(a) * 0.17, y + (id === 'straw' ? 0.16 : 0.08), Math.sin(a) * 0.15); if (id === 'straw') o.rotation.z = -0.2; n++; } g.add(o); }
+    return g;
+  }
+}
+export class RushJob extends Counter {
   constructor(ctx) {
     super(ctx, 'rush'); this.kind = 'rush'; this.scene = stage('#ffd9a8', { from: [4, 8, 9] }); this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60); this.bits = new Bits(this.scene, 120);
     const k = new Kit(); k.box(30, 0.5, 14, '#e8d3b4', 0, -0.5, -4); k.box(30, 12, 0.4, '#6cc5e8', 0, -0.5, -8); for (let i = 0; i < 9; i++) { k.box(3, 3 + (i % 3) * 1.5, 1, ['#f0a07c', '#ffd16b', '#9fd4b8'][i % 3], -14 + i * 3.4, 0, -7); for (let j = 0; j < 2; j++) k.box(0.7, 0.8, 0.1, '#fff6d8', -14.6 + i * 3.4 + j * 1.3, 1.4, -6.45); } k.box(12, 1.15, 1.7, '#ffffff', 0, 0, 1.5, { round: 0.08 }); k.box(12.4, 0.16, 2, '#c98a4e', 0, 1.15, 1.5, { round: 0.05 }); this.scene.add(k.build()); this.front = new THREE.Group(); this.scene.add(this.front);
   }
   start(shop, done) {
-    this.id = shop; this.set = RUSH[shop]; this.clean(); const all = [...this.set.base, ...this.set.extras];
-    this.begin(done, `<div class="orders">${[0, 1, 2].map((i) => `<button class="order" data-j="serve" data-v="${i}" hidden></button>`).join('')}</div><div class="job-tray ings">${all.map((g, i) => `<button class="ing" data-j="add" data-v="${g}"><img src="${this.thumbs[`ing-${g}`]}" alt=""><span>${INGREDIENTS[g][0]}</span><kbd>${i + 1}</kbd></button>`).join('')}<button class="ing bin" data-j="bin"><b>Start over</b></button></div>`);
-    this.all = all; this.time = 62; this.slots = [null, null, null]; this.cup = []; this.served = 0; this.combo = 0; this.happy = 0; this.tips = 0; this.next = 0.2; this.lost = 0; this.drawCup();
+    this.id = shop; this.clean(); const tray = this.tray(shop);
+    this.begin(done, `<div class="orders">${[0, 1, 2].map((i) => `<button class="order" data-j="serve" data-v="${i}" hidden></button>`).join('')}</div>${tray}`);
+    this.time = 62; this.slots = [null, null, null]; this.cup = []; this.served = 0; this.combo = 0; this.happy = 0; this.tips = 0; this.next = 0.2; this.lost = 0; this.drawCup();
     const k = new Kit(); k.box(12.05, 0.5, 1.74, { lemon: GOLD, coffee: '#1f9e8f', arcade: '#5a35c9' }[shop], 0, 0.35, 1.5); this.front.add(k.build()); this.say('Tap what they want, then tap the customer', 'Quick and right earns bigger tips.');
   }
   clean() { [...this.front.children].forEach(free); (this.slots || []).forEach((s) => s && free(s.m)); this.slots = [null, null, null]; if (this.cupObj) free(this.cupObj); this.cupObj = null; }
@@ -191,10 +207,6 @@ export class RushJob extends Job {
     this.slots[i] = { m, look, want: [pick(this.set.base), ...ex], left: pat, max: pat, at: 0 }; const b = this.el.querySelectorAll('.order')[i]; b.hidden = false; b.innerHTML = `<span class="wants">${this.slots[i].want.map((g) => `<img src="${this.thumbs[`ing-${g}`]}" alt="${INGREDIENTS[g][0]}">`).join('')}</span><i class="pat"><u></u></i>`; this.snd.play('message');
   }
   key(e, on) { if (!on || e.repeat) return; const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= this.all.length) this.on_add(this.all[n - 1]); const s = ['KeyA', 'KeyS', 'KeyD'].indexOf(e.code); if (s >= 0) this.on_serve(s); if (e.code === 'Backspace') this.on_bin(); }
-  on_add(v) { if (this.over || this.ready > 0) return; if (this.cup.includes(v)) { this.snd.play('no'); return; } if (this.set.base.includes(v)) this.cup = this.cup.filter((g) => !this.set.base.includes(g)); this.cup.push(v); this.snd.tone(420 + this.cup.length * 90, 0, 0.1, { v: 0.22 }); this.drawCup(); this.mark(); }
-  on_bin() { if (!this.cup.length) return; this.cup = []; this.snd.play('spend'); this.drawCup(); this.mark(); }
-  matches(s) { return s && s.want.length === this.cup.length && s.want.every((g) => this.cup.includes(g)); }
-  mark() { this.el.querySelectorAll('.order').forEach((b, i) => b.classList.toggle('match', !!this.matches(this.slots[i]))); this.el.querySelectorAll('.ing[data-v]').forEach((b) => b.classList.toggle('on', this.cup.includes(b.dataset.v))); }
   on_serve(v) {
     const i = +v; const s = this.slots[i]; if (!s || s.bye || this.over || this.ready > 0) return; const [x, y] = this.screen(V((i - 1) * this.gap(), 2.6, 0));
     if (!this.matches(s)) { this.snd.play('bad'); s.left -= 2.5; s.no = 0.5; this.combo = 0; this.pop('Not that one', x, y, 'bad'); return; }
@@ -202,13 +214,7 @@ export class RushJob extends Job {
   }
   gap() { return innerWidth < innerHeight * 0.8 ? 1.75 : 2.6; }
   leave(i, ok) { const s = this.slots[i]; s.bye = 0.7; s.ok = ok; this.el.querySelectorAll('.order')[i].hidden = true; }
-  drawCup() {
-    if (this.cupObj) free(this.cupObj); const g = new THREE.Group(); const k = new Kit(); const base = this.cup.find((x) => this.set.base.includes(x)); const plate = this.set.holder === 'plate'; let y = 0.1;
-    if (plate) { k.cyl(0.8, 0.6, 0.08, '#ffffff', 0, 0, 0, { seg: 28 }); k.cyl(0.52, 0.48, 0.2, '#e0a050', 0, 0.08, 0, { seg: 24 }); y = 0.36; } else if (this.set.holder === 'mug') { k.cyl(0.5, 0.4, 0.78, '#ffffff', 0, 0, 0, { seg: 24 }); k.torus(0.24, 0.07, '#ffffff', 0.55, 0.4, 0); if (base) k.cyl(0.46, 0.46, 0.03, INGREDIENTS[base][1], 0, 0.77, 0, { seg: 24 }); y = 0.86; } else { if (base) k.cyl(0.42, 0.34, 0.8, INGREDIENTS[base][1], 0, 0.06, 0, { seg: 24 }); y = 0.92; }
-    g.add(k.build()); if (this.set.holder === 'glass') { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 1.05, 24, 1, true), this.glass ||= new THREE.MeshStandardMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.38, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false })); m.position.y = 0.53; g.add(m); }
-    const order = plate ? ['patty', 'chicken', 'veggie', 'cheese', 'tomato', 'lettuce', 'topbun'] : this.all; let n = 0; for (const id of order.filter((x) => this.cup.includes(x) && (plate || x !== base))) { const o = makeIngredient(id); if (plate) { o.position.y = y + (id === 'topbun' ? 0.14 : 0); y += { topbun: 0, cheese: 0.1, tomato: 0.12, lettuce: 0.14 }[id] ?? 0.2; } else { o.scale.setScalar(id === 'straw' ? 0.8 : 0.48); const a = n * 2.1 + 0.6; o.position.set(Math.cos(a) * 0.17, y + (id === 'straw' ? 0.16 : 0.08), Math.sin(a) * 0.15); if (id === 'straw') o.rotation.z = -0.2; n++; } g.add(o); }
-    g.position.set(0, 1.31, 1.75); g.scale.setScalar(1.25); this.cupObj = g; this.scene.add(g); this.bump = 1;
-  }
+  drawCup() { if (this.cupObj) free(this.cupObj); this.cupObj = this.onCounter(); this.cupObj.position.set(0, 1.31, 1.75); this.cupObj.scale.setScalar(1.25); this.scene.add(this.cupObj); this.bump = 1; }
   update(dt) {
     const c = this.camera; c.aspect = innerWidth / innerHeight; const tall = c.aspect < 0.8; c.fov = tall ? 54 : 38; c.position.set(0, 4.1, tall ? 12 : 9.2); c.lookAt(0, tall ? 1.4 : 1.55, 0); c.updateProjectionMatrix(); const live = this.gate(dt);
     if (live) { this.time -= dt; this.next -= dt; const freeAt = this.slots.findIndex((s) => !s); if (this.next <= 0 && freeAt >= 0 && this.time > 4) { this.arrive(freeAt); this.next = Math.max(0.9, 3.4 - (62 - this.time) * 0.045); } if (this.served === 1) this.say(''); if (this.time <= 0) this.finish('Closing time', `You served ${this.served}`); }

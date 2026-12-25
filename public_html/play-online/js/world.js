@@ -294,9 +294,9 @@ export class World {
   pace() { if (this.foot) return this.foot / 6.6; if (typeof this.loan === 'string') return RIDES[this.loan].speed * (this.boostT > 0 ? 1.5 : 1); const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
   setRide() {
     const p = this.player; const id = this.foot ? null : typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
-    if (!p || p.rideId === id) return;
+    const paint = id === 'truck' ? this.g.s.truck : null; const key = paint ? `${paint.name}/${paint.color}/${paint.food}` : null; if (!p || (p.rideId === id && p.paint === key)) return;
     if (p.ride) free(p.ride);
-    p.rideId = id; p.ride = id ? makeRide(id) : null; putOn(p.person, id); if (p.ride) p.root.add(p.ride);
+    p.rideId = id; p.paint = key; p.ride = id ? makeRide(id, paint) : null; putOn(p.person, id); if (p.ride) p.root.add(p.ride);
   }
 
   // Rebuilds only the places whose look has changed.
@@ -410,24 +410,24 @@ export class World {
       if (d < (p.path.length ? 1 : 0.35)) { p.target = p.path.shift() || null; if (!p.target) dx = dz = 0; } else { const q = p.path.length ? 1 : Math.min(1, d / 1.2); dx = (dx / d) * q; dz = (dz / d) * q; }
     }
     const len = Math.hypot(dx, dz); if (len > 1) { dx /= len; dz /= len; }
-    const seat = p.rideId === 'car' || p.rideId === 'kart' || !!this.sitting; const acc = Math.min(1, dt * (seat && !p.target ? 4 : 11));
+    const seat = p.rideId === 'car' || p.rideId === 'kart' || p.rideId === 'truck' || !!this.sitting; const acc = Math.min(1, dt * (seat && !p.target ? 4 : 11));
     p.v.x += (dx * max - p.v.x) * acc; p.v.z += (dz * max - p.v.z) * acc;
     const bx = pos.x; const bz = pos.z;
-    pos.x += p.v.x * dt; pos.z += p.v.z * dt; this.collide(pos, p.rideId === 'car' ? 1.1 : seat ? 0.8 : 0.45);
+    pos.x += p.v.x * dt; pos.z += p.v.z * dt; this.collide(pos, p.rideId === 'truck' ? 1.6 : p.rideId === 'car' ? 1.1 : seat ? 0.8 : 0.45);
     const moved = Math.hypot(pos.x - bx, pos.z - bz) / Math.max(dt, 0.001);
     if (p.target && !frozen && moved < 0.4) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > 0.35) { p.target = p.path.shift() || null; p.stuck = 0; } } else p.stuck = 0;
     const speed = Math.hypot(p.v.x, p.v.z);
     if (speed > 0.4) { const want = Math.atan2(p.v.x, p.v.z); let d = want - p.face; while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; p.face += d * Math.min(1, dt * 12); }
     p.root.rotation.y = p.face; p.speed = speed;
     this.upDown(dt);
-    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : seat ? 'sit' : p.rideId ? 'ride' : 'walk'); if (p.jump.up && !seat && !p.rideId) poseJump(p.person, p.jump.vy);
+    posePerson(p.person, this.t, speed, p.work > 0 ? 'work' : this.standing ? 'walk' : seat ? 'sit' : p.rideId ? 'ride' : 'walk'); if (p.jump.up && !seat && !p.rideId) poseJump(p.person, p.jump.vy);
     p.work = Math.max(0, p.work - dt);
     this.dest.visible = !!p.target; if (p.target) this.dest.position.set(p.target.x, 0.2, p.target.z);
   }
 
   // ---- jumping ----
   // Not in a car or a boat, not while you hold on to something, and not while something else moves you.
-  jump() { const p = this.player; if (!p || this.fly || this.afloat || this.sitting || p.rideId === 'car' || p.rideId === 'kart' || p.work > 0) return; press(p.jump); }
+  jump() { const p = this.player; if (!p || this.fly || this.afloat || this.sitting || p.rideId === 'car' || p.rideId === 'kart' || p.rideId === 'truck' || p.work > 0) return; press(p.jump); }
   // In the city there is only the ground to land on. A game can put its own `stand(pos, y)` in here, with things in the air to stand on.
   upDown(dt) {
     const p = this.player; const pos = p.root.position; const j = p.jump; const ground = () => ({ y: this.groundY(pos.x, pos.z) }); j.y = pos.y;

@@ -40,16 +40,16 @@ function target(c, by, id) { const r = person(c, id); if (by.owner) return r; if
 const here = (c) => (c.on.size ? [...c.on.keys()] : stop('Nobody is playing right now.'));
 
 // ---- the rules of the city: what is switched off, who is muted, and which words are blocked ----
-const NEEDS = { say: 'chat', tradeAsk: 'trades', tradeAnswer: 'trades', tradeSet: 'trades', tradeOk: 'trades', gift: 'gifts', buyGift: 'gifts', loan: 'loans', loanYes: 'loans', list: 'market', buyListed: 'market', sellLot: 'market', bidLot: 'market', buyStock: 'stocks', sellStock: 'stocks', letBuy: 'renting', rentHouse: 'renting', send: 'sending', rob: 'robbery', crewMake: 'crews', crewJoin: 'crews', crewAsk: 'crews' };
-const SHUT = { chat: 'The chat is switched off right now.', trades: 'Trading is switched off right now.', gifts: 'Presents are switched off right now.', loans: 'Loans between friends are switched off right now.', market: 'The market is closed right now.', stocks: 'The bank is not taking investments right now.', renting: 'Renting is switched off right now.', crews: 'Crews are closed right now.', sending: 'Sending money by phone is switched off right now.', robbery: 'Robbery is switched off in this city.' };
+const NEEDS = { say: 'chat', tradeAsk: 'trades', tradeAnswer: 'trades', tradeSet: 'trades', tradeOk: 'trades', gift: 'gifts', buyGift: 'gifts', loan: 'loans', loanYes: 'loans', list: 'market', buyListed: 'market', sellLot: 'market', bidLot: 'market', buyStock: 'stocks', sellStock: 'stocks', letBuy: 'renting', rentHouse: 'renting', send: 'sending', rob: 'robbery', crewMake: 'crews', crewJoin: 'crews', crewAsk: 'crews', truckOpen: 'trucks', truckOrder: 'trucks' };
+const SHUT = { chat: 'The chat is switched off right now.', trades: 'Trading is switched off right now.', gifts: 'Presents are switched off right now.', loans: 'Loans between friends are switched off right now.', market: 'The market is closed right now.', stocks: 'The bank is not taking investments right now.', renting: 'Renting is switched off right now.', crews: 'Crews are closed right now.', sending: 'Sending money by phone is switched off right now.', robbery: 'Robbery is switched off in this city.', trucks: 'Food trucks are taking a break right now.' };
 // With a bag full of cash there is only one thing to do.
 const CARRY_OK = new Set(['say', 'emote', 'grab', 'gate', 'star', 'home', 'garden', 'control', 'panel', 'robStop', 'robSmoke', 'tradeCancel']);
-const WORDS = { say: 0, gift: 2, buyGift: 2, takeStand: 1, crewMake: 0, namePet: 1 };
+const WORDS = { say: 0, gift: 2, buyGift: 2, takeStand: 1, crewMake: 0, namePet: 1, truckOpen: 0 };
 const NO_TRADE = new Set(['trades', 'gifts', 'loans', 'market', 'sending', 'robbery']);
 export function gate(c, r, name, args) {
   if (c.carrying(r.id) && !CARRY_OK.has(name)) return 'Bring the bag home first.'; const rule = has(NEEDS, name) && NEEDS[name]; if (name === 'tradeAnswer' && !args[1]) return null;
   if (rule && !c.rules[rule]) return SHUT[rule]; if (rule && r.noTrade && NO_TRADE.has(rule)) return 'You cannot trade or send things right now.';
-  if (r.mute > c.now()) { if (name === 'say') return `You cannot chat for ${minutes(Math.ceil((r.mute - c.now()) / 6e4))} more.`; if (typeof args[WORDS[name]] === 'string') { if (name === 'gift' || name === 'buyGift') args[WORDS[name]] = ''; else return 'You cannot write anything right now.'; } }
+  if (r.mute > c.now()) { if (name === 'say') return `You cannot chat for ${minutes(Math.ceil((r.mute - c.now()) / 6e4))} more.`; if (typeof args[WORDS[name]] === 'string') { if (name === 'gift' || name === 'buyGift') args[WORDS[name]] = ''; else if (name !== 'truckOpen' || args[0] !== r.s.truck?.name) return 'You cannot write anything right now.'; } }
   return null;
 }
 const wordsOf = (c) => (c.wordTest?.from === c.rules.words ? c.wordTest : (c.wordTest = { from: c.rules.words, re: c.rules.words.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${c.rules.words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null })).re;

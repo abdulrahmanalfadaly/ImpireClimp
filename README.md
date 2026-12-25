@@ -7,6 +7,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 - **City centre:** repair and sell things, buy slices of shops, do jobs, and win the weekly crew cup.
 - **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
 - **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop. Hide and seek starts there now and then: stand in the gold ring, and turn into a bush, a bin or a bench while somebody looks for you.
+- **Your own food truck:** buy it in your garage, drive it anywhere, park and open the window. Townspeople and other players come to eat, and you cook for them with your own name, colour and price. Some places are busier than others, and one is always very hungry.
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
 - **Work Town:** shifts as a team in a pizza kitchen, a toy factory, a farm and a fire yard.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.

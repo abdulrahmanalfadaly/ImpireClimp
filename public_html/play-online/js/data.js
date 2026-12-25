@@ -91,6 +91,7 @@ export const RIDES = {
   board: { name: 'Skateboard', cost: 60, speed: 1.4, note: 'Get around faster, so you fit more deals into a day.' },
   scooter: { name: 'E-scooter', cost: 400, speed: 1.8, note: 'Zips across town. No petrol, no parking.' },
   car: { name: 'Sports car', cost: 9000, speed: 2.5, note: 'Looks amazing. Costs $90 a day to run, and it earns nothing.', upkeep: 90 },
+  truck: { name: 'Food truck', cost: 600, speed: 1.9, food: true, note: 'Drive it anywhere, park, and sell food to everybody who walks by.' },
   // Prizes from the Fun Park, never sold in a shop.
   hover: { name: 'Hoverboard', cost: 4500, speed: 2, tix: 380, note: 'Floats a hand above the ground.' },
   kart: { name: 'Go-kart', cost: 11000, speed: 2.3, tix: 900, note: 'Low, loud and very quick.' },

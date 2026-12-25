@@ -126,7 +126,7 @@ const DOWN = HIP * TALL - 0.5;
 function bend(person, t, speed, mode) {
   const u = person.userData; const set = (kl, kr, el, er = el) => { u.kneeL.rotation.x = kl; u.kneeR.rotation.x = kr; u.elbowL.rotation.x = el; u.elbowR.rotation.x = er; }; u.top.position.y = mode === 'sit' ? -DOWN : 0;
   const arms = (x, e) => { u.armL.rotation.x = u.armR.rotation.x = x; u.elbowL.rotation.x = u.elbowR.rotation.x = e; };
-  if (mode === 'sit') { set(1.35, 1.35, -0.35); if (u.on === 'car' || u.on === 'kart' || u.on === 'speeder') { u.legL.rotation.x = u.legR.rotation.x = -1.42; u.kneeL.rotation.x = u.kneeR.rotation.x = 0.3; arms(-1.2, -0.1); } return; }
+  if (mode === 'sit') { set(1.35, 1.35, -0.35); if (u.on === 'car' || u.on === 'kart' || u.on === 'truck' || u.on === 'speeder') { u.legL.rotation.x = u.legR.rotation.x = -1.42; u.kneeL.rotation.x = u.kneeR.rotation.x = 0.3; arms(-1.2, -0.1); } return; }
   if (mode === 'ride') { set(0.22, 0.4, -0.4); if (u.on === 'scooter') arms(-0.95, -0.08); return; }
   if (mode === 'work') { set(0, 0, -0.5); return; }
   const a = Math.min(1, speed / 4); const w = t * (6 + speed * 0.75); const s = Math.sin(w) * a * 0.2; const c = Math.cos(w); const run = Math.max(0, Math.min(1, (speed - 3) / 5)); const e = -0.22 - a * (0.3 + run * 0.95);
@@ -158,6 +158,6 @@ export function bustOfPlayer(look, near = true) {
 }
 
 // Where somebody stands or sits on what they ride: up, sideways and forward. In a boat it is the first seat.
-const ON = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.29, -0.33, -0.55], hover: [0.39, 0, 0], kart: [0, 0, -0.3] };
-export const sits = (ride) => ride === 'car' || ride === 'kart' || !!RIDES[ride]?.sea;
-export function putOn(person, ride) { const [y, x, z] = ON[ride] || RIDES[ride]?.sits?.[0] || [0, 0, 0]; person.position.set(x, y, z); person.userData.on = ride; }
+const ON = { board: [0.17, 0, 0], scooter: [0.22, 0, -0.1], car: [0.29, -0.33, -0.55], hover: [0.39, 0, 0], kart: [0, 0, -0.3], truck: [0.46, -0.42, 1.46], kitchen: [0.42, -0.12, -0.45, Math.PI / 2] }; // the last one is for standing in a food truck that is open, facing its window
+export const sits = (ride) => ride === 'car' || ride === 'kart' || ride === 'truck' || !!RIDES[ride]?.sea;
+export function putOn(person, ride) { const [y, x, z, turn = 0] = ON[ride] || RIDES[ride]?.sits?.[0] || [0, 0, 0]; person.position.set(x, y, z); person.rotation.y = turn; person.userData.on = ride; }

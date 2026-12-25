@@ -33,7 +33,7 @@ export const pageOpen = (page, by) => { const need = PAGES[page]?.[1]; return ne
 // ---- rules of the city that can be switched: normal value, and the permission that may change it (null is only the owner) ----
 export const RULES = {
   rain: [true, 'events', 'Coin rain and street races'], busy: [true, 'events', 'Busy hours'], hide: [true, 'events', 'Hide and seek'], house: [true, 'events', 'A rare thing in the auction every day'],
-  trades: [true, 'money', 'Trades between players'], gifts: [true, 'money', 'Presents'], loans: [true, 'money', 'Loans between friends'], market: [true, 'money', 'The market and auctions'], stocks: [true, 'money', 'Investing at the bank'],
+  trades: [true, 'money', 'Trades between players'], gifts: [true, 'money', 'Presents'], loans: [true, 'money', 'Loans between friends'], trucks: [true, 'money', 'Food trucks'], market: [true, 'money', 'The market and auctions'], stocks: [true, 'money', 'Investing at the bank'],
   sending: [true, 'money', 'Sending money by phone'], robbery: [true, 'money', 'Players can rob each other'], sly: [true, 'money', 'Sly the raccoon'],
   renting: [true, 'homes', 'Renting houses'], crews: [true, 'homes', 'Starting and joining crews'],
   chat: [true, 'chat', 'Chat'], join: [true, null, 'New people can join'], closed: [false, null, 'Closed for a break. Only people with a role can enter'], pause: [false, 'city', 'The day stands still'],

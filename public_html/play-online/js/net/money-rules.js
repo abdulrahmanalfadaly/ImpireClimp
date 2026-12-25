@@ -3,8 +3,8 @@
 import { JOB_PAY } from '../content.js';
 
 // ---- which pocket money goes to and comes from ----
-export const CASH_IN = new Set(['flips', 'gifts', 'event', 'stall', 'trades', 'fish', 'tipped']); // everything else is paid to the card
-export const CASH_OUT = new Set(['stock', 'stall', 'tips', 'trades']); // people and the scrapyard only take cash
+export const CASH_IN = new Set(['flips', 'gifts', 'event', 'stall', 'trades', 'fish', 'tipped', 'truck']); // everything else is paid to the card
+export const CASH_OUT = new Set(['stock', 'stall', 'tips', 'trades', 'supplies', 'snacks']); // people, the scrapyard and the food truck only take cash
 export const POCKET = 200; // when the cards came, cash above this moved to the card, once
 
 // ---- cash machines: x, z, which way they face (0 is towards +z), and what people call the place ----

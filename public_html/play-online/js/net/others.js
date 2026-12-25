@@ -5,6 +5,7 @@ import { makeRide } from '../rides.js';
 import { makeItem } from '../things.js';
 import { rough, simple } from '../loft.js';
 import { makePlayer, putOn, sits } from '../people.js';
+import { showTruck } from '../foodtruck.js';
 import { makePet, posePet } from '../pets.js';
 import { Kit, free, sign } from '../kit.js';
 import { renderThumbs } from '../fix.js';
@@ -20,7 +21,7 @@ const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
 const CLEAR = 13; // beyond this, people and rides are drawn with less detail
 const NEAR = 32; // beyond this, movement is updated less often and shadows and pets are left out
-const stance = (ride) => (sits(ride) ? 'sit' : ride ? 'ride' : 'walk');
+const stance = (ride) => (ride === 'kitchen' ? 'walk' : sits(ride) ? 'sit' : ride ? 'ride' : 'walk');
 function finished(type, finish) { const o = makeItem(type, FINISH[finish].hex); const m = o.userData.paint.material; m.roughness = finish === 'gold' ? 0.22 : 0.08; m.metalness = finish === 'gold' ? 0.75 : 0.2; m.emissive = new THREE.Color(finish === 'gold' ? '#a35c00' : finish === 'crystal' ? '#1a8fb0' : '#4a1fb8'); m.emissiveIntensity = finish === 'galaxy' ? 0.7 : 0.45; if (finish === 'crystal') { m.transparent = true; m.opacity = 0.72; } return o; }
 
 // The movement for each emote is added on top of the normal walk, by moving the whole person.
@@ -86,21 +87,21 @@ export class Others {
     this.list = list; const on = new Set();
     for (const p of list) {
       if (!p.online || p.id === this.me) continue; on.add(p.id); let o = this.who.get(p.id); if (!o) { o = { id: p.id, to: null, x: 0, z: 0, f: 0, v: 0, m: 0, seen: false, talk: new Bubbles(), tick: (this.who.size * 7) % 4 }; this.who.set(p.id, o); }
-      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); }
+      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage, p.truck && [p.truck.name, p.truck.color, p.truck.food]]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); }
     }
     for (const [id, o] of this.who) if (!on.has(id)) { this.drop(o); o.tag?.remove(); this.who.delete(id); }
   }
   at(list) { for (const [id, x, z, f, v, m, y = null] of list) { const o = this.who.get(id); if (!o) continue; o.to = { x, z, f, v, m, y }; if (!o.seen || Math.hypot(x - o.x, z - o.z) > 14) { o.x = x; o.z = z; o.f = f; o.seen = true; if (o.pet) o.pet.position.set(x - 1, 0.14, z); } } }
   drop(o) { if (o.root) { free(o.root); o.root = null; } if (o.pet) { free(o.pet); o.pet = null; } }
   build(o) {
-    const { p } = o; o.root = new THREE.Group(); o.person = makePlayer(fullLook(p)); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); if (p.ride) o.root.add(makeRide(p.ride));
+    const { p } = o; o.root = new THREE.Group(); o.person = makePlayer(fullLook(p)); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); o.open = false; o.ride = p.ride ? makeRide(p.ride, p.truck) : null; if (o.ride) o.root.add(o.ride);
     this.w.scene.add(o.root); if (p.pet) { o.pet = makePal(p.pet, p.petStage || 0); o.pet.position.set(o.x - 1, 0.14, o.z); this.w.scene.add(o.pet); }
   }
   say(id, text) { const o = this.who.get(id); if (o) o.talk.say(text, this.t); }
   emote(id, e) { const o = this.who.get(id); if (o) o.emote = { e, until: this.t + (e === 'sneak' ? 2 : 2.6) }; }
   nearest(x, z, max) { let best = null; let bd = max; for (const o of this.who.values()) { if (!o.seen || o.m === 3 || !o.root?.visible || (o.to.y !== null && o.y > 2.5)) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } } return best; }
   // The people under a tap or a click.
-  hit(ray) { let id = null; let bd = 1e9; const box = this.box ||= new THREE.Box3(); for (const o of this.who.values()) if (o.root?.visible) { const r = o.m === 2 ? 1 : 0.45; box.min.set(o.x - r, o.y, o.z - r); box.max.set(o.x + r, o.y + 1.95, o.z + r); const h = ray.ray.intersectBox(box, this.v); const d = h && h.distanceTo(ray.ray.origin); if (h && d < bd) { bd = d; id = o.id; } } return id && { id, d: bd }; }
+  hit(ray) { let id = null; let bd = 1e9; const box = this.box ||= new THREE.Box3(); for (const o of this.who.values()) if (o.root?.visible) { const r = o.p.ride === 'truck' ? 1.5 : o.m === 2 ? 1 : 0.45; box.min.set(o.x - r, o.y, o.z - r); box.max.set(o.x + r, o.y + (r > 1 ? 2.7 : 1.95), o.z + r); const h = ray.ray.intersectBox(box, this.v); const d = h && h.distanceTo(ray.ray.origin); if (h && d < bd) { bd = d; id = o.id; } } return id && { id, d: bd }; }
 
   update(dt, tags) {
     this.t += dt; const t = this.t; this.frame++; const c = this.w.focus; const near = [];
@@ -114,9 +115,9 @@ export class Others {
       const close = o.d < NEAR; o.root.visible = true; simple(o.root, o.d > (o.root.userData.simple ? CLEAR : CLEAR + 2)); // In a crowd only the nearest few get a shadow and a name, so it stays light and readable.
       const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark && q.userData.dark !== false; }); }
       
-      const wasY = o.y; const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
-      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
-      if (o.pet) { o.pet.visible = close && ride !== 'kart' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
+      const wasY = o.y; const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const open = !!o.p.truck?.open && !o.p.aboard; const ride = o.p.aboard ? 'row' : open ? 'kitchen' : o.p.ride; if (o.p.aboard) this.seat(o); if (open !== o.open) { o.open = open; restEmote(o.person, ride); showTruck(o.ride, { open }); } /* a food truck that is serving */
+      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, open ? 0 : o.v, open && t < (o.cook || 0) ? 'work' : stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
+      if (o.pet) { o.pet.visible = close && ride !== 'kart' && ride !== 'truck' && ride !== 'kitchen' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && (o.talk.tick(t) ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });
   }

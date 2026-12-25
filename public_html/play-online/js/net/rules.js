@@ -89,7 +89,7 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, taken: 0, pockets: 1, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, ...pickKeys(save, ['lets', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'taken', 'pockets', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, taken: 0, pockets: 1, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, truck: null, ...pickKeys(save, ['lets', 'truck', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'taken', 'pockets', 'away', 'statement', 'pals', 'pal', 'work']) });
     // The first time somebody plays with a bank card, what they carry moves onto it, except for some pocket money.
     if (save && !save.pockets) this.toCard();
     s.stats.slices ||= 0;

@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { drawTwice, loft, tube, sheet, shade, ring, S, N } from './loft.js';
 import { drawItem } from './things.js';
+import { makeTruck } from './foodtruck.js';
 
 const PI = Math.PI; const GOLD = '#ffc83d'; const NAVY = '#1b2747'; const DARK = '#20222b'; const STEEL = '#c8d0de'; const WOOD = '#c98a4e'; const DEEP = '#8a5a33';
 const FRONT = [PI / 2, 0, 0]; const SIDE = [0, 0, PI / 2]; // which way a round thing points
 // A small wheel with a tyre, a rim and spokes.
-function wheel(k, x, y, z, r, w, rim = STEEL, n = 5) {
+export function wheel(k, x, y, z, r, w, rim = STEEL, n = 5) {
   const s = Math.sign(x) || 1; k.add(loft([[-w / 2, r * 0.86, r * 0.86], [-w * 0.36, r, r], [w * 0.36, r, r], [w / 2, r * 0.86, r * 0.86]], { seg: 24, steps: 1 }), '#22242e', { p: [x, y, z], r: SIDE });
   for (const q of x ? [s] : [-1, 1]) { const f = x + (q * w) / 2; k.torus(r * 0.62, r * 0.07, rim, f, y, z, { r: [0, PI / 2, 0], seg: 22, rows: 5, ...S }); k.cyl(r * 0.6, r * 0.6, 0.02, '#3a3f52', f - q * 0.012, y - 0.01, z, { r: SIDE, seg: 18 }); ring(n, (a) => k.box(0.03, r * 0.52, r * 0.17, rim, f, y - r * 0.26 + Math.cos(a) * r * 0.33, z + Math.sin(a) * r * 0.33, { r: [a, 0, 0], ...S })); k.cyl(r * 0.16, r * 0.16, 0.05, DARK, f + q * 0.008, y - 0.025, z, { r: SIDE, seg: 10 }); }
 }
@@ -165,4 +166,5 @@ const RIDE = {
     for (let i = 0; i < 4; i++) k.ball(0.09, '#30343f', -0.15 + (i % 2) * 0.17, i < 3 ? 1.11 : 1.25, 1.1 + (i > 1 ? 0.14 : 0), { seg: 10, rows: 8, ...S });
   },
 };
-export const makeRide = (id) => drawTwice(0.05, RIDE[id]);
+// `look` is how somebody painted their food truck.
+export const makeRide = (id, look) => (id === 'truck' ? makeTruck(look) : drawTwice(0.05, RIDE[id]));

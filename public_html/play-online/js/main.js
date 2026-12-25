@@ -47,7 +47,7 @@ async function boot() {
 
   // `me` is your own game, `net` is the line to the city. The 3D street only gets to see `stage`: your things, mixed with what everyone shares.
   const me = new Me(); const net = new Net(); me.wire = net; const game = me; let online = [];
-  const stage = { s: { get ride() { return me.s.ride; }, get wear() { return me.s.wear; }, get pet() { return me.s.pet; }, get gold() { return false; }, get biz() { return me.biz; }, get projects() { return me.s.projects; }, get floors() { return me.city?.tower.floors || 6; }, get weather() { return me.s.weather; }, get minute() { return me.s.minute; } }, has: (id) => me.has(id), projectsOpen: () => true };
+  const stage = { s: { get ride() { return me.s.ride; }, get truck() { return me.s.truck; }, get wear() { return me.s.wear; }, get pet() { return me.s.pet; }, get gold() { return false; }, get biz() { return me.biz; }, get projects() { return me.s.projects; }, get floors() { return me.city?.tower.floors || 6; }, get weather() { return me.s.weather; }, get minute() { return me.s.minute; } }, has: (id) => me.has(id), projectsOpen: () => true };
   const low = touch && (navigator.hardwareConcurrency || 4) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.18; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -124,8 +124,8 @@ async function boot() {
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
   let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
   const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob }[k](ctx)); };
-  const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); };
-  const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home'); nearKey = null; };
+  const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
+  const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
   function play(id, practice) {
     if (scene || held()) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
     const done = async (res) => {
@@ -166,7 +166,7 @@ async function boot() {
   let pending = null; let wait = null; let back = local.get().key ? cameBack() : null;
   net.on('me', (m) => {
     const old = me.s; me.apply(m.s, m.gifts, m.shifts); if (wait) { const w = wait; const p = pending; wait = pending = null; begin(w, p); return; }
-    if (world.player) { if (old.ride !== me.s.ride) world.setRide(); world.setPet(); dress(); } ui.refresh();
+    if (world.player) { if (old.ride !== me.s.ride || me.s.ride === 'truck') world.setRide(); world.setPet(); dress(); } ui.refresh();
   });
   function begin(how, m) {
     if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back) ui.toast('up', '', `Your shops made ${fmt(m.back.amount)} meanwhile.`); back = null; } else dress();
@@ -186,7 +186,7 @@ async function boot() {
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
   net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active && !(m.icon === 'shield' && areas.get('rob').knows())) ui.toast(m.icon, '', m.text, teleport.to(m.go)); });
-  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene) sound.play('tap'); } });
+  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene || scene.chat) sound.play('tap'); } });
   net.on('emote', (m) => { if (m.id === me.id) mine.emote = { e: m.e, until: world.t + (m.e === 'sneak' ? 2 : 2.6) }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
   net.on('trade', (m) => ui.trade(m)); net.on('live', (m) => live.set(m.live, m.was)); net.on('coin', (m) => live.coin(m)); net.on('gate', (m) => live.gate(m));
   net.on('opened', (m) => { world.confetti(at(m.id, 5)); setTimeout(() => world.confetti(at(m.id, 4)), 350); sound.play('big'); }); net.on('built', (m) => { const l = LOTS[m.id]; world.confetti(V(l.x, 4, l.z)); sound.play('big'); });
@@ -198,7 +198,7 @@ async function boot() {
     const s = mine.talk.tick(world.t) && project(overHead(p.root, p.person, world.camera, V(0, 0, 0))); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div></div>'; mine.el.firstChild.append(mine.talk.el); tags.append(mine.el); } mine.el.hidden = false; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - NAME_GAP).toFixed(1)}px)`;
   }
   function tell(dt) {
-    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0, ...(p.air === null ? [] : [r(p.air)])]; if (sent?.length === now.length && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
+    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' || p.rideId === 'truck' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0, ...(p.air === null ? [] : [r(p.air)])]; if (sent?.length === now.length && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
   }
 
   // With the game out of sight nobody can see a thief coming, so the city is told you are busy.
@@ -221,10 +221,11 @@ async function boot() {
   const keys = new Set(); const stick = { x: 0, y: 0 }; let holding = false; let holdT = 0; let near = null; let nearKey = null; let going = null;
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return; sound.wake();
+    const talks = e.code === 'KeyT' || e.code === 'Slash' || e.key === '/'; if (scene?.chat && talks && !ui.open) { e.preventDefault(); ui.talk(); return; }
     if (scene && !ui.open) { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); scene.key?.(e, true); return; }
     if (e.code === 'KeyM' && playing && !ui.open && !fix.active) { ui.pin = null; ui.phone('map'); return; }
     // The slash key by its place as well, because on an Arabic keyboard it types a letter.
-    if ((e.code === 'KeyT' || e.code === 'Slash' || e.key === '/') && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
+    if (talks && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
     if (e.code === 'Escape') { if (ui.open && ui.closable) ui.close(); else if (!ui.open && playing && !fix.active) ui.phone(); return; }
     if (ui.open || fix.active || !playing) return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code);
@@ -249,7 +250,7 @@ async function boot() {
   });
   const lift = (e) => {
     const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 /* the right button only turns the camera */ || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
-    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera);
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera); if (scene?.tap) { scene.tap(ray); return; }
     let id = null; let bd = 1e9; for (const k in world.lots) { const h = ray.intersectObject(world.lots[k].obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; id = k; } }
     if (!scene) { const h = others.hit(ray); if (h && h.d < bd) { ui.meet(h.id); return; } const a = areas.hit(ray); if (a && a.d < bd) { bd = a.d; id = null; if (a.at) { if (near?.id === a.id && !near.hold) { use(near); return; } going = a.id; world.walkTo(...a.at); return; } } for (const s of avenue.slots) { const q = s.group && ray.intersectObject(s.group, true)[0]; if (q && q.distance < bd) { ui.stand(s.id); return; } } }
     const g = V(0, 0, 0); if (id) { const b = me.biz[id]; if (b && !b.open) { const f = world.fixSpots().find((x) => x.id === id); going = null; world.walkTo(f.x, f.z); return; } const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
@@ -282,8 +283,8 @@ async function boot() {
     if (playing && !ui.open && !fix.active && (!scene || scene.inWorld)) world.yaw += ((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0)) * dt * 2.2;
     me.advance(dt); tell(dt); live.update(dt);
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
-    $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing; jb.hidden = !touch || !playing || (scene ? !scene.jump : ui.open || world.fly || ['car', 'kart'].includes(world.player?.rideId));
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) { others.update(dt, false); areas.update(dt); } return; }
+    $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing; jb.hidden = !touch || !playing || (scene ? !scene.jump : ui.open || world.fly || ['car', 'kart', 'truck'].includes(world.player?.rideId));
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = !now.chat || scene !== now; if (now.inWorld) { others.update(dt, !!now.chat); areas.update(dt); if (now.chat) { drawMe(); drawTags(); } } return; }
     if (ui.perkDue && playing && !ui.open && !ui.talking && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
     world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t); areas.update(dt);

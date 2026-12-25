@@ -21,7 +21,7 @@ const SKY = 60; // nobody can be higher than this, in metres
 const weekOf = (t) => Math.floor((t / 864e5 + 3) / 7); // a new week starts on Monday
 const MOVERS = PARTS.filter((p) => p.moved);
 // What counts for the weekly board. Selling to other people does not, or two friends could sell one thing back and forth.
-const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'event', 'museum']);
+const EARNED = new Set(['flips', 'fish', 'tipped', 'jobs', 'shops', 'event', 'museum', 'truck']);
 const BASE = { solar: 40, foods: 30, pets: 35, games: 45, kicks: 38 };
 // Places a race can pass and coins can land, all on open ground.
 const GATES = [[-52, 7.2], [-38, -7.2], [-22, 7.2], [-15, -7.2], [15, -7.2], [22, 7.2], [30, -7.2], [40, 7.2], [47, -7.2], [58, 7.2], [6, -16], [-10.5, -23], [30, -26], [-7.5, 26], [8, 26], [-46, 3], [36, 3]];
