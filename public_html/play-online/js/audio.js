@@ -35,6 +35,9 @@ export class Sound {
       case 'pop': T(380, 0, 0.1, { to: 900, v: 0.25 }); break;
       case 'ratchet': this.noise(0, 0.03, { v: 0.25, f: 1800, q: 4 }); break;
       case 'perfect': T(784, 0, 0.1, { v: 0.25 }); T(1175, 0.08, 0.25, { v: 0.25 }); break;
+      case 'siren': for (let i = 0; i < 4; i++) { T(620, i * 0.62, 0.32, { type: 'sine', v: 0.16, to: 930 }); T(930, i * 0.62 + 0.31, 0.32, { type: 'sine', v: 0.16, to: 620 }); } break;
+      case 'heart': T(62, 0, 0.12, { type: 'sine', v: 0.7 }); T(52, 0.16, 0.14, { type: 'sine', v: 0.5 }); break;
+      case 'smoke': this.noise(0, 0.7, { v: 0.4, f: 900, q: 0.5 }); T(220, 0, 0.18, { v: 0.3, to: 60 }); break;
       case 'okay': T(587, 0, 0.14, { v: 0.2 }); break;
       case 'bad': this.noise(0, 0.2, { v: 0.25, f: 700 }); T(170, 0, 0.2, { type: 'sawtooth', v: 0.08 }); break;
       case 'snap': this.noise(0, 0.05, { v: 0.4, f: 1200 }); T(330, 0.02, 0.12, { v: 0.3 }); break;

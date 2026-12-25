@@ -26,19 +26,27 @@ export const SEND_MIN = 1;
 
 // ---- robbery ----
 export const CITY_DAY = 480e3; // one city day in real milliseconds
-export const GRAB = 3000; // how long a thief has to hold on
+export const ROB_LEVEL = 3; // from this level on you can rob people, and be robbed
+export const GRAB = 2000; // how long a thief has to hold on
 export const WARN = 1000; // you notice after this long, or straight away with a grown pet
-export const REACH = 2.6; // how close a thief has to stand
+export const REACH = 3.2; // how close a thief has to stand
 export const RUN = 60e3; // time to get away
 export const HEAD_START = 3500; // nobody can touch the thief right after the grab
 export const TOUCH = 1.9;
 export const SHARE = 25; // percent of the cash somebody carries
-export const KEEP = 50; // this much is never touched
+export const KEEP = 20; // this much is never touched
 export const ZIP_KEEP = 200; // and this much with a zip wallet on
 export const ROB_MIN = 5; // smaller grabs are not worth it
-export const AGAIN = 3; // city days before a thief can go after the same person again
+export const AGAIN = 1; // city days before a thief can go after the same person again
+export const GUARD = CITY_DAY / 2; // after a robbery nobody can rob the same person for this long
+export const CAME = 8e3; // and nobody can be robbed right after they came in
 export const FINE = 0.2; // what a caught thief pays the catcher, as a part of the bag
-export const SLOW = 0.93; // a bag full of cash is heavy
+export const SLOW = 0.97; // a bag full of cash is heavy
+export const RUSH = { time: 3, x: 1.25 }; // but right after the grab, and out of the smoke, a thief is quick
+export const SMOKE = 2500; // one smoke bomb for every chase: nobody can touch the thief for this long
+// The bag has a hole. After a few seconds banknotes start to fall out, down to half of them, and those go back to their owner.
+export const FULL = 5e3; export const LEAK = 30e3;
+export const keptOf = (bag, age) => Math.max(1, Math.floor(bag * (1 - 0.5 * Math.max(0, Math.min(1, (age - FULL) / LEAK)))));
 // Where a thief can bring the bag. The scrapyard, unless it is just around the corner.
 export const HIDEOUTS = [{ id: 'scrap', name: 'the scrapyard', at: [-31, -8.6] }, { id: 'pier', name: 'the fishing pier', at: [0, 31.5] }, { id: 'boats', name: 'the boat house', at: [88, 26.6] }];
 export const FAR = 45;
@@ -50,7 +58,7 @@ export function bagFrom(s, rank, share = SHARE, keep = KEEP) { const n = Math.fl
 // How much cash somebody has to carry before anybody can take some.
 export const robFrom = (s, share = SHARE, keep = KEEP) => Math.ceil(Math.max(keeps(s, keep) + ROB_MIN, (ROB_MIN * 100) / Math.max(1, share)));
 // Whether (x, z) is behind somebody who stands at p and looks towards p.f.
-export const behind = (p, x, z) => { const dx = x - p.x; const dz = z - p.z; const d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(p.f) + dz * Math.cos(p.f)) / d < 0.2; };
+export const behind = (p, x, z) => { const dx = x - p.x; const dz = z - p.z; const d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(p.f) + dz * Math.cos(p.f)) / d < 0.45; };
 
 // ---- Sly the raccoon ----
 export const SLY = { run: 5.7, sneak: 3.4, x0: -58, x1: 66, z0: -7, z1: 8, from: 17, time: 26e3, hold: 2000, min: 60 };

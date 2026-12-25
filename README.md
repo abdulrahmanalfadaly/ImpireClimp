@@ -10,7 +10,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
 - **Work Town:** shifts as a team in a pizza kitchen, a toy factory, a farm and a fire yard.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.
-- **Money:** your bank card pays for places and grows at night, and cash is for people. There are cash machines at Market Square and the harbor, and the bank is in the centre. Only cash can be stolen, and anybody can catch the thief and bring it back. Robbery, fees and limits can be changed on the dashboard.
+- **Money:** your bank card pays for places and grows at night, and cash is for people. There are cash machines at Market Square and the harbor, and the bank is in the centre. Only cash can be stolen, and anybody can catch the thief and bring it back. From level 3 you can rob and be robbed, by holding F behind somebody, and F during the chase throws a smoke bomb. Robbery, fees and limits can be changed on the dashboard.
 - **Everywhere:** pets to hatch and raise, trading, presents, ten hidden stars a day, a goal for the whole city, titles, crews, loans between friends, and a season every month with cups to win.
 
 The Play and Today pages on the phone in the game show what is going on and take you there.

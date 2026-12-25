@@ -42,7 +42,7 @@ const here = (c) => (c.on.size ? [...c.on.keys()] : stop('Nobody is playing righ
 const NEEDS = { say: 'chat', tradeAsk: 'trades', tradeAnswer: 'trades', tradeSet: 'trades', tradeOk: 'trades', gift: 'gifts', buyGift: 'gifts', loan: 'loans', loanYes: 'loans', list: 'market', buyListed: 'market', sellLot: 'market', bidLot: 'market', buyStock: 'stocks', sellStock: 'stocks', letBuy: 'renting', rentHouse: 'renting', send: 'sending', rob: 'robbery', crewMake: 'crews', crewJoin: 'crews', crewAsk: 'crews' };
 const SHUT = { chat: 'The chat is switched off right now.', trades: 'Trading is switched off right now.', gifts: 'Presents are switched off right now.', loans: 'Loans between friends are switched off right now.', market: 'The market is closed right now.', stocks: 'The bank is not taking investments right now.', renting: 'Renting is switched off right now.', crews: 'Crews are closed right now.', sending: 'Sending money by phone is switched off right now.', robbery: 'Robbery is switched off in this city.' };
 // With a bag full of cash there is only one thing to do.
-const CARRY_OK = new Set(['say', 'emote', 'grab', 'gate', 'star', 'home', 'garden', 'control', 'panel', 'robStop', 'tradeCancel']);
+const CARRY_OK = new Set(['say', 'emote', 'grab', 'gate', 'star', 'home', 'garden', 'control', 'panel', 'robStop', 'robSmoke', 'tradeCancel']);
 const WORDS = { say: 0, gift: 2, buyGift: 2, takeStand: 1, crewMake: 0, namePet: 1 };
 const NO_TRADE = new Set(['trades', 'gifts', 'loans', 'market', 'sending', 'robbery']);
 export function gate(c, r, name, args) {
@@ -291,10 +291,10 @@ export function view(c, by, page, arg) {
 export default {
   name: 'control',
   load(c, d) {
-    c.rules = saneRules(d?.rules); c.speeds = Object.fromEntries(Object.keys(SPEEDS).map((k) => [k, SPEED_X.some((o) => o[0] === d?.speeds?.[k]) ? d.speeds[k] : 1])); c.codes = (Array.isArray(d?.codes) ? d.codes : []).filter((q) => q.until > c.now());
+    c.rules = saneRules(d?.rules); if (d?.rules && !d.eased && c.rules.keep === 50) c.rules.keep = LIMITS.keep[0]; /* robbing became easier, and 50 was the old number */ c.speeds = Object.fromEntries(Object.keys(SPEEDS).map((k) => [k, SPEED_X.some((o) => o[0] === d?.speeds?.[k]) ? d.speeds[k] : 1])); c.codes = (Array.isArray(d?.codes) ? d.codes : []).filter((q) => q.until > c.now());
     c.roles = {}; if (d?.roles) for (const [id, r] of Object.entries(d.roles)) c.roles[id] = saneRole(r, id); else { c.roles.admin = { ...NEW_ROLE, can: [...NEW_ROLE.can] }; /* A city from before roles had one admin. That was the owner. */ if (d?.admin && c.people[d.admin]) c.people[d.admin].role = 'owner'; }
     for (const id in c.people) { const r = c.people[id]; if (r.role && r.role !== 'owner' && !c.roles[r.role]) r.role = null; }
   },
-  pack(c) { return { rules: c.rules, speeds: c.speeds, codes: c.codes, roles: c.roles }; },
+  pack(c) { return { eased: true, rules: c.rules, speeds: c.speeds, codes: c.codes, roles: c.roles }; },
   actions: {},
 };
