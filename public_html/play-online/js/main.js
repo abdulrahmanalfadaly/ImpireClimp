@@ -15,8 +15,7 @@ import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice,
 import { Sound } from './audio.js';
 import { FixGame, renderThumbs } from './fix.js';
 import { loadThumbs } from './thumbs.js';
-import { makePlayer, bustOfPlayer } from './people.js';
-import { setDetail } from './loft.js';
+import { makePerson, bust } from './models.js';
 import { free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
@@ -52,12 +51,12 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.18; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // Graphics: the player's choice wins. Without one the game starts on medium and steps down by itself on a weaker device.
-  const RATIO = { low: 0.8, medium: 1.25, high: 2 }; const MOST = { low: 10, medium: 24, high: 24 }; const FOLK = { low: 9, medium: 16, high: 16 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]); const FINE = { low: 0.6, medium: 0.85, high: 1 }; setDetail(FINE[quality]);
+  const RATIO = { low: 0.8, medium: 1.25, high: 2 }; const MOST = { low: 10, medium: 24, high: 24 }; const FOLK = { low: 9, medium: 16, high: 16 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]);
   const sound = new Sound(game.s.settings);
   const world = new World(stage, quality); world.setQuality(quality, renderer); addMarket(world); const avenue = new Avenue(world);
   const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace() * (areas ? areas.pace() : 1));
   // Changing the graphics redraws the made-up people, so all of them go back on the street first.
-  const setGraphics = (q) => { while (spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } quality = q; setDetail(FINE[q]); ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); others.most = MOST[q]; thinOut(); resize(); };
+  const setGraphics = (q) => { while (spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } quality = q; ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); others.most = MOST[q]; thinOut(); resize(); };
   const fix = new FixGame(sound, $('#fix'), thumbs);
   let playing = false; let busy = false; const spareFolk = []; let areas = null;
 
@@ -82,9 +81,9 @@ async function boot() {
 
   // ---- game flow ----
   const at = (id, y = 3) => V(LOTS[id].x, y, LOTS[id].z + LOTS[id].d / 2 + 0.5);
-  const portraits = {}; const portrait = (look) => (portraits[JSON.stringify(look)] ||= renderThumbs([['p', () => makePlayer(look), 0.35, 0.1, 0.98]]).p);
+  const portraits = {}; const portrait = (look) => (portraits[JSON.stringify(look)] ||= renderThumbs([['p', () => makePerson(look), 0.35, 0.1, 0.98]]).p);
   // Small pictures of people for the lists. Many at once share one drawing surface, because making one for each is slow.
-  const heads = {}; const faces = (list) => { const need = list.map(fullLook).filter((l) => !heads[JSON.stringify(l)]); if (!need.length) return; const drawnNow = renderThumbs(need.map((l, i) => [`p${i}`, () => bustOfPlayer(l), 0.3, 0.08, 1])); need.forEach((l, i) => { heads[JSON.stringify(l)] = drawnNow[`p${i}`]; }); };
+  const heads = {}; const faces = (list) => { const need = list.map(fullLook).filter((l) => !heads[JSON.stringify(l)]); if (!need.length) return; const drawnNow = renderThumbs(need.map((l, i) => [`p${i}`, () => bust(l), 0.3, 0.08, 0.96])); need.forEach((l, i) => { heads[JSON.stringify(l)] = drawnNow[`p${i}`]; }); };
   const face = (p) => { faces([p]); return heads[JSON.stringify(fullLook(p))]; };
   // Your pet on the street is drawn at the size it has grown to.
   world.setPet = () => { const q = me.s.pals?.find((p) => p.uid === me.s.pal); const key = q ? `${q.uid}/${q.kind}/${petStage(q)}` : null; if ((world.pet?.id || null) === key) return; if (world.pet) free(world.pet.m); world.pet = null; if (!q || !world.player) return; const m = makePal(q.kind, petStage(q)); const p = world.player.root.position; m.position.set(p.x - 1.2, 0.14, p.z + 0.8); world.scene.add(m); world.pet = { id: key, m, v: 0 }; };

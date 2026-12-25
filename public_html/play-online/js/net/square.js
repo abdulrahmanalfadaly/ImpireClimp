@@ -5,8 +5,7 @@ import { Kit, free, sign } from '../kit.js';
 import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { FURNITURE } from '../content.js';
-import { makeRide } from '../rides.js';
-import { rough } from '../loft.js';
+import { makeRide } from '../models.js';
 import { makeFurniture } from '../furniture.js';
 import { makeThing, makePal } from './others.js';
 import { shopFront, lamp, planter, bench, bunting, fitted } from '../town.js';
@@ -17,7 +16,7 @@ const FAR = 95;
 // Up to `n` models of the things in a parcel.
 export function modelsOf(g, n = 4) {
   const box = () => { const k = new Kit(); k.box(1, 0.8, 1, '#ff7eb6', 0, 0, 0, { round: 0.06 }); k.box(1.04, 0.82, 0.2, '#ffffff', 0, 0, 0); k.box(0.2, 0.82, 1.04, '#ffffff', 0, 0, 0); return k.build(); };
-  return [...(g.items || []).map((it) => () => makeThing(it)), ...(g.pets || []).map((p) => () => makePal(p.kind, petStage(p))), ...(g.rides || []).map((id) => () => makeRide(id)), ...(g.fur || []).map((id) => () => makeFurniture(id)), ...(g.style || []).map(() => box)].slice(0, n).map(rough);
+  return [...(g.items || []).map((it) => () => makeThing(it)), ...(g.pets || []).map((p) => () => makePal(p.kind, petStage(p))), ...(g.rides || []).map((id) => () => makeRide(id)), ...(g.fur || []).map((id) => () => makeFurniture(id)), ...(g.style || []).map(() => box)].slice(0, n).map((f) => f());
 }
 
 export class Square extends Timed {

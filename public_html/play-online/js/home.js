@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { stage, Bits, V } from './jobs.js';
 import { Kit, free } from './kit.js';
 import { makeFurniture } from './furniture.js';
-import { posePerson } from './models.js';
-import { makePlayer } from './people.js';
+import { makePerson, posePerson } from './models.js';
 import { makePet, posePet } from './pets.js';
 import { FURNITURE, WALLS, FLOORINGS } from './content.js';
 
@@ -19,7 +18,7 @@ export class Home {
   start(done) {
     this.done = done; this.sel = null; this.drag = null; const s = this.game.s; this.measure(); this.el.hidden = false; this.el.className = 'job-home'; this.el.innerHTML = '<div class="job-top"><button class="btn small ghost" data-h="leave">Back to the street</button><div class="job-stats num"></div></div><div class="job-tray homebar"></div>'; this.bar = this.el.querySelector('.homebar'); this.statEl = this.el.querySelector('.job-stats');
     this.el.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; this.snd.play('tap'); this[`h_${b.dataset.h}`](b.dataset.v); }; this.el.onpointerdown = (e) => { this.snd.wake(); if (!e.target.closest('.homebar, .job-top')) this.down(e); }; this.el.onpointermove = (e) => this.move(e); this.el.onpointerup = this.el.onpointercancel = () => this.up();
-    this.me = makePlayer({ ...s.player.look, shoes: s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); this.build(); this.fill(); this.stand(); this.draw();
+    this.me = makePerson({ ...s.player.look, shoes: s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); this.build(); this.fill(); this.stand(); this.draw();
   }
   build() {
     [...this.shell.children].forEach(free); const n = this.n; const s = this.game.s.home; const k = new Kit(); const fl = FLOORINGS[s.floor]; const wall = WALLS[s.wall]; const h = 3.6; const c = new THREE.Color(fl); const dark = c.clone().multiplyScalar(0.92).getStyle();

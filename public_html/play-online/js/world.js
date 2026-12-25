@@ -1,9 +1,7 @@
 // The 3D city: streets, light, weather, people, cars, and the lots the player can own.
 import * as THREE from 'three';
 import { Kit, mats, free } from './kit.js';
-import { makePerson, posePerson, makePlace, makeTower, car, LOOKS, SIZE, SHIRTS } from './models.js';
-import { makePlayer, putOn } from './people.js';
-import { makeRide } from './rides.js';
+import { makePerson, posePerson, makePlace, makeTower, makeRide, car, LOOKS, SIZE, SHIRTS } from './models.js';
 import { BIZ_ORDER, RIDES } from './data.js';
 import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places2.js';
 import { makePet, posePet } from './pets.js';
@@ -256,7 +254,7 @@ export class World {
   setPlayer(look, keep = false) {
     const at = keep && this.player ? this.player.root.position.clone() : null;
     if (this.player) free(this.player.root);
-    const root = new THREE.Group(); const person = makePlayer({ ...look, shoes: this.g.s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(this.g.s.wear) });
+    const root = new THREE.Group(); const person = makePerson({ ...look, shoes: this.g.s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(this.g.s.wear) });
     root.add(person); this.scene.add(root);
     root.position.set(-42 + (Math.random() - 0.5) * 7, 0.14, -5.6 + Math.random() * 0.9); // not everyone on the same spot
     if (at) root.position.copy(at);
@@ -295,7 +293,8 @@ export class World {
     const p = this.player; const id = this.foot ? null : typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
     if (!p || p.rideId === id) return;
     if (p.ride) free(p.ride);
-    p.rideId = id; p.ride = id ? makeRide(id) : null; putOn(p.person, id); if (p.ride) p.root.add(p.ride);
+    p.rideId = id; p.ride = id ? makeRide(id) : null; p.person.position.set(0, 0, 0);
+    if (p.ride) { p.root.add(p.ride); if (id === 'board') p.person.position.y = 0.17; if (id === 'scooter') p.person.position.set(0, 0.22, -0.1); if (id === 'car') p.person.position.set(0, 0.1, -0.45); if (id === 'hover') p.person.position.y = 0.39; if (id === 'kart') p.person.position.set(0, 0, -0.3); if (RIDES[id].sea) { const [y, x, z] = RIDES[id].sits[0]; p.person.position.set(x, y, z); } }
   }
 
   // Rebuilds only the places whose look has changed.

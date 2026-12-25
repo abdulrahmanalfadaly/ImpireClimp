@@ -1,13 +1,10 @@
 // The small pictures on buttons and cards. They are drawn once and stored in tex/t, so the game opens quickly.
 // Anything without a stored picture is drawn when it is first needed.
-import { renderThumbs } from './fix.js';
-import { makeItem, makePart } from './things.js';
-import { makeRide } from './rides.js';
-import { bust as bustOf, makePlace, makeTower, LOOKS } from './models.js';
+import { renderThumbs, makePart } from './fix.js';
+import { bust as bustOf, makePlace, makeItem, makeRide, makeTower, LOOKS } from './models.js';
 import { makePlace2, makeProject, PLACES2 } from './places2.js';
 import { makePet, makeFish } from './pets.js';
 import { makeFurniture } from './furniture.js';
-import { bustOfPlayer } from './people.js';
 import { makeIngredient } from './jobs.js';
 import { workThing, WORK_PICS } from './net/work-things.js';
 import { INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.js';
@@ -27,7 +24,7 @@ const recipes = () => {
     ['place-garage', () => makePlace('garage'), -0.45, 0.32, 0.9], ['place-scrap', () => makePlace('scrap'), -0.45, 0.32, 0.9],
     ...Object.keys(PLACES2).map((id) => [`place-${id}`, () => makePlace2(id), id === 'pier' ? -0.9 : -0.45, 0.34, id === 'site' ? 0.95 : 0.9]), ...Object.keys(PROJECTS).map((id) => [`place-${id}`, () => makeProject(id), -0.45, 0.34, 0.9]),
     ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
-    ...Object.keys(STYLE).map((id, i) => { const { slot } = STYLE[id]; const near = slot === 'hat' || slot === 'face'; return [`style-${id}`, () => bustOfPlayer({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i % 10]], hair: near ? 'short' : LOOKS[i % 8].hair, extras: [id] }, near), slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, near ? 1 : 0.92]; }),
+    ...Object.keys(STYLE).map((id, i) => [`style-${id}`, () => { const p = bust({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i]], hair: ['beanie', 'flower', 'helmet', 'crown', 'phones'].includes(id) ? 'short' : LOOKS[i % 8].hair, extras: [id] })(); return p; }, STYLE[id].slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, 0.95]),
     ...Object.keys(WORK_PICS).map((id) => [`work-${id}`, () => workThing(WORK_PICS[id]), -0.5, 0.45, 0.85]),
     ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]),
   ];
@@ -42,4 +39,4 @@ export async function loadThumbs() {
   } });
 }
 // Draws every picture. Used to fill those folders after the models change.
-export const drawAll = (only = /./) => renderThumbs(recipes().filter(([id]) => only.test(id)), 'image/webp');
+export const drawAll = () => renderThumbs(recipes(), 'image/webp');

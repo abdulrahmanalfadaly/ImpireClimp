@@ -35,3 +35,26 @@ export function makeFish(f) {
   }
   const g = k.build(); g.scale.setScalar(s); return g;
 }
+
+// Adds hats, glasses and back pieces to a person made by makePerson.
+export function wear(kitHead, kitBody, items) {
+  const h = kitHead; const b = kitBody; const on = (id) => items.includes(id);
+  if (on('beanie')) { h.box(0.86, 0.34, 0.78, '#ff5d47', 0, 0.46, 0, { round: 0.16, seg: 3 }); h.box(0.9, 0.14, 0.82, '#ffffff', 0, 0.42, 0, { round: 0.06 }); h.ball(0.14, '#ffffff', 0, 0.9, 0); }
+  if (on('flower')) for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; h.ball(0.11, ['#ff7eb6', GOLD, '#ffffff', '#8b5cf6'][i % 4], Math.cos(a) * 0.4, 0.66, Math.sin(a) * 0.36, { seg: 8, rows: 6 }); }
+  if (on('phones')) { h.torus(0.42, 0.055, '#20222b', 0, 0.4, 0, { arc: PI, seg: 20 }); for (const s of [-1, 1]) { h.cyl(0.17, 0.17, 0.13, '#2e9bff', s * 0.43, 0.24, 0, { r: [0, 0, PI / 2] }); h.cyl(0.1, 0.1, 0.16, '#ffffff', s * 0.44, 0.22, 0, { r: [0, 0, PI / 2] }); } }
+  if (on('helmet')) { h.torus(0.42, 0.09, '#e4eaf5', 0, -0.02, 0, { r: [PI / 2, 0, 0] }); for (const s of [-1, 1]) h.box(0.12, 0.5, 0.4, '#e4eaf5', s * 0.46, 0.12, 0, { round: 0.05 }); h.box(0.9, 0.28, 0.84, '#e4eaf5', 0, 0.62, -0.02, { round: 0.13, seg: 3 }); h.box(0.94, 0.86, 0.3, '#e4eaf5', 0, 0, -0.34, { round: 0.13 }); h.box(0.2, 0.1, 0.05, '#ff5d47', 0, 0.74, 0.41); }
+  if (on('crown')) { h.cyl(0.36, 0.32, 0.2, GOLD, 0, 0.72, 0, { g: 'shiny', seg: 20 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; h.add(new THREE.ConeGeometry(0.11, 0.24, 4), GOLD, { p: [Math.cos(a) * 0.29, 1.0, Math.sin(a) * 0.29], g: 'shiny' }); h.ball(0.05, ['#ff5d47', '#2e9bff', '#22c58b'][i % 3], Math.cos(a) * 0.35, 0.82, Math.sin(a) * 0.35); } }
+  if (on('pirate')) { h.box(0.9, 0.2, 0.84, '#1b2747', 0, 0.44, 0, { round: 0.08 }); h.ball(0.5, '#1b2747', 0, 0.62, 0, { s: [1.25, 0.62, 0.62] }); h.box(1.22, 0.08, 0.1, GOLD, 0, 0.5, 0.36, { round: 0.03 }); h.ball(0.11, '#ffffff', 0, 0.72, 0.3, { s: [1, 1, 0.5] }); for (const s of [-1, 1]) h.box(0.34, 0.05, 0.04, '#ffffff', 0, 0.6, 0.34, { r: [0, 0, s * 0.5] }); }
+  if (on('patch')) { h.box(0.24, 0.2, 0.05, '#14121c', 0.17, 0.22, 0.385, { round: 0.02 }); h.box(0.84, 0.05, 0.8, '#14121c', 0, 0.34, 0, { r: [0, 0, -0.08], round: 0.01 }); }
+  if (on('party')) { h.add(new THREE.ConeGeometry(0.28, 0.62, 20), '#ff5d47', { p: [0, 0.98, 0] }); for (let i = 0; i < 9; i++) { const y = 0.76 + (i % 3) * 0.16; const r = 0.27 * (1 - (y - 0.67) / 0.62); h.ball(0.045, ['#ffffff', GOLD, '#38e8ff'][i % 3], Math.cos(i * 2.1) * r, y, Math.sin(i * 2.1) * r, { seg: 7, rows: 5 }); } h.ball(0.1, GOLD, 0, 1.3, 0); }
+  if (on('spinner')) { h.box(0.88, 0.14, 0.8, '#ffc83d', 0, 0.44, 0, { round: 0.06 }); h.box(0.5, 0.06, 0.24, '#ff5d47', 0, 0.44, 0.48, { round: 0.03 }); for (const [x, z, c] of [[-1, -1, '#2e9bff'], [1, -1, '#ff5d47'], [-1, 1, '#ff5d47'], [1, 1, '#2e9bff']]) h.box(0.42, 0.28, 0.38, c, x * 0.2, 0.55, z * 0.18, { round: 0.12, seg: 3 }); h.cyl(0.03, 0.03, 0.2, '#30343f', 0, 0.8, 0, { seg: 6 }); for (const s of [-1, 1]) h.box(0.4, 0.03, 0.13, '#22c58b', s * 0.21, 0.98, 0, { r: [s * 0.35, 0, 0], round: 0.01 }); }
+  if (on('stars')) for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2 + PI / 2; h.add(new THREE.ConeGeometry(0.055, 0.12, 4), GOLD, { p: [s * 0.17 + Math.cos(a) * 0.1, 0.33 + Math.sin(a) * 0.1, 0.38], r: [0, 0, a - PI / 2], g: 'shiny' }); } h.cyl(0.095, 0.095, 0.04, '#30343f', s * 0.17, 0.31, 0.385, { r: [PI / 2, 0, 0], seg: 16 }); }
+  if (on('jet')) for (const s of [-1, 1]) { b.cyl(0.13, 0.13, 0.56, '#e4eaf5', s * 0.16, 0.5, -0.32, { g: 'shiny' }); b.ball(0.13, '#ff5d47', s * 0.16, 1.06, -0.32, { s: [1, 1.2, 1] }); b.cyl(0.07, 0.12, 0.12, '#30343f', s * 0.16, 0.4, -0.32); b.add(new THREE.ConeGeometry(0.09, 0.3, 10), '#ffb02e', { p: [s * 0.16, 0.24, -0.32], r: [PI, 0, 0], g: 'neon' }); }
+  if (on('shades')) { h.box(0.62, 0.17, 0.06, '#14121c', 0, 0.26, 0.35, { round: 0.05 }); for (const s of [-1, 1]) h.box(0.04, 0.05, 0.4, '#14121c', s * 0.37, 0.33, 0.16); }
+  if (on('round')) { for (const s of [-1, 1]) h.torus(0.12, 0.025, '#8a5a33', s * 0.165, 0.33, 0.37, { seg: 18 }); h.box(0.1, 0.03, 0.03, '#8a5a33', 0, 0.34, 0.38); }
+  // A small bag on a belt, with a big zip.
+  if (on('zip')) { b.box(0.6, 0.09, 0.4, '#20304f', 0, 0.58, 0, { round: 0.03 }); b.box(0.36, 0.24, 0.16, '#12a871', 0, 0.5, 0.23, { round: 0.06 }); b.box(0.28, 0.035, 0.03, GOLD, 0, 0.65, 0.31, { g: 'shiny' }); b.box(0.05, 0.09, 0.03, GOLD, 0.12, 0.58, 0.325, { g: 'shiny' }); }
+  if (on('pack')) { b.box(0.48, 0.52, 0.24, '#2e9bff', 0, 0.55, -0.28, { round: 0.1 }); b.box(0.32, 0.22, 0.1, GOLD, 0, 0.6, -0.42, { round: 0.05 }); }
+  if (on('cape')) { b.box(0.62, 0.86, 0.05, '#e8344e', 0, 0.26, -0.27, { r: [0.12, 0, 0] }); b.box(0.5, 0.1, 0.4, '#e8344e', 0, 1.04, -0.02, { round: 0.04 }); }
+  if (on('wings')) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = 0.75 - i * 0.36; const l = 0.72 - i * 0.07; b.box(l, 0.15, 0.05, i % 2 ? '#ffe08a' : GOLD, s * (0.16 + Math.cos(a) * l * 0.5), 0.82 + Math.sin(a) * l * 0.5, -0.24 - i * 0.012, { round: 0.02, r: [0, 0, s * a], g: 'shiny' }); }
+}
