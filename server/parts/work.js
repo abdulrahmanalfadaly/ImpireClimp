@@ -1,6 +1,6 @@
 // Work Town: the companies where people work as a team, and what a shift pays. The boss works there, and whoever is hired.
 import { no, has, near } from '../tools.js';
-import { nameOf } from '../../public_html/play-online/js/net/rules.js';
+import { called } from '../../public_html/play-online/js/net/rules.js';
 import { JOBS, YARDS, STATIONS, SHIFT, TEAM, boardAt, openShift, runShift, use, rate, shareOf, teamBonus } from '../../public_html/play-online/js/net/work-rules.js';
 import { takeShift, giveBack, shiftPay, shiftDone } from './companies.js';
 
@@ -28,7 +28,7 @@ export default {
   actions: {
     workJoin(c, r, job) {
       if (!has(JOBS, job)) return no('There is no such job.'); if (!near(c, r, ...boardAt(job), 14)) return no('Come to the building first.'); const now = of(c, r.id); if (now) return now.job === job ? {} : no('Finish your other shift first.'); let s = c.yards[job]; if (s && s.ids.length >= TEAM) return no('This team is full. Start the next shift with them.'); if (s?.phase === 'go' && s.until - c.now() < 15000) return no('This shift is almost over. Start the next one with them.');
-      const x = takeShift(c, r, job); if (x.err) return x; if (!s) { s = c.yards[job] = openShift(job, c.now()); s.hire = {}; c.news('job', `${r.s.player.name} is starting a shift in the ${nameOf(job, c.shops[job]).replace(/^The /, '')}`, r.id, boardAt(job)); } s.hire[r.id] = x.hire; s.ids.push(r.id); s.pts[r.id] = 0; seen(c); return {};
+      const x = takeShift(c, r, job); if (x.err) return x; if (!s) { s = c.yards[job] = openShift(job, c.now()); s.hire = {}; c.news('job', `${r.s.player.name} is starting a shift at ${called(job, c.shops[job])}`, r.id, boardAt(job)); } s.hire[r.id] = x.hire; s.ids.push(r.id); s.pts[r.id] = 0; seen(c); return {};
     },
     workLeave(c, r) { quit(c, r.id); return {}; },
     workUse(c, r, st) { const s = of(c, r.id); if (s?.phase !== 'go') return no('No shift'); const q = STATIONS[s.job].find((x) => x.id === st); if (!q || !near(c, r, q.x, q.z, 3.2)) return no('Too far'); const t = c.now(); if (t - (r.tmp?.used || 0) < 180) return no('Slow down'); const u = use(s, r.id, st, t, true); if (!u) return no('Nothing to do'); r.tmp.used = t; seen(c); return {}; },

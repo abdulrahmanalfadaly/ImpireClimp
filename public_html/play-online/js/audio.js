@@ -52,9 +52,9 @@ export class Sound {
       default:
     }
   }
-  // A soft looping beat with a melody that never repeats exactly.
+  // A soft looping beat with a melody that never repeats exactly. It stops while `rest` is on, for something with its own music.
   sequence() {
-    const c = this.ctx; if (!c || !this.set.music || document.hidden) { if (c) this.next = c.currentTime + 0.1; return; }
+    const c = this.ctx; if (!c || !this.set.music || this.rest || document.hidden) { if (c) this.next = c.currentTime + 0.1; return; }
     const beat = 60 / 88 / 2; const bus = this.music;
     const chords = [[262, 330, 392, 494], [220, 262, 330, 392], [175, 262, 330, 440], [196, 247, 294, 440]]; const scale = [523, 587, 659, 784, 880, 1047];
     while (this.next < c.currentTime + 0.25) {

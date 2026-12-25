@@ -10,7 +10,7 @@ export const siteOf = (id) => SITES.find((s) => s.id === id) || null;
 // From a place on the course to a place in the city, and back.
 export const toCity = (site, x, z) => [site.x - W / 2 + x, Z0 + z];
 export const toCourse = (site, x, z) => [x - site.x + W / 2, z - Z0];
-export const SITE_COST = 120; export const PRICE_MAX = 500; export const PIECES_MAX = 30; export const HIGH = 9; // money, money, how many pieces, and metres
+export let SITE_COST = 120; export const setSiteCost = (n) => { SITE_COST = n; }; export const PRICE_MAX = 500; export const PIECES_MAX = 30; export const HIGH = 9; // money, money, how many pieces, and metres
 
 // ---- the pieces: width and depth in cells, the name, and what it does ----
 export const KINDS = {
