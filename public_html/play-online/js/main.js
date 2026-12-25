@@ -4,7 +4,7 @@ import { fmt } from './state.js';
 import { World, STAND, LOTS } from './world.js';
 import { CityUI } from './net/cityui.js';
 import { Me, Net, local } from './net/net.js';
-import { Others, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
+import { Others, Bubbles, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
 import { Restart, cameBack } from './net/restart.js';
@@ -173,16 +173,16 @@ async function boot() {
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
   net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active && !(m.icon === 'shield' && areas.get('rob').knows())) ui.toast(m.icon, '', m.text); });
-  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) { mine.text = m.text; mine.till = world.t + 3 + Math.min(4, m.text.length * 0.05); } else { others.say(m.id, m.text); if (!scene) sound.play('tap'); } });
+  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene) sound.play('tap'); } });
   net.on('emote', (m) => { if (m.id === me.id) mine.emote = { e: m.e, until: world.t + 2.6 }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
   net.on('trade', (m) => ui.trade(m)); net.on('live', (m) => live.set(m.live, m.was)); net.on('coin', (m) => live.coin(m)); net.on('gate', (m) => live.gate(m));
   net.on('opened', (m) => { world.confetti(at(m.id, 5)); setTimeout(() => world.confetti(at(m.id, 4)), 350); sound.play('big'); }); net.on('built', (m) => { const l = LOTS[m.id]; world.confetti(V(l.x, 4, l.z)); sound.play('big'); });
 
   // ---- your own speech bubble, emotes, and telling the city where you are ----
-  const mine = { text: '', till: 0, emote: null, el: null }; let sent = null; let sendT = 0;
+  const mine = { talk: new Bubbles(), emote: null, el: null }; let sent = null; let sendT = 0;
   function drawMe() {
     const p = world.player; const e = mine.emote; if (e) { restEmote(p.person, p.rideId); if (world.t < e.until) poseEmote(p.person, e, world.t, p.rideId); else mine.emote = null; }
-    const talk = world.t < mine.till ? mine.text : ''; const s = talk && project(V(p.root.position.x, 2.6, p.root.position.z)); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div><p></p></div>'; tags.append(mine.el); } mine.el.hidden = false; const q = mine.el.querySelector('p'); if (q.textContent !== talk) q.textContent = talk; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
+    const s = mine.talk.tick(world.t) && project(V(p.root.position.x, 2.6, p.root.position.z)); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div></div>'; mine.el.firstChild.append(mine.talk.el); tags.append(mine.el); } mine.el.hidden = false; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
   }
   function tell(dt) {
     sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);

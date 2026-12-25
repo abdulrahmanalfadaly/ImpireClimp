@@ -51,6 +51,16 @@ export function cityThumbs(base) {
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
 
+// What somebody said lately, over their head. The newest is at the bottom and pushes the older ones up, so nothing is lost when they type fast.
+const BUBBLES = 3; const BUBBLE_TIME = 15;
+export class Bubbles {
+  constructor() { this.el = document.createElement('div'); this.el.className = 'said'; this.el.hidden = true; this.list = []; }
+  say(text, t) { const p = document.createElement('p'); p.textContent = text; this.el.append(p); this.list.push({ p, till: t + BUBBLE_TIME }); this.el.hidden = false; if (this.list.length > BUBBLES) this.drop(); }
+  drop() { this.list.shift().p.remove(); this.el.hidden = !this.list.length; }
+  // Takes the old ones away, and tells whether there is anything left to show.
+  tick(t) { while (this.list.length && this.list[0].till <= t) this.drop(); return this.list.length > 0; }
+}
+
 export class Others {
   constructor(world, el, project) { Object.assign(this, { w: world, el, project }); this.who = new Map(); this.me = null; this.t = 0; this.frame = 0; this.most = 20; this.v = V(0, 0, 0); }
   setMe(id) { this.me = id; }
@@ -58,7 +68,7 @@ export class Others {
   setPeople(list) {
     this.list = list; const on = new Set();
     for (const p of list) {
-      if (!p.online || p.id === this.me) continue; on.add(p.id); let o = this.who.get(p.id); if (!o) { o = { id: p.id, to: null, x: 0, z: 0, f: 0, v: 0, m: 0, seen: false, tick: (this.who.size * 7) % 4 }; this.who.set(p.id, o); }
+      if (!p.online || p.id === this.me) continue; on.add(p.id); let o = this.who.get(p.id); if (!o) { o = { id: p.id, to: null, x: 0, z: 0, f: 0, v: 0, m: 0, seen: false, talk: new Bubbles(), tick: (this.who.size * 7) % 4 }; this.who.set(p.id, o); }
       const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); } if (o.name !== `${p.name}|${p.rank}`) { o.name = `${p.name}|${p.rank}`; if (o.tag) o.tag.querySelector('b').textContent = p.name; }
     }
     for (const [id, o] of this.who) if (!on.has(id)) { this.drop(o); o.tag?.remove(); this.who.delete(id); }
@@ -69,7 +79,7 @@ export class Others {
     const { p } = o; o.root = new THREE.Group(); o.person = makePerson({ ...fullLook(p) }); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); if (p.ride) o.root.add(makeRide(p.ride));
     this.w.scene.add(o.root); if (p.pet) { o.pet = makePal(p.pet, p.petStage || 0); o.pet.position.set(o.x - 1, 0.14, o.z); this.w.scene.add(o.pet); }
   }
-  say(id, text) { const o = this.who.get(id); if (o) { o.bubble = text; o.bubbleT = this.t + 3 + Math.min(4, text.length * 0.05); } }
+  say(id, text) { const o = this.who.get(id); if (o) o.talk.say(text, this.t); }
   emote(id, e) { const o = this.who.get(id); if (o) o.emote = { e, until: this.t + 2.6 }; }
   nearest(x, z, max) { let best = null; let bd = max; for (const o of this.who.values()) { if (!o.seen || o.m === 3 || !o.root?.visible) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } } return best; }
   // The people under a tap or a click.
@@ -90,7 +100,7 @@ export class Others {
       o.y = (o.y ?? 0.14) + (this.w.groundY(o.x, o.z) - (o.y ?? 0.14)) * Math.min(1, dt * 14); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const ride = o.p.aboard ? 'row' : o.p.ride; if (o.p.aboard) this.seat(o);
       if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, o.v, stance(ride)); if (o.emote) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } }
       if (o.pet) { o.pet.visible = close && ride !== 'kart' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
-      this.drawTag(o, tags && (o.bubble ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
+      this.drawTag(o, tags && (o.talk.tick(t) ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });
   }
   // Somebody on another person's boat sits exactly in their seat.
@@ -98,7 +108,7 @@ export class Others {
   walkPet(o, dt) { const m = o.pet.position; const gx = o.x - Math.sin(o.f) * 1.5 + Math.cos(o.f) * 0.7; const gz = o.z - Math.cos(o.f) * 1.5 - Math.sin(o.f) * 0.7; const dx = gx - m.x; const dz = gz - m.z; const d = Math.hypot(dx, dz); const go = d > 0.4 ? Math.min(20, d * 4) : 0; if (go) { m.x += (dx / d) * Math.min(d, go * dt); m.z += (dz / d) * Math.min(d, go * dt); o.pet.rotation.y = Math.atan2(dx, dz); } m.y = o.y; posePet(o.pet, this.t, go); }
   drawTag(o, show) {
     const s = show && this.project(this.v.set(o.x, 2.55 + (LIFT[o.p.ride]?.[0] || 0), o.z)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
-    if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><p hidden></p><b></b><small></small></div>'; o.tag.querySelector('b').textContent = o.p.name; this.el.append(o.tag); } const under = `${o.p.role?.[0] || ''}|${o.p.crew?.color || ''}|${o.p.crew?.name || ''}|${o.p.title || ''}|${o.p.wanted || ''}`; if (o.under !== under) { o.under = under; const q = o.tag.querySelector('small'); o.tag.classList.toggle('wanted', !!o.p.wanted); q.textContent = [o.p.wanted && 'Wanted', o.p.role?.[0], o.p.crew?.name, o.p.title].filter(Boolean).join(', '); q.hidden = !q.textContent; q.style.background = o.p.role ? '' : o.p.crew?.color || ''; } o.tag.hidden = false; const talk = o.bubble && this.t < o.bubbleT ? o.bubble : ''; if (o.said !== talk) { o.said = talk; const q = o.tag.querySelector('p'); q.hidden = !talk; q.textContent = talk; } if (!talk) o.bubble = null; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
+    if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><b></b><small></small></div>'; o.tag.firstChild.prepend(o.talk.el); o.tag.querySelector('b').textContent = o.p.name; this.el.append(o.tag); } const under = `${o.p.role?.[0] || ''}|${o.p.crew?.color || ''}|${o.p.crew?.name || ''}|${o.p.title || ''}|${o.p.wanted || ''}`; if (o.under !== under) { o.under = under; const q = o.tag.querySelector('small'); o.tag.classList.toggle('wanted', !!o.p.wanted); q.textContent = [o.p.wanted && 'Wanted', o.p.role?.[0], o.p.crew?.name, o.p.title].filter(Boolean).join(', '); q.hidden = !q.textContent; q.style.background = o.p.role ? '' : o.p.crew?.color || ''; } o.tag.hidden = false; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
   }
 }
 
