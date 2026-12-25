@@ -115,7 +115,7 @@ async function boot() {
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
   let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
   const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob }[k](ctx)); };
-  const enter = (s) => { scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); };
+  const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home'); nearKey = null; };
   function play(id, practice) {
     if (scene || held()) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
@@ -267,14 +267,14 @@ async function boot() {
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing;
     if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = true; if (now.inWorld) { others.update(dt, false); areas.update(dt); } return; }
-    if (ui.perkDue && playing && !ui.open && !busy) ui.perks();
+    if (ui.perkDue && playing && !ui.open && !ui.talking && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
     world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t); areas.update(dt);
     if (playing && world.player) {
       drawMe();
       const p = world.player.root.position; near = stop ? null : nearby(); const key = near ? near.key + near.label : null;
       if (key !== nearKey) { nearKey = key; holdT = 0; const box = $('#prompt'); box.hidden = !near; if (near) pb.innerHTML = `<i class="prog"></i><kbd>E</kbd><span>${near.label}</span>`; if (!near) holding = false; }
-      if (near && !near.hold && going === near.id && !world.player.target) { going = null; use(near); }
+      if (near && !near.hold && going === near.id && !world.player.target && !ui.talking) { going = null; use(near); }
       if (near?.hold && holding) {
         world.player.target = null; world.player.path = []; world.player.work = 0.12; world.player.face = Math.PI; const was = Math.floor(holdT * 5); holdT += dt / 1.15; pb.querySelector('.prog').style.transform = `scaleX(${Math.min(1, holdT)})`;
         if (Math.floor(holdT * 5) !== was) { sound.play('hammer'); world.burst(V(near.spot.x, 1.4, near.spot.z - 0.9), ['#d9c7a8', '#ffffff', '#a7794c'], 5, { speed: 2.6, up: 3, life: 0.5, size: 0.14 }); }

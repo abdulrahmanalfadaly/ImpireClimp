@@ -11,7 +11,7 @@ import { isEgg } from './pets-rules.js';
 import { houseWorth, letsWorth } from './homes-rules.js';
 import { SHIRTS, SKINS, HAIRS } from '../models.js';
 import { muralUrl } from '../murals.js';
-import { SLICES, MAX_SLICES, NEED_SLICES, SELL_BACK, SAVINGS_CAP, SHOW_MAX, PHRASES, EMOTES, itemName, itemThumb, itemNote, sold, slicePrice, upgradeCost, topPrice, unitCost, wageOf, emptyOffer, petKind, offerCount, offerValue, thingValue, styleValue, furValue, rideValue, balance, PET_STAGES, NEW_LEVEL, SHIFTS_MAX, wageChoices, tipFor, petStage, petValue } from './rules.js';
+import { SLICES, MAX_SLICES, NEED_SLICES, SELL_BACK, SAVINGS_CAP, SHOW_MAX, itemName, itemThumb, itemNote, sold, slicePrice, upgradeCost, topPrice, unitCost, wageOf, emptyOffer, petKind, offerCount, offerValue, thingValue, styleValue, furValue, rideValue, balance, PET_STAGES, NEW_LEVEL, SHIFTS_MAX, wageChoices, tipFor, petStage, petValue } from './rules.js';
 
 Object.assign(I, {
   admin: '<path d="M12 3l7.500 2.800v5.400c0 4.500-3 8-7.500 9.800-4.500-1.800-7.500-5.300-7.500-9.800V5.800z"/><path d="M8.800 12l2.300 2.300 4.200-4.500"/>',
@@ -27,12 +27,12 @@ const ago = (at) => { const m = Math.round((Date.now() - at) / 6e4); return m < 
 
 export class CityUI extends GameUI {
   constructor(game, sound, thumbs, hooks) {
-    super(game, sound, thumbs, hooks); this.notes = {}; this.typing(); this.people = []; this.chat = []; this.picks = null; const el = document.querySelector('#talk'); el.innerHTML = icon('talk'); el.onclick = () => { if (!this.open) this.talk(); };
+    super(game, sound, thumbs, hooks); this.notes = {}; this.typing(); this.people = []; this.chat = []; this.picks = null; this.chatBox();
     game.on('step', (d) => { this.snd.play('win'); this.toast('flag', d.title, d.reward ? `Done! You earned a ${fmt(d.reward)} bonus.` : 'Done!'); }); game.on('shift', (d) => { this.snd.play('message'); this.toast('job', `${d.name} finished a shift`, `${d.stars} of 3 stars at the ${BIZ[d.shop].name}. Tell them how it went, from Shops on your phone.`); }); game.on('invited', (d) => { this.snd.play('message'); this.toast('job', `${d.name} wants to hire you`, `${fmt(d.wage)} a shift at the ${BIZ[d.shop].name}. Walk over to start.`); }); game.on('wantwork', (d) => { this.snd.play('message'); this.toast('job', `${d.name} is looking for work`, `Put up a help wanted sign at the ${BIZ[d.shop].name} to hire them.`); }); game.on('rated', (d) => { this.snd.play(d.tip ? 'coins' : 'message'); this.toast('star', `${d.name} says: ${['thanks for the help', 'good work', 'great work'][d.i]}`, d.tip ? `You got a ${fmt(d.tip)} tip.` : ''); });
     game.on('heart', (d) => { this.snd.play('perfect'); this.toast('heart', `${d.name} loves your stand`, 'You got a heart.'); }); game.on('gift', (d) => { this.snd.play('message'); this.toast('gift', `A present from ${d.name}!`, 'Open it from your phone.'); }); game.on('soldListed', (d) => { this.snd.play('coins'); this.toast('coin', `${d.name} bought your ${d.what.toLowerCase()}`, `${fmt(d.price)} in cash is in your pocket.`); });
   }
   // Redraws an open screen only when something on it really changed, so a tap is never lost to a redraw.
-  show(html, acts = {}, o = {}) { const typed = this.typed(); this.view = null; if (this.open && this.lastHtml === html && !o.raw) { this.acts = acts; this.onClose = o.onClose || null; return; } this.lastHtml = html; super.show(html, acts, o); this.typed(typed); }
+  show(html, acts = {}, o = {}) { this.hush(); const typed = this.typed(); this.view = null; if (this.open && this.lastHtml === html && !o.raw) { this.acts = acts; this.onClose = o.onClose || null; return; } this.lastHtml = html; super.show(html, acts, o); this.typed(typed); }
   close() { this.view = null; this.lastHtml = null; super.close(); }
   // Never while somebody is typing, because drawing the page again would lose the words.
   refresh() { const e = document.activeElement; if (this.open && this.view && !(e?.matches?.('input.field, textarea') && !e.closest('[hidden]'))) this.view(); }
@@ -271,11 +271,17 @@ export class CityUI extends GameUI {
   }
 
   // ---- talking ----
-  talk() {
-    if (!this.g.s.settings.chat) { this.show(`<header><div><h2>Chat is off</h2><p>You can still use emotes.</p></div></header><div class="stack">${this.emotes()}</div>`, { emo: (v) => { this.close(); this.hooks.emote(v); } }); return; }
-    const old = this.sheet.querySelector('#say')?.value || ''; const l = this.chat.slice(-12); this.show(`<header><div><h2>Talk</h2></div></header><div class="stack"><ul class="chatlog">${l.map((m) => `<li><b>${esc(m.id === this.g.id ? 'You' : m.name)}</b> ${esc(m.text)}</li>`).join('') || '<li class="muted">Nobody has said anything yet.</li>'}</ul><div class="chips">${PHRASES.map((p, i) => `<button class="chip" data-a="quick" data-v="${i}">${p}</button>`).join('')}</div>${this.emotes()}<div class="row sayrow"><input id="say" class="field" maxlength="120" autocomplete="off" placeholder="Write something" aria-label="Write something"><button class="btn gold" data-a="send">Say it</button></div></div>`, { quick: (v) => { this.close(); this.ask('say', +v); }, emo: (v) => { this.close(); this.hooks.emote(v); }, send: () => { const v = this.sheet.querySelector('#say').value.trim(); if (!v) return; this.close(); this.ask('say', v); } }); const i = this.sheet.querySelector('#say'); if (i) { i.value = old; i.onkeydown = (e) => { e.stopPropagation(); if (e.repeat && !i.value) e.preventDefault(); /* still holding the key that opened this */ if (e.key === 'Enter') this.acts.send(); if (e.key === 'Escape') this.close(); }; if (!document.body.classList.contains('touch')) i.focus(); const c = this.sheet.querySelector('.chatlog'); c.scrollTop = 1e6; }
+  // A small box next to the speech button. The game goes on behind it. Words that were not sent yet are still there the next time.
+  chatBox() {
+    const i = this.sayBox = document.querySelector('#say'); const el = document.querySelector('#talk'); el.innerHTML = icon('talk');
+    // Without this, pressing the button would first take the box away and then open it again.
+    el.onmousedown = (e) => e.preventDefault(); el.onclick = () => { if (this.talking) this.hush(); else if (!this.open) this.talk(); };
+    i.onblur = () => { if (document.activeElement !== i) this.hush(); /* not when only the window changed */ }; i.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.repeat && !i.value) e.preventDefault(); /* still holding the key that opened this */ if (e.key === 'Enter') this.sayIt(); if (e.key === 'Escape') this.hush(); };
   }
-  emotes() { return `<div class="emotes">${Object.entries(EMOTES).map(([k, n]) => `<button class="chip" data-a="emo" data-v="${k}">${n}</button>`).join('')}</div>`; }
+  get talking() { return !this.sayBox.parentElement.hidden; }
+  talk() { if (!this.g.s.settings.chat) { this.toast('talk', 'Chat is off', 'You can turn it on in Settings on your phone.'); return; } this.sayBox.parentElement.hidden = false; this.sayBox.focus(); }
+  hush() { if (!this.talking) return; this.sayBox.parentElement.hidden = true; this.sayBox.blur(); }
+  async sayIt() { const i = this.sayBox; const v = i.value.trim(); i.value = ''; this.hush(); if (!v) return; const r = await this.g.act('say', v); if (r.err) { this.no(r.err); if (!i.value) i.value = v; } }
   heard(m) { this.chat.push(m); if (this.chat.length > 40) this.chat.shift(); if (!this.g.s.settings.chat) return; const box = document.querySelector('#log'); const d = document.createElement('div'); d.innerHTML = `<b>${esc(m.id === this.g.id ? 'You' : m.name)}</b> ${esc(m.text)}`; box.append(d); while (box.children.length > 5) box.firstChild.remove(); setTimeout(() => d.remove(), 12000); }
   // The end of a city day. It does not stop the game, so nobody has to wait for anybody.
   dayDone(m) { const t = m.statement; const shops = (t.shops || []).reduce((a, x) => a + x.pay, 0); this.snd.play('night'); this.toast(t.profit >= 0 ? 'up' : 'coin', `Day ${m.day} is over`, `${shops > 0 ? `Your slices paid ${fmt(shops)}. ` : ''}${t.profit >= 0 ? 'Up' : 'Down'} ${fmt(Math.abs(t.profit))} in all.`); }

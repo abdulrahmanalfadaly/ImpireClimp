@@ -72,7 +72,7 @@ export const STEPS = [
   { title: 'Buy something broken', hint: 'The scrapyard sells it cheap. Broken is where the money hides.', spot: 'scrap', test: (r) => r.s.shelf.length > 0 || r.s.stats.flips > 0 },
   { title: 'Fix it at the garage', hint: 'Clean it, bolt it, paint it. Better work sells for more.', spot: 'garage', test: (r) => r.s.shelf.some((i) => i.stars > 0) || r.s.stats.flips > 0 },
   { title: 'Sell it for a profit', hint: 'You do not have to take the first offer.', spot: 'garage', test: (r) => r.s.stats.flips > 0, reward: 10 },
-  { title: 'Say hello to the city', hint: 'Press the speech button and pick a phrase or an emote.', test: (r) => r.s.said > 0, reward: 5 },
+  { title: 'Say hello to the city', hint: 'Press the speech button, write something and press Enter.', test: (r) => r.s.said > 0, reward: 5 },
   { title: 'Buy a slice of a shop', hint: 'Shops are cut into ten slices. Every night, each slice is paid its share.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
   { title: 'Show off your best work', hint: 'Fix something well and put it on show, on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
   { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
