@@ -17,5 +17,6 @@ import sea from './sea.js';
 import together from './together.js';
 import money from './money.js';
 import rob from './rob.js';
+import hide from './hide.js';
 
-export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob];
+export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob, hide];

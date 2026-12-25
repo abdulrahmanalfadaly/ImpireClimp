@@ -287,9 +287,10 @@ export class World {
     this.paths ||= new Paths([...this.blocks, ...(this.more?.blocks || [])], [...this.rounds, ...(this.more?.rounds || [])]); for (const [a, b] of this.paths.find(cx, cz, tx, tz)) out.push(V3(a, 0, b)); if (pier(z)) out.push(V3(0, 0, 32), V3(x, 0, z)); return out;
   }
   walkTo(x, z) { const p = this.player; p.path = this.route(x, z); p.target = p.path.shift() || null; }
-  pace() { if (typeof this.loan === 'string') return RIDES[this.loan].speed * (this.boostT > 0 ? 1.5 : 1); const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
+  // `foot` is a speed for a game that everybody plays on foot, whatever they own.
+  pace() { if (this.foot) return this.foot / 6.6; if (typeof this.loan === 'string') return RIDES[this.loan].speed * (this.boostT > 0 ? 1.5 : 1); const s = this.g.s; const own = s.ride ? RIDES[s.ride].speed : 1; return (this.loan ? Math.max(RIDES.board.speed, own) : own) * (this.g.has('legs') ? 1.15 : 1) * (this.boostT > 0 ? 1.55 : 1); }
   setRide() {
-    const p = this.player; const id = typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
+    const p = this.player; const id = this.foot ? null : typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
     if (!p || p.rideId === id) return;
     if (p.ride) free(p.ride);
     p.rideId = id; p.ride = id ? makeRide(id) : null; p.person.position.set(0, 0, 0);

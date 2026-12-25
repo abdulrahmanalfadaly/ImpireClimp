@@ -10,6 +10,8 @@ import { FINISH, PET_STAGES } from './rules.js';
 import { FURNITURE } from '../content.js';
 import { makeFurniture } from '../furniture.js';
 import { nameTag } from './nametag.js';
+import { KINDS } from './hide-rules.js';
+import { makeThing as makeHide } from './hide-things.js';
 
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
@@ -47,7 +49,7 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
   // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88]), Object.keys(FURNITURE).filter((id) => FURNITURE[id].gift).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.4, 0.3, 0.9])];
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])), Object.keys(FURNITURE).filter((id) => FURNITURE[id].out).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.4, 0.88]), Object.keys(FURNITURE).filter((id) => FURNITURE[id].gift).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.4, 0.3, 0.9])];
   const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
@@ -98,7 +100,7 @@ export class Others {
   update(dt, tags) {
     this.t += dt; const t = this.t; this.frame++; const c = this.w.focus; const near = [];
     for (const o of this.who.values()) {
-      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z); if (o.m !== 3 && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
+      if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
     }
     near.sort((x, y) => x.d - y.d); let built = 0;
     near.forEach((o, i) => {

@@ -6,7 +6,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 
 - **City centre:** repair and sell things, buy slices of shops, do jobs, and win the weekly crew cup.
 - **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
-- **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop.
+- **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop. Hide and seek starts there now and then: stand in the gold ring, and turn into a bush, a bin or a bench while somebody looks for you.
 - **Fun Park:** kart races, the colour floor, a money quiz, a big wheel and prizes for tickets.
 - **Work Town:** shifts as a team in a pizza kitchen, a toy factory, a farm and a fire yard.
 - **Harbor and Treasure Island:** boats with seats for friends, fishing together and treasure maps.
@@ -45,7 +45,7 @@ On the dashboard, open **Settings** and press **Update and restart**. Players se
 Without extra options only this computer can join. These can be added at the end of the command:
 
 - `--lan`: people on the same home network can join too. It prints the link to share with them.
-- `--calm`: no coin rain, street races or busy hours.
+- `--calm`: no coin rain, street races, busy hours or hide and seek.
 - `--admin NAME`: gives that player the Owner role in the game. You can also give roles from the dashboard.
 - `--backups`: keeps a copy of the city from each of the last 14 days in `server/data/backups/`.
 
