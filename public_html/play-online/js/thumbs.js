@@ -3,7 +3,7 @@
 import { renderThumbs } from './pictures.js';
 import { makeItem, makePart } from './things.js';
 import { makeRide } from './rides.js';
-import { bust as bustOf, makePlace, makeTower, LOOKS } from './models.js';
+import { bust as bustOf, makePlace, makeTower, LOOKS, SIZE } from './models.js';
 import { makePlace2, makeProject, PLACES2 } from './places2.js';
 import { makeFood } from './foodtruck.js';
 import { FOODS } from './net/truck-rules.js';
@@ -17,14 +17,14 @@ import { INGREDIENTS, FURNITURE, STYLE, PETS, FISH, PROJECTS } from './content.j
 import { BIZ_ORDER, ITEMS, PART_NAMES, RIDES, PAINTS } from './data.js';
 
 const recipes = () => {
-  const bossLook = { lemon: 0, coffee: 4, bikes: 3, arcade: 5, flats: 1, studio: 7 };
+  const bossLook = { coffee: 4, bikes: 3, arcade: 5, hotel: 1, studio: 7, pizza: 0, farm: 2, toys: 6 };
   const bust = (look) => () => bustOf(look);
   return [
     ...Object.keys(ITEMS).map((t, i) => [`item-${t}`, () => makeItem(t, PAINTS[i % 5].hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]),
     ...Object.keys(ITEMS).flatMap((t) => PAINTS.map((c) => [`item-${t}-${c.id}`, () => makeItem(t, c.hex), t === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
     ...Object.keys(PART_NAMES).map((t) => [`part-${t}`, () => makePart(t), -0.5, 0.25, 0.85]),
     ...Object.keys(RIDES).map((r) => [`ride-${r}`, () => makeRide(r), r === 'truck' ? -1.05 : -0.8, r === 'truck' ? 0.22 : 0.35, 0.82]), ...Object.keys(FOODS).map((f) => [`food-${f}`, () => makeFood(f), -0.5, 0.25, 0.85]),
-    ...BIZ_ORDER.flatMap((id) => [1, 2, 3].map((l) => [`place-${id}-${l}`, () => makePlace(id, { level: l }), -0.45, 0.32, 0.9])),
+    ...BIZ_ORDER.filter((id) => id in SIZE).flatMap((id) => [1, 2, 3].map((l) => [`place-${id}-${l}`, () => makePlace(id, { level: l }), -0.45, 0.32, 0.9])),
     ['place-bank', () => makePlace('bank'), -0.45, 0.3, 0.9], ['place-tower', () => makeTower(6), -0.5, 0.25],
     ...LOOKS.map((l, i) => [`face-${i}`, bust(l), 0.25, 0.08, 0.92]), ...BIZ_ORDER.map((id) => [`boss-${id}`, bust(LOOKS[bossLook[id]]), -0.25, 0.08, 0.92]),
     ['place-garage', () => makePlace('garage'), -0.45, 0.32, 0.9], ['place-scrap', () => makePlace('scrap'), -0.45, 0.32, 0.9],

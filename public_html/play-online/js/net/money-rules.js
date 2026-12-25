@@ -63,3 +63,4 @@ export const behind = (p, x, z) => { const dx = x - p.x; const dz = z - p.z; con
 
 // ---- Sly the raccoon ----
 export const SLY = { run: 5.7, sneak: 3.4, x0: -58, x1: 66, z0: -7, z1: 8, from: 17, time: 26e3, hold: 2000, min: 60 };
+export const RATES = { saving: 1, loan: 4 }; // what the bank pays and takes every night, in percent

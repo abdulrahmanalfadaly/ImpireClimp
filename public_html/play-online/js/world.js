@@ -4,7 +4,8 @@ import { Kit, mats, free } from './kit.js';
 import { makeWalker, posePerson, makePlace, makeTower, car, LOOKS, SIZE, SHIRTS } from './models.js';
 import { makePlayer, putOn } from './people.js';
 import { makeRide } from './rides.js';
-import { BIZ_ORDER, RIDES } from './data.js';
+import { BIZ, BIZ_ORDER, RIDES } from './data.js';
+import { fmt } from './state.js';
 import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places2.js';
 import { makePet, posePet } from './pets.js';
 import { PROJECTS } from './content.js';
@@ -19,20 +20,21 @@ const south = (id, x) => ({ x, z: 14.5, w: SIZE2[id][0], d: SIZE2[id][1] });
 const plot = (id, x, z) => ({ x, z, w: PROJECT_SIZE[id][0], d: PROJECT_SIZE[id][1] });
 export const LOTS = {
   garage: north('garage', -47), scrap: north('scrap', -31), bank: north('bank', -14.8),
-  bikes: north('bikes', 14.8), arcade: north('arcade', 30.4), flats: north('flats', 46.4), studio: north('studio', 62.4),
-  lemon: { x: -13, z: 14.5, w: 4, d: 2.4 }, coffee: { x: 14, z: 14.5, w: 8.4, d: 3 },
+  bikes: north('bikes', 14.8), arcade: north('arcade', 30.4), hotel: north('hotel', 46.4), studio: north('studio', 62.4),
+  coffee: { x: 14, z: 14.5, w: 8.4, d: 4 },
   tower: { x: 0, z: -30, w: 13, d: 11 },
   style: south('style', -60), auction: south('auction', -47), depot: south('depot', -31), wash: south('wash', 31), site: south('site', 48), pier: { x: 0, z: 33, w: 4.6, d: 1 },
   skate: plot('skate', -40, 27.5), stage: plot('stage', 20, 28), garden: plot('garden', 38, 27.5), light: plot('light', 65, 28.5),
 };
 // Where you stand to use a place.
 export const STAND = {
-  garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], flats: [46.4, -8], studio: [62.4, -7],
-  lemon: [-13, 18], coffee: [13.3, 18.3], tower: [0, -19.4],
+  garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], hotel: [46.4, -8], studio: [62.4, -7],
+  coffee: [13.3, 18.3], tower: [0, -19.4],
   style: [-60, 18.4], auction: [-47, 18.4], depot: [-31, 18.4], wash: [31, 18.4], site: [48, 18.9], pier: [0, 34.5],
   skate: [-40, 23.6], stage: [20, 24.2], garden: [38, 23.6], light: [61.6, 24.6],
 };
 export const JOB_PLACES = ['depot', 'wash', 'pier', 'auction', 'site'];
+const PLACES_1 = BIZ_ORDER.filter((id) => LOTS[id]); // the companies in Work Town stand in net/work.js
 const PLACES_2 = [...JOB_PLACES, 'style'];
 const PLOTS = Object.keys(PROJECTS);
 // Openings between the park buildings, used to find a way round them.
@@ -163,7 +165,7 @@ export class World {
     this.scene.add(pools);
 
     // Every building is solid by itself, so you can walk through all the gaps between them.
-    for (const id of ['garage', 'scrap', 'bank', ...BIZ_ORDER, 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2]); }
+    for (const id of ['garage', 'scrap', 'bank', ...PLACES_1, 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2]); }
   }
 
   sea() {
@@ -224,7 +226,7 @@ export class World {
     }
   }
   sendPerson(p) {
-    const open = BIZ_ORDER.filter((id) => this.g.s.biz[id]?.open);
+    const open = PLACES_1.filter((id) => this.g.s.biz[id]?.open);
     const wet = this.g.s.weather === 'rain';
     let to;
     p.shop = null;
@@ -305,32 +307,31 @@ export class World {
     const want = { garage: '1', scrap: '1', bank: '1', tower: `${s.floors}` };
     for (const id of PLACES_2) want[id] = '1';
     for (const id of PLOTS) want[id] = s.projects.includes(id) ? 'built' : this.g.projectsOpen() ? 'plot' : 'none';
-    for (const id of BIZ_ORDER) { const b = s.biz[id]; want[id] = b ? `${b.level}/${b.open ? 4 : b.fixed}` : 'x'; }
+    for (const id of PLACES_1) { const b = s.biz[id]; want[id] = b ? JSON.stringify([b.level, b.open, b.name, b.color, b.open ? 0 : BIZ[id].cost]) : 'x'; }
     for (const id in want) {
       const old = this.lots[id];
       if (old?.sig === want[id]) continue;
       if (old) { free(old.obj); delete this.lots[id]; }
       const b = s.biz[id];
-      const grime = BIZ_ORDER.includes(id) ? (b ? (b.open ? 0 : 1 - b.fixed * 0.2) : 1) : 0;
+      const grime = PLACES_1.includes(id) && !b?.open ? 1 : 0;
       if (want[id] === 'none') continue;
-      const obj = id === 'tower' ? makeTower(s.floors) : PLOTS.includes(id) ? (want[id] === 'built' ? makeProject(id) : makePlot(PROJECTS[id].name)) : PLACES_2.includes(id) ? makePlace2(id) : makePlace(id, { level: b?.level || 1, grime });
+      const obj = id === 'tower' ? makeTower(s.floors) : PLOTS.includes(id) ? (want[id] === 'built' ? makeProject(id) : makePlot(PROJECTS[id].name)) : PLACES_2.includes(id) ? makePlace2(id) : makePlace(id, { level: b?.level || 1, grime, name: b?.name, color: b?.color, sale: b && !b.open ? fmt(BIZ[id].cost) : null });
       obj.position.set(LOTS[id].x, 0.14, LOTS[id].z);
       this.scene.add(obj);
       this.lots[id] = { sig: want[id], obj, pop: first ? 0 : 1 };
     }
     this.blocks = this.blocks.filter((b) => !b.plot); for (const id of s.projects) { const l = LOTS[id]; this.blocks.push(Object.assign([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2], { plot: true })); } this.paths = null;
-    this.walls = [...this.towers]; const H = { garage: 5, scrap: 2.4, bank: 8, lemon: 1.6, coffee: 3.4, bikes: 6, arcade: 7.6, flats: 17, studio: 16, tower: 1 + s.floors * 2.7, depot: 3.2, wash: 3.3, auction: 3.3, site: 2.2, style: 3.3 };
+    this.walls = [...this.towers]; const H = { garage: 5, scrap: 2.4, bank: 8, coffee: 3.4, bikes: 6, arcade: 7.6, hotel: 17, studio: 16, tower: 1 + s.floors * 2.7, depot: 3.2, wash: 3.3, auction: 3.3, site: 2.2, style: 3.3 };
     for (const id in H) { const l = LOTS[id]; this.walls.push([l.x - l.w / 2, H[id], l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2]); }
   }
 
   fixSpots() {
     const out = [];
-    for (const id of BIZ_ORDER) {
-      const b = this.g.s.biz[id]; if (!b) continue; const l = LOTS[id]; const z = l.z + l.d / 2 + (l.w > 9 ? 2.2 : 1.5);
-      if (!b.open) for (let i = b.fixed; i < 4; i++) out.push({ id, x: l.x + (i - 1.5) * Math.max(1.9, l.w * 0.22), z, kind: 'build' });
-      else if (b.broken) out.push({ id, x: l.x + l.w * 0.28, z, kind: 'broken' });
+    for (const id of PLACES_1) {
+      const b = this.g.s.biz[id]; if (!b?.open || !b.broken) continue; const l = LOTS[id]; const z = l.z + l.d / 2 + (l.w > 9 ? 2.2 : 1.5);
+      out.push({ id, x: l.x + l.w * 0.28, z });
     }
-    return out;
+    return [...out, ...(this.moreSpots?.() || [])];
   }
 
   collide(p, r = 0.45) {
@@ -387,7 +388,7 @@ export class World {
 
     const spots = this.fixSpots();
     this.rings.forEach((r, i) => { const f = spots[i]; r.visible = !!f; if (f) { r.position.set(f.x, 0, f.z); r.scale.setScalar(1 + Math.sin(t * 4 + i) * 0.06); r.userData.tool.rotation.y = t * 2; } });
-    this.ringMat.color.set(spots.some((f) => f.kind === 'broken') && Math.sin(t * 6) > 0 ? '#ff5d47' : '#ffc83d');
+    this.ringMat.color.set(spots.length && Math.sin(t * 6) > 0 ? '#ff5d47' : '#ffc83d');
     const pp = this.player?.root.position;
     this.beacon.visible = !!target; this.arrow.visible = false;
     if (target && pp) {

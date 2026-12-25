@@ -1,8 +1,8 @@
 // The connection to the city, and this browser's copy of your own game.
 // Nothing here decides anything about money. It asks the server, then shows what came back.
-import { Resident, MINUTE_RATE, NEED_SLICES, NEW_LEVEL, NEW_BONUS, sold } from './rules.js';
-import { FISH, RUSH } from '../content.js';
-import { DAY_END, BIZ_ORDER } from '../data.js';
+import { Resident, MINUTE_RATE, NEW_LEVEL, NEW_BONUS, BIZ, BIZ_ORDER, started, sharesOf } from './rules.js';
+import { FISH } from '../content.js';
+import { DAY_END } from '../data.js';
 
 const KEY = 'empire-climb-city'; // this device's key to your character, plus sound settings
 export const local = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify({ ...local.get(), ...v })); } catch { /* private window: you can play, but this device will not remember you */ } } };
@@ -14,20 +14,18 @@ export class Me extends Resident {
   // The server's copy always wins, except for furniture you are moving around this very second.
   apply(s, gifts, shifts) {
     this.shifts = shifts || [];
-    const { settings, home, house } = this.s; this.s = { ...this.s, ...s, settings, biz: {}, projects: [], market: { own: s.market.own } }; if (this.homeOpen) this.s.home = home; if (this.homeOpen === 'garden' && this.s.house) this.s.house.garden = house.garden; this.gifts = gifts || []; this.link(); this.emit('change');
+    const { settings, home, house } = this.s; this.s = { ...this.s, ...s, settings, projects: [] }; if (this.homeOpen) this.s.home = home; if (this.homeOpen === 'garden' && this.s.house) this.s.house.garden = house.garden; this.gifts = gifts || []; this.link(); this.emit('change');
   }
-  setCity(city) {
-    this.city = city; this.link(); this.biz = {}; for (const id of BIZ_ORDER) { const sh = city.shops[id]; if (sold(sh) >= NEED_SLICES || sh.open) this.biz[id] = sh; } this.emit('change');
-  }
+  setCity(city) { this.city = city; this.link(); this.biz = city.shops; for (const id of BIZ_ORDER) this.biz[id].open = started(this.biz[id]); this.emit('change'); }
   clock(m) { const c = this.city; c.minute = this.s.minute = m.minute; for (const id in m.shops) [c.shops[id].sold, c.shops[id].sales, c.shops[id].supplies] = m.shops[id]; this.emit('tickchange'); }
   advance(dt) { const c = this.city; if (c && !c.paused) c.minute = this.s.minute = Math.min(DAY_END, c.minute + dt * MINUTE_RATE); }
-  slices(id) { return this.city.shops[id].slices[this.id] || 0; }
+  shares(id) { return sharesOf(this.city.shops[id], this.id); }
   isBoss(id) { return this.city.shops[id].boss === this.id; }
-  // Working at a shop that is not yours needs a boss who is hiring, and the boss sets the wage.
-  hiring(id) { if (!RUSH[id] || this.isBoss(id)) return null; const h = this.city.shops[id].help; return h ? { ...h, left: h.left + (h.kept?.[this.id] ? 1 : 0), kept: !!h.kept?.[this.id] } : { wage: 0, left: 0, n: 0 }; }
+  // Working at a company that is not yours needs a boss who is hiring, and the boss sets the wage. Your own company never needs a sign.
+  hiring(id) { if (!BIZ[id]?.pay || this.isBoss(id)) return null; const sh = this.city.shops[id]; const h = started(sh) ? sh.help : null; return h ? { ...h, left: h.left + (h.kept?.[this.id] ? 1 : 0), kept: !!h.kept?.[this.id] } : { wage: 0, left: 0, n: 0 }; }
   jobLeft(id) { const h = this.hiring(id); return h ? Math.min(super.jobLeft(id), h.left) : super.jobLeft(id); }
-  jobBlocked(id) { const h = this.hiring(id); return (h && !h.n ? 'Nobody is hiring here right now.' : h && !h.left ? 'All of today\'s shifts here are taken.' : null) || super.jobBlocked(id); }
-  jobPay(id) { const h = this.hiring(id); return h ? Math.round(h.wage * (this.s.level < NEW_LEVEL ? NEW_BONUS : 1)) : super.jobPay(id); }
+  jobBlocked(id) { const h = this.hiring(id); return (h && !started(this.city.shops[id]) ? 'Nobody owns this place yet, so there is no work here.' : h && !h.n ? 'Nobody is hiring here right now.' : h && !h.left ? 'All of today\'s shifts here are taken.' : null) || super.jobBlocked(id); }
+  jobPay(id) { if (!BIZ[id]?.pay) return super.jobPay(id); const h = this.hiring(id); return Math.round((h ? h.wage * (this.s.level < NEW_LEVEL ? NEW_BONUS : 1) : BIZ[id].pay) * this.rested() * (this.has('tips') ? 1.15 : 1)); }
   act(name, ...args) { return this.wire.act(name, ...args); }
 
   // The mini games and your room still call the old rules directly. These versions remember what happened and tell the city afterwards.

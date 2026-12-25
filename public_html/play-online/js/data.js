@@ -60,7 +60,7 @@ export const BIZ = {
     upgrades: ['A bigger oven', 'Pizza delivery'],
   },
   hotel: {
-    name: 'Sunset Hotel', kind: 'Hotel', what: 'night', cost: 10000, base: 22, top: 120, unit: 20, step: 5, start: 60, wage: 100, pay: 0, job: 'stay', color: '#ff8a4c',
+    name: 'Sunset Hotel', kind: 'Hotel', what: 'night', cost: 10000, base: 22, top: 120, unit: 20, step: 5, start: 60, wage: 100, pay: 0, fee: 15, job: 'stay', color: '#ff8a4c',
     weather: { sunny: 1.05, hot: 1.05, cloudy: 0.95, rain: 0.95 }, boss: 'Marisol',
     pitch: 'Players without a house can stay here. The more of them, the more it earns.',
     upgrades: ['Rooftop garden', 'New lifts and balconies'],
