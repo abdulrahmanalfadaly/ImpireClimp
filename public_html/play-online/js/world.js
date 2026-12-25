@@ -4,7 +4,9 @@ import { Kit, mats, free } from './kit.js';
 import { makeWalker, posePerson, makePlace, makeTower, car, LOOKS, SIZE, SHIRTS } from './models.js';
 import { makePlayer, putOn } from './people.js';
 import { makeRide } from './rides.js';
-import { BIZ_ORDER, RIDES } from './data.js';
+import { BIZ, BIZ_ORDER, RIDES } from './data.js';
+import { started, nameOf, colorOf } from './net/company-rules.js';
+import { priceText } from './signs.js';
 import { makePlace2, makeProject, makePlot, SIZE2, PROJECT_SIZE } from './places2.js';
 import { makePet, posePet } from './pets.js';
 import { PROJECTS } from './content.js';
@@ -19,22 +21,26 @@ const south = (id, x) => ({ x, z: 14.5, w: SIZE2[id][0], d: SIZE2[id][1] });
 const plot = (id, x, z) => ({ x, z, w: PROJECT_SIZE[id][0], d: PROJECT_SIZE[id][1] });
 export const LOTS = {
   garage: north('garage', -47), scrap: north('scrap', -31), bank: north('bank', -14.8),
-  bikes: north('bikes', 14.8), arcade: north('arcade', 30.4), flats: north('flats', 46.4), studio: north('studio', 62.4),
-  lemon: { x: -13, z: 14.5, w: 4, d: 2.4 }, coffee: { x: 14, z: 14.5, w: 8.4, d: 3 },
+  bikes: north('bikes', 14.8), arcade: north('arcade', 30.4), hotel: north('hotel', 46.4), studio: north('studio', 62.4),
+  coffee: { x: 14, z: 14.5, w: 8.4, d: 4 }, // its front is on the side of the street
   tower: { x: 0, z: -30, w: 13, d: 11 },
   style: south('style', -60), auction: south('auction', -47), depot: south('depot', -31), wash: south('wash', 31), site: south('site', 48), pier: { x: 0, z: 33, w: 4.6, d: 1 },
   skate: plot('skate', -40, 27.5), stage: plot('stage', 20, 28), garden: plot('garden', 38, 27.5), light: plot('light', 65, 28.5),
 };
 // Where you stand to use a place.
 export const STAND = {
-  garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], flats: [46.4, -8], studio: [62.4, -7],
-  lemon: [-13, 18], coffee: [13.3, 18.3], tower: [0, -19.4],
+  garage: [-48.8, -7.6], scrap: [-31, -8.6], bank: [-14.8, -8], bikes: [14.8, -8], arcade: [30.4, -8], hotel: [46.4, -8], studio: [62.4, -7],
+  coffee: [14, 18.4], tower: [0, -19.4],
   style: [-60, 18.4], auction: [-47, 18.4], depot: [-31, 18.4], wash: [31, 18.4], site: [48, 18.9], pier: [0, 34.5],
   skate: [-40, 23.6], stage: [20, 24.2], garden: [38, 23.6], light: [61.6, 24.6],
 };
+// The cafe has a second side to use it from: the door on the street, where the townspeople go in. For a player who looks north, its window at the back is the better place.
+export const DOORS = { coffee: [14, 11.2] };
 export const JOB_PLACES = ['depot', 'wash', 'pier', 'auction', 'site'];
 const PLACES_2 = [...JOB_PLACES, 'style'];
 const PLOTS = Object.keys(PROJECTS);
+const SHOPS = BIZ_ORDER.filter((id) => LOTS[id]); // the companies on Climb Street. The others stand in Work Town, see net/work.js.
+const owned = (b) => !!b?.shares && started(b);
 // Openings between the park buildings, used to find a way round them.
 const GAPS = [-54, -38.5, -22, -7.6, 7, 22.5, 39.4, 56];
 
@@ -120,6 +126,7 @@ export class World {
     k.box(4, 1, 8, walk, -6, -0.86, -14.5); k.box(4, 1, 8, walk, 6, -0.86, -14.5);
     k.box(146, 1, 4, walk, 6, -0.86, 7);
     for (const [x0, z0, x1, z1] of ROADS.slice(2)) { const along = x1 - x0 > z1 - z0; const len = along ? x1 - x0 : z1 - z0; for (let u = 4; u < len - 4; u += 6) { const x = along ? x0 + u : (x0 + x1) / 2; const z = along ? (z0 + z1) / 2 : z0 + u; if (ROADS.filter(([a, b, c, d]) => x > a - 2 && x < c + 2 && z > b - 2 && z < d + 2).length < 2) k.box(along ? 2.4 : 0.22, 0.02, along ? 0.22 : 2.4, '#ffffff', x, 0.005, z); } }
+    flat([9.8, 8.8, 18.2, 12.7], walk, 0.12); // in front of the cafe
     // plaza around the fountain
     k.cyl(11, 11, 0.12, '#f0e8da', 0, 0, 18, { seg: 48 }); k.cyl(8.6, 8.6, 0.13, '#e3d6c0', 0, 0, 18, { seg: 48 }); k.box(44, 0.1, 5, '#f0e8da', 0, 0, 18.6);
     for (let i = 0; i < 64; i++) { const x = -148 + i * 5; if (x < 138 && Math.abs(x) > 6 && Math.abs(x + 100) > 6 && Math.abs(x - 88) > 6) k.box(2.4, 0.02, 0.22, '#ffffff', x, 0.005, 0); }
@@ -163,7 +170,7 @@ export class World {
     this.scene.add(pools);
 
     // Every building is solid by itself, so you can walk through all the gaps between them.
-    for (const id of ['garage', 'scrap', 'bank', ...BIZ_ORDER, 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2]); }
+    for (const id of ['garage', 'scrap', 'bank', ...SHOPS, 'tower', ...PLACES_2.filter((x) => x !== 'pier')]) { const l = LOTS[id]; this.blocks.push([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2]); }
   }
 
   sea() {
@@ -224,11 +231,11 @@ export class World {
     }
   }
   sendPerson(p) {
-    const open = BIZ_ORDER.filter((id) => this.g.s.biz[id]?.open);
+    const open = SHOPS.filter((id) => owned(this.g.s.biz[id]));
     const wet = this.g.s.weather === 'rain';
     let to;
     p.shop = null;
-    if (open.length && Math.random() < 0.62) { p.shop = open[Math.floor(Math.random() * open.length)]; const [x, z] = STAND[p.shop]; to = [x + (Math.random() - 0.5) * 5, z - 0.8]; if (z < 0) to[1] = -9; } else {
+    if (open.length && Math.random() < 0.62) { p.shop = open[Math.floor(Math.random() * open.length)]; const [x, z] = DOORS[p.shop] || STAND[p.shop]; to = [x + (Math.random() - 0.5) * 5, z - 0.8]; if (z < 0) to[1] = -9; } else {
       const r = Math.random(); const done = this.g.s.projects; if (done.length && r < 0.3 && !wet) { const [x, z] = STAND[done[Math.floor(Math.random() * done.length)]]; const g = GAPS.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)); const px = p.m.position; if (px.z > 10) { p.wait = 0.5; const back = GAPS.reduce((a, b) => (Math.abs(b - px.x) < Math.abs(a - px.x) ? b : a)); p.path = [[back, Math.max(19.6, px.z)], [back, 7]]; return; } p.path = [[px.x, px.z < 0 ? -6.8 : 7], [g, px.z < 0 ? -6.8 : 7], [g, 19.6], [x + (Math.random() - 0.5) * 4, z]]; return; } to = r < 0.3 && !wet ? [(Math.random() < 0.5 ? -1 : 1) * (5.2 + Math.random() * 3), 20 + Math.random() * 3] : r < 0.65 ? [-52 + Math.random() * 118, -8.6 + Math.random() * 2] : [-52 + Math.random() * 118, 6.4 + Math.random()];
     }
     const { x, z } = p.m.position; const side = (v) => (v < 0 ? -1 : 1); p.path = [];
@@ -305,31 +312,25 @@ export class World {
     const want = { garage: '1', scrap: '1', bank: '1', tower: `${s.floors}` };
     for (const id of PLACES_2) want[id] = '1';
     for (const id of PLOTS) want[id] = s.projects.includes(id) ? 'built' : this.g.projectsOpen() ? 'plot' : 'none';
-    for (const id of BIZ_ORDER) { const b = s.biz[id]; want[id] = b ? `${b.level}/${b.open ? 4 : b.fixed}` : 'x'; }
+    const shown = {}; for (const id of SHOPS) { const b = s.biz[id]; shown[id] = owned(b) ? { level: b.level, name: nameOf(id, b), color: colorOf(id, b) } : { level: b?.level || 1, sale: priceText(BIZ[id].cost) }; want[id] = JSON.stringify(shown[id]); }
     for (const id in want) {
       const old = this.lots[id];
       if (old?.sig === want[id]) continue;
       if (old) { free(old.obj); delete this.lots[id]; }
-      const b = s.biz[id];
-      const grime = BIZ_ORDER.includes(id) ? (b ? (b.open ? 0 : 1 - b.fixed * 0.2) : 1) : 0;
       if (want[id] === 'none') continue;
-      const obj = id === 'tower' ? makeTower(s.floors) : PLOTS.includes(id) ? (want[id] === 'built' ? makeProject(id) : makePlot(PROJECTS[id].name)) : PLACES_2.includes(id) ? makePlace2(id) : makePlace(id, { level: b?.level || 1, grime });
+      const obj = id === 'tower' ? makeTower(s.floors) : PLOTS.includes(id) ? (want[id] === 'built' ? makeProject(id) : makePlot(PROJECTS[id].name)) : PLACES_2.includes(id) ? makePlace2(id) : makePlace(id, shown[id]);
       obj.position.set(LOTS[id].x, 0.14, LOTS[id].z);
       this.scene.add(obj);
       this.lots[id] = { sig: want[id], obj, pop: first ? 0 : 1 };
     }
     this.blocks = this.blocks.filter((b) => !b.plot); for (const id of s.projects) { const l = LOTS[id]; this.blocks.push(Object.assign([l.x - l.w / 2, l.z + l.d / 2, l.x + l.w / 2, l.z - l.d / 2], { plot: true })); } this.paths = null;
-    this.walls = [...this.towers]; const H = { garage: 5, scrap: 2.4, bank: 8, lemon: 1.6, coffee: 3.4, bikes: 6, arcade: 7.6, flats: 17, studio: 16, tower: 1 + s.floors * 2.7, depot: 3.2, wash: 3.3, auction: 3.3, site: 2.2, style: 3.3 };
+    this.walls = [...this.towers]; const H = { garage: 5, scrap: 2.4, bank: 8, coffee: 3.3, bikes: 6, arcade: 7.6, hotel: 14, studio: 16, tower: 1 + s.floors * 2.7, depot: 3.2, wash: 3.3, auction: 3.3, site: 2.2, style: 3.3 };
     for (const id in H) { const l = LOTS[id]; this.walls.push([l.x - l.w / 2, H[id], l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2]); }
   }
 
   fixSpots() {
     const out = [];
-    for (const id of BIZ_ORDER) {
-      const b = this.g.s.biz[id]; if (!b) continue; const l = LOTS[id]; const z = l.z + l.d / 2 + (l.w > 9 ? 2.2 : 1.5);
-      if (!b.open) for (let i = b.fixed; i < 4; i++) out.push({ id, x: l.x + (i - 1.5) * Math.max(1.9, l.w * 0.22), z, kind: 'build' });
-      else if (b.broken) out.push({ id, x: l.x + l.w * 0.28, z, kind: 'broken' });
-    }
+    for (const id of SHOPS) { if (!this.g.s.biz[id]?.broken) continue; const l = LOTS[id]; const [, z] = STAND[id]; out.push({ id, x: l.x + l.w * 0.28, z: l.z + (z > l.z ? 1 : -1) * (l.d / 2 + (l.w > 9 ? 2.2 : 1.5)), kind: 'broken' }); }
     return out;
   }
 
@@ -479,7 +480,7 @@ export class World {
       p.t += dt; let v = 0; const m = p.m.position;
       if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) this.sendPerson(p); } else if (p.path.length) {
         const [x, z] = p.path[0]; const dx = x - m.x; const dz = z - m.z; const d = Math.hypot(dx, dz);
-        if (d < 0.25) { p.path.shift(); if (!p.path.length) { p.wait = 1.6 + Math.random() * 3; if (p.shop) { p.m.rotation.y = PI; this.onVisit?.(p.shop, m); } } } else {
+        if (d < 0.25) { p.path.shift(); if (!p.path.length) { p.wait = 1.6 + Math.random() * 3; if (p.shop) { p.m.rotation.y = DOORS[p.shop] ? 0 : PI; this.onVisit?.(p.shop, m); } } } else {
           v = p.v; m.x += (dx / d) * v * dt; m.z += (dz / d) * v * dt;
           const a = Math.atan2(dx, dz); let q = a - p.m.rotation.y; while (q > PI) q -= PI * 2; while (q < -PI) q += PI * 2; p.m.rotation.y += q * Math.min(1, dt * 8);
         }
