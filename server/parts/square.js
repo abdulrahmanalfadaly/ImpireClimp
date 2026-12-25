@@ -26,7 +26,7 @@ function finish(c) {
 }
 // Lets somebody offer up to four finished things at once, for the market and for auctions.
 export function parcel(r, raw) {
-  const o = cleanOffer(r, raw); o.cash = 0; o.slices = {}; const n = offerCount(o); if (!n) return no('Pick something first.'); if (n > BUNDLE) return no(`Up to ${BUNDLE} things at a time.`); if (o.items.some((u) => !r.s.shelf.find((i) => i.uid === u).stars)) return no('Fix it first.'); return { o };
+  const o = cleanOffer(r, raw); o.cash = 0; o.shares = {}; const n = offerCount(o); if (!n) return no('Pick something first.'); if (n > BUNDLE) return no(`Up to ${BUNDLE} things at a time.`); if (o.items.some((u) => !r.s.shelf.find((i) => i.uid === u).stars)) return no('Fix it first.'); return { o };
 }
 
 export { lent, refund, seen as squareSeen };
@@ -54,7 +54,7 @@ export default {
     leaveStand(c, r) { if (!r.s.stand) return no('You do not have a stand.'); r.s.stand = null; seen(c); return {}; },
     sellLot(c, r, raw, start) {
       const p = parcel(r, raw); if (p.err) return p; if (c.lots.filter((l) => l.by === r.id).length + (c.sale?.lot.by === r.id ? 1 : 0) >= LOTS_EACH) return no(`You can have ${LOTS_EACH} things in the auction at once.`); if (c.lots.length >= 30) return no('The auction house is full right now.');
-      const goods = c.take(r, p.o, 'stall'); delete goods.slices; const value = goodsValue(goods); start = Math.max(1, Math.min(Math.round(value * 2), Math.round(amt(start)) || 1)); c.lots.push({ id: `l${c.nextId++}`, by: r.id, name: r.s.player.name, goods, value, start }); r.changed(); seen(c); c.nextSale = Math.min(c.nextSale, 12); return { alone: c.on.size < 2, before: c.lots.length - 1 + (c.sale ? 1 : 0) };
+      const goods = c.take(r, p.o, 'stall'); delete goods.shares; const value = goodsValue(goods); start = Math.max(1, Math.min(Math.round(value * 2), Math.round(amt(start)) || 1)); c.lots.push({ id: `l${c.nextId++}`, by: r.id, name: r.s.player.name, goods, value, start }); r.changed(); seen(c); c.nextSale = Math.min(c.nextSale, 12); return { alone: c.on.size < 2, before: c.lots.length - 1 + (c.sale ? 1 : 0) };
     },
     pullLot(c, r, id) { const i = c.lots.findIndex((l) => l.id === id && l.by === r.id); if (i < 0) return no('It is too late to take that back.'); const [l] = c.lots.splice(i, 1); c.hand(r, l.goods, 'The auction house', 'You had no room, so we kept it safe for you.'); r.changed(); seen(c); return {}; },
     bidLot(c, r, n, id) {

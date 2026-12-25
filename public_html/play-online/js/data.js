@@ -4,17 +4,15 @@ export const DAY_START = 8 * 60;
 export const DAY_END = 22 * 60;
 export const MINUTES_PER_SECOND = 4.2; // one game day is about 200 real seconds
 
+// `living` is what a house owner pays every city day, and `debt` is the most the bank lets somebody owe.
 export const RANKS = [
-  { at: 0, name: 'Dreamer', living: 8 },
-  { at: 150, name: 'Hustler', living: 10 },
-  { at: 750, name: 'Shopkeeper', living: 18 },
-  { at: 4000, name: 'Boss', living: 50 },
-  { at: 20000, name: 'Mogul', living: 180 },
-  { at: 100000, name: 'Empire Builder', living: 600 },
+  { at: 0, name: 'Dreamer', living: 10, debt: 100 },
+  { at: 1000, name: 'Hustler', living: 45, debt: 1000 },
+  { at: 50000, name: 'Boss', living: 600, debt: 20000 },
   // From here on, money is not enough. The deeds are in net/climb-rules.js.
-  { at: 500000, name: 'Tycoon', living: 1500, deeds: ['bosses', 'grown'] },
-  { at: 2000000, name: 'Magnate', living: 4000, deeds: ['villa', 'cup', 'shifts'] },
-  { at: 10000000, name: 'City Legend', living: 10000, deeds: ['projects', 'star', 'rare'] },
+  { at: 500000, name: 'Leader', living: 3500, debt: 150000, deeds: ['companies', 'grown'] },
+  { at: 2000000, name: 'Legend', living: 10000, debt: 500000, deeds: ['villa', 'cup', 'upgraded'] },
+  { at: 10000000, name: 'The GOAT', living: 25000, debt: 2000000, deeds: ['projects', 'star', 'rare'] },
 ];
 
 // Your tower gains one floor each time your net worth passes one of these for the first time.
@@ -44,54 +42,71 @@ export const PAINTS = [
   { id: 'grape', name: 'Grape', hex: '#8b5cf6' },
 ];
 
+// The eight companies. Each one is a building that is bought once, and then belongs to whoever has its shares.
 // Demand is a straight line: the higher the price, the fewer people buy. `top` is the price where nobody buys.
+// `wage` is what its own staff costs every day, and `pay` is what a player gets for one normal shift there.
+// `job` is the work inside: 'rush' at the counter, 'team' in a yard, 'fix' with tools, 'show' on stage, or 'stay' for the hotel, where guests are what workers are elsewhere.
 export const BIZ = {
-  lemon: {
-    name: 'Lemonade Cart', what: 'cup', cost: 150, base: 80, top: 6, unit: 1, step: 0.5, start: 2, wage: 18, rent: 4,
-    weather: { sunny: 1.1, hot: 1.5, cloudy: 0.85, rain: 0.45 }, boss: 'Nadia',
-    pitch: 'Cheap to start and people love it on hot days. Rain is bad news.',
-    upgrades: ['Bigger jugs and a new umbrella', 'String lights and a second counter'],
-  },
   coffee: {
-    name: 'Coffee Truck', what: 'coffee', cost: 600, base: 124, top: 10, unit: 2, step: 0.5, start: 4, wage: 42, rent: 11,
-    weather: { sunny: 1, hot: 0.72, cloudy: 1.1, rain: 1.35 }, boss: 'Theo',
-    pitch: 'The opposite of lemonade. Cold, wet days are busy days.',
+    name: 'Corner Cafe', kind: 'Cafe', what: 'coffee', cost: 3000, base: 120, top: 10, unit: 2, step: 0.5, start: 5, wage: 40, pay: 45, job: 'rush', color: '#1f9e8f',
+    weather: { sunny: 1, hot: 0.8, cloudy: 1.1, rain: 1.25 }, boss: 'Theo',
+    pitch: 'The first real company for most people. Cold, wet days are busy days.',
     upgrades: ['Pastry shelf', 'Second espresso machine'],
   },
+  pizza: {
+    name: 'Pizza Kitchen', kind: 'Pizza kitchen', what: 'pizza', cost: 10000, base: 170, top: 24, unit: 6, step: 1, start: 12, wage: 120, pay: 130, job: 'team', color: '#12a871',
+    weather: { sunny: 1, hot: 0.85, cloudy: 1.05, rain: 1.2 }, boss: 'Nadia',
+    pitch: 'Everybody likes pizza. A good team makes it much faster.',
+    upgrades: ['A bigger oven', 'Pizza delivery'],
+  },
+  hotel: {
+    name: 'Sunset Hotel', kind: 'Hotel', what: 'night', cost: 10000, base: 22, top: 120, unit: 20, step: 5, start: 60, wage: 100, pay: 0, job: 'stay', color: '#ff8a4c',
+    weather: { sunny: 1.05, hot: 1.05, cloudy: 0.95, rain: 0.95 }, boss: 'Marisol',
+    pitch: 'Players without a house can stay here. The more of them, the more it earns.',
+    upgrades: ['Rooftop garden', 'New lifts and balconies'],
+  },
+  farm: {
+    name: 'City Farm', kind: 'Farm', what: 'basket', cost: 25000, base: 195, top: 40, unit: 8, step: 1, start: 20, wage: 240, pay: 260, job: 'team', color: '#d6402b',
+    weather: { sunny: 1.1, hot: 0.9, cloudy: 1, rain: 1.05 }, boss: 'Ama',
+    pitch: 'Fresh vegetables for the whole city. Seeds first, money later.',
+    upgrades: ['A greenhouse', 'A new tractor'],
+  },
   bikes: {
-    name: 'Wheel House', what: 'repair', cost: 2000, base: 55, top: 60, unit: 15, step: 2.5, start: 25, wage: 99, rent: 27,
-    weather: { sunny: 1.1, hot: 1, cloudy: 1, rain: 0.7 }, boss: 'Ines',
+    name: 'Wheel House', kind: 'Bike shop', what: 'repair', cost: 50000, base: 100, top: 140, unit: 35, step: 5, start: 75, wage: 370, pay: 420, job: 'fix', color: '#2e9bff',
+    weather: { sunny: 1.1, hot: 1, cloudy: 1, rain: 0.8 }, boss: 'Ines',
     pitch: 'Your fixing skills, turned into a real shop that works without you.',
     upgrades: ['Test track out front', 'Custom paint booth'],
   },
+  toys: {
+    name: 'Toy Factory', kind: 'Toy factory', what: 'toy', cost: 100000, base: 370, top: 60, unit: 14, step: 2, start: 30, wage: 560, pay: 700, job: 'team', color: '#ffc83d',
+    weather: { sunny: 1, hot: 1, cloudy: 1, rain: 1 }, boss: 'Bo',
+    pitch: 'Every toy needs three parts, and every team gets quicker.',
+    upgrades: ['Faster machines', 'A robot packer'],
+  },
   arcade: {
-    name: 'Neon Arcade', what: 'day pass', cost: 6000, base: 135, top: 40, unit: 5, step: 2.5, start: 15, wage: 216, rent: 54,
-    weather: { sunny: 0.95, hot: 0.95, cloudy: 1.05, rain: 1.4 }, boss: 'Kofi',
+    name: 'Neon Arcade', kind: 'Arcade', what: 'day pass', cost: 250000, base: 690, top: 50, unit: 6, step: 1, start: 24, wage: 1080, pay: 1400, job: 'rush', color: '#8b5cf6',
+    weather: { sunny: 0.95, hot: 0.95, cloudy: 1.05, rain: 1.3 }, boss: 'Kofi',
     pitch: 'Everyone runs inside when it rains.',
     upgrades: ['VR room', 'Weekly tournaments'],
   },
-  flats: {
-    name: 'Sunset Flats', what: 'night', cost: 18000, base: 28, top: 400, unit: 40, step: 10, start: 140, wage: 455, rent: 133,
-    weather: { sunny: 1, hot: 1, cloudy: 1, rain: 1 }, boss: 'Marisol',
-    pitch: 'Property. Steady money, whatever the weather does.',
-    upgrades: ['Rooftop garden', 'New lifts and balconies'],
-  },
   studio: {
-    name: 'Skyline Studio', what: 'ticket', cost: 55000, base: 104, top: 300, unit: 50, step: 5, start: 100, wage: 1064, rent: 308,
+    name: 'Skyline Studio', kind: 'Studio', what: 'ticket', cost: 2000000, base: 455, top: 400, unit: 60, step: 10, start: 200, wage: 4900, pay: 6500, job: 'show', color: '#e0559b',
     weather: { sunny: 1, hot: 0.95, cloudy: 1, rain: 1 }, boss: 'Jun',
     pitch: 'Live shows, streams and big nights. The top of the climb.',
     upgrades: ['Giant LED stage', 'World tour partners'],
   },
 };
-export const BIZ_ORDER = ['lemon', 'coffee', 'bikes', 'arcade', 'flats', 'studio'];
+export const BIZ_ORDER = Object.keys(BIZ);
 export const LEVELS = [
   { base: 1, top: 1 },
   { base: 1.5, top: 1.1, cost: 0.7 },
   { base: 2.2, top: 1.22, cost: 1.5 },
 ];
 export const BREAKS = {
-  lemon: 'Squeezer jammed', coffee: 'Leaky machine', bikes: 'Broken lift', arcade: 'Dead cabinet', flats: 'Burst pipe', studio: 'Blown speaker',
+  coffee: 'Leaky machine', pizza: 'Cold oven', hotel: 'Burst pipe', farm: 'Dry well', bikes: 'Broken lift', toys: 'Stuck machine', arcade: 'Dead cabinet', studio: 'Blown speaker',
 };
+// Colours an owner can give a company.
+export const COMPANY_COLORS = ['#ff5d47', '#ff8a4c', '#ffc83d', '#12a871', '#1f9e8f', '#2e9bff', '#2e7bff', '#8b5cf6', '#e0559b', '#d6402b', '#1b2747', '#7a4f2e'];
 
 export const RIDES = {
   board: { name: 'Skateboard', cost: 60, speed: 1.4, note: 'Get around faster, so you fit more deals into a day.' },
@@ -119,12 +134,12 @@ export const WEATHER = {
 import { MORE_LESSONS } from './content.js';
 export const LESSONS = {
   flip: ['Buy low, add value, sell high', 'You are not paid for the item. You are paid for the work you put into it. Profit is the sale price minus everything you spent.'],
-  profit: ['Sales are not profit', 'A busy shop can still lose money. Take away supplies, wages and rent before you celebrate.'],
+  profit: ['Sales are not profit', 'A busy shop can still lose money. Take away supplies and wages before you celebrate.'],
   payself: ['Pay yourself first', 'Save a slice the moment money comes in. If you wait to save what is left, there is usually nothing left.'],
   compound: ['Interest earns interest', 'The bank pays you on your savings, then pays you on that payment too. Time does the heavy lifting.'],
   cushion: ['Keep a cushion', 'Things break. Savings turn a disaster into a boring Tuesday.'],
   price: ['Price is a balancing act', 'Too cheap and you work for nothing. Too high and nobody comes. Try prices, watch the profit, adjust.'],
-  delegate: ['You cannot be everywhere', 'A manager costs money every day, but the shop runs at full speed while you build the next thing.'],
+  delegate: ['You cannot be everywhere', 'People who work for you cost money, but the company keeps earning while you build the next thing.'],
   debt: ['Debt is a tool with teeth', 'Borrowing to buy something that earns can work. Borrowing for something that does not earn makes you poorer every day.'],
   scam: ['If they cannot explain it, walk away', 'Guaranteed returns and pressure to hurry are the two biggest signs of a scam.'],
   want: ['Wants can wait a day', 'If you still want it tomorrow, it may be worth it. Most of the time the feeling passes.'],
@@ -133,7 +148,7 @@ export const LESSONS = {
   insure: ['Insurance swaps a big risk for a small bill', 'You pay a little so one bad day cannot wipe you out. It is worth it when the bad day would really hurt.'],
   subs: ['Free trials remember. You forget.', 'Small daily charges are easy to miss. Check what you are paying for and cancel what you do not use.'],
   bulk: ['Bulk is only cheap if you use it', 'A discount saves money when you would have bought it anyway.'],
-  invest: ['Money that makes money', 'Spending on a shop is different from spending on a treat. One pays you back every day.'],
+  invest: ['Money that makes money', 'Spending on a company is different from spending on a treat. One pays you back every day.'],
   networth: ['Net worth is the real score', 'Everything you own minus everything you owe. Cash in your pocket is only part of it.'],
   people: ['Good people are worth paying for', 'Losing someone who knows the job often costs more than a fair raise.'],
   rival: ['Do not race to the bottom', 'If you only win by being cheapest, someone can always go cheaper. Be better instead.'],

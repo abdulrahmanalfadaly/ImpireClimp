@@ -1,8 +1,8 @@
 // The way up: what the highest ranks ask for besides money, and what happens when somebody gets to the very top.
-import { RANKS, BIZ_ORDER } from '../data.js';
+import { RANKS, BIZ_ORDER, LEVELS } from '../data.js';
 import { JOB_PAY, PROJECTS } from '../content.js';
 import { fmt } from '../state.js';
-import { petStage, PET_STAGES } from './rules.js';
+import { petStage, PET_STAGES, companiesMax } from './rules.js';
 import { HOUSE_ORDER } from './homes-rules.js';
 import { CUPS, STAR_CUP } from './together-rules.js';
 
@@ -10,17 +10,16 @@ export const LEGEND = RANKS.length - 1;
 export const HELP = 0.05; // you helped with a city project once you gave this part of what it costs
 export const helpFor = (id) => PROJECTS[id].cost * HELP;
 export const helped = (r, id) => (r.city?.projects[id]?.by[r.id] || 0) + 0.001 >= helpFor(id);
-// The city knows its bosses by looking, and a browser is told who they are.
-const isBoss = (r, id) => { const c = r.city; return !!c?.shops[id].open && (c.boss ? c.boss(id) === r : c.shops[id].boss === r.id); };
+const mine = (r) => (r.city?.shops ? BIZ_ORDER.map((id) => r.city.shops[id]).filter((sh) => sh.boss === r.id) : []);
 const PRIZES = new Set([...CUPS.map((c) => c[3]), STAR_CUP]);
 
 // name, how many, how many so far, and where to start. A deed that is done stays done, whatever you sell later.
 export const DEEDS = {
-  bosses: ['Be the boss of 2 shops', 2, (r) => BIZ_ORDER.filter((id) => isBoss(r, id)).length, 'Whoever owns the most slices of an open shop is its boss.'],
+  companies: ['Own two companies', 2, (r) => mine(r).length, 'You own a company when you have the most shares of it.'],
   grown: ['Raise a pet to Grown', 1, (r) => (r.s.pals.some((p) => petStage(p) >= 2) ? 1 : 0), 'Feed it, play with it and walk it every day.'],
-  villa: ['Live in a villa', 1, (r) => (HOUSE_ORDER.indexOf(r.s.house?.size) >= HOUSE_ORDER.indexOf('villa') ? 1 : 0), 'Make your house bigger, or rent a big one.'],
-  cup: ['Win a season cup', 1, (r) => (r.s.season?.cups > 0 || [...r.s.home.store, ...r.s.home.items.map((i) => i.id)].some((id) => PRIZES.has(id)) ? 1 : 0), 'Fish, sales, stars, races and shifts bring points. See Leaders on your phone.'],
-  shifts: ['Finish 40 shifts', 40, (r) => (r.s.did.shift || 0) + r.s.work.shifts, 'In Work Town, or at the counter of somebody else\'s shop.'],
+  villa: ['Live in a villa', 1, (r) => (HOUSE_ORDER.indexOf(r.s.house?.size) >= HOUSE_ORDER.indexOf('villa') ? 1 : 0), 'Buy a house and make it bigger, twice.'],
+  cup: ['Win a season cup', 1, (r) => (r.s.season?.cups > 0 || [...r.s.home.store, ...r.s.home.items.map((i) => i.id)].some((id) => PRIZES.has(id)) ? 1 : 0), 'Reach the weekly goal with your crew, or be the best of the season. See Leaders on your phone.'],
+  upgraded: ['Fully upgrade one company', 1, (r) => (mine(r).some((sh) => sh.level >= LEVELS.length) ? 1 : 0), 'As the boss you choose the upgrades. Half of the profit pays for them.'],
   projects: ['Help with all four city projects', 4, (r) => Object.keys(PROJECTS).filter((id) => helped(r, id)).length, 'Give at least 5% of what each one costs. You can still help after it is built.'],
   star: ['Raise a star pet', 1, (r) => (r.s.pals.some((p) => petStage(p) >= 3) ? 1 : 0), 'A Grown pet becomes a star when you keep caring for it.'],
   rare: ['Own a rare item', 1, (r) => ([...r.s.shelf, ...r.s.show, ...r.s.lent].some((it) => it.finish) ? 1 : 0), 'Golden, Crystal or Galaxy. Try the auction, treasure or a trade.'],
@@ -30,7 +29,7 @@ export const deedsFor = (r, rank) => (RANKS[rank].deeds || []).map((id) => deedO
 // Deeds that were just done. Which rank they are for does not matter, so nobody has to do one twice.
 export const freshDeeds = (r) => Object.keys(DEEDS).filter((id) => !r.s.deeds.includes(id) && DEEDS[id][2](r) >= DEEDS[id][1]);
 // What gets better at a rank.
-export const gainOf = (rank) => `A job pays about ${fmt(JOB_PAY[rank])}.${{ 6: ' Classic cars turn up at the scrapyard on the way.', 7: ' Small planes turn up at the scrapyard on the way.', 8: ' The city throws a party, and you get a golden statue by the fountain.' }[rank] || ''}`;
+export const gainOf = (rank) => `A job pays about ${fmt(JOB_PAY[rank])}, and you can run ${companiesMax(rank)} companies.${{ 3: ' Classic cars turn up at the scrapyard on the way.', 4: ' Small planes turn up at the scrapyard on the way.', 5: ' The city throws a party, and you get a golden statue by the fountain.' }[rank] || ''}`;
 
 // ---- the golden statues and the party ----
 export const FOUNTAIN = [0, 18];

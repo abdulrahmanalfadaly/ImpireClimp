@@ -1,37 +1,37 @@
-// Everything beyond fixing and shops: jobs, perks, goals, investing, home, pets, city projects and the street ladder.
+// Everything beyond fixing and companies: jobs, perks, goals, home, pets, city projects and the street ladder.
 // Like data.js, this file holds only content and numbers. The rules that use them are in state.js.
 
 // What a good (2 star) job pays, by the best rank you have reached. Better clients call as you climb.
-export const JOB_PAY = [14, 26, 62, 175, 470, 900, 2000, 4500, 10000];
+export const JOB_PAY = [20, 110, 700, 1800, 4500, 10000];
 export const JOB_SLOTS = 2; // bookings per job per day, so a day is something you plan
 
 export const JOBS = {
   delivery: {
-    name: 'Delivery Dash', place: 'depot', hours: 2, x: 1, skill: 'Plan your route',
+    name: 'Delivery Dash', place: 'depot', x: 1, skill: 'Plan your route',
     pitch: 'Grab the parcels and get them all delivered before the clock runs out.',
     how: ['Every parcel has a glowing drop-off. You choose the order.', 'Ride over coins for extra pay and over arrows for a speed boost.', 'Finish early for more stars.'],
     unlock: 'Sell your first repair', open: (g) => g.s.stats.flips > 0, lesson: 'time',
   },
   wash: {
-    name: 'Bubble Wash', place: 'wash', hours: 2, x: 1.05, skill: 'Take your time',
+    name: 'Bubble Wash', place: 'wash', x: 1.05, skill: 'Take your time',
     pitch: 'Blast years of dirt off the walls of Climb Street. There is a hidden mural under every one.',
     how: ['Drag to spray. Wide cleans quickly, Jet cuts through the dark, stubborn spots.', 'Clean it all to add the mural to your album.', 'Missed a bit? Press Show dirt.'],
     unlock: 'Reach a net worth of $100', open: (g) => g.best() >= 100, lesson: 'finish',
   },
   fishing: {
-    name: 'Pier Fishing', place: 'pier', hours: 2, x: 0.95, skill: 'Be patient',
+    name: 'Pier Fishing', place: 'pier', x: 0.95, skill: 'Be patient',
     pitch: 'Sea air, big sky, and a cafe that buys everything you catch.',
     how: ['Hold to cast. Longer casts reach rarer fish.', 'Wait for the float to go right under, then tap.', 'Hold to lift the net and let go to drop it. Keep the fish inside.'],
     unlock: 'Reach a net worth of $150', open: (g) => g.best() >= 150, lesson: 'patience',
   },
   auction: {
-    name: 'Locker Auction', place: 'auction', hours: 1.5, x: 1, skill: 'Know your limit',
+    name: 'Locker Auction', place: 'auction', x: 1, skill: 'Know your limit',
     pitch: 'The door opens for a few seconds. Add up what is inside, then bid against the room.',
     how: ['Look quickly and add up what the things are worth.', 'Choose the most you will pay before the bidding starts.', 'Win it for less than it is worth and you keep the difference.'],
     unlock: 'Reach a net worth of $500', open: (g) => g.best() >= 500, lesson: 'limit',
   },
   crane: {
-    name: 'Tower Crane', place: 'site', hours: 2, x: 1.1, skill: 'Stay steady',
+    name: 'Tower Crane', place: 'site', x: 1.1, skill: 'Stay steady',
     pitch: 'Drop each floor on the one below. Sloppy edges get sliced off.',
     how: ['Tap, click or press Space to drop the floor.', 'Line it up perfectly to build a streak and win width back.', 'The higher you go, the faster the crane swings.'],
     unlock: 'Reach a net worth of $1,000', open: (g) => g.best() >= 1000, lesson: 'base',
@@ -39,7 +39,7 @@ export const JOBS = {
 };
 export const JOB_ORDER = ['delivery', 'wash', 'fishing', 'auction', 'crane'];
 
-// Working the counter yourself at a shop you own. Orders are made from these.
+// Serving at a counter: in the food truck, the cafe and the arcade. Orders are made from these.
 export const RUSH = {
   lemon: { name: 'Lemonade Rush', holder: 'glass', base: ['lemonade', 'pink', 'lime'], extras: ['ice', 'mint', 'berry', 'straw'] },
   coffee: { name: 'Coffee Rush', holder: 'mug', base: ['espresso', 'matcha', 'cocoa'], extras: ['milk', 'cream', 'marsh', 'cinnamon'] },
@@ -56,18 +56,19 @@ export const PERKS = {
   tongue: ['Silver tongue', 'Buyers say yes to a higher price more often.'],
   hands: ['Neat hands', 'Everything you repair sells for 8% more.'],
   legs: ['Quick legs', 'Walk and ride 15% faster.'],
-  regulars: ['Regulars', '8% more customers in every shop.'],
-  supplies: ['Smart shopper', 'Shop supplies cost 10% less.'],
-  early: ['Early bird', 'You get 3 of each street job a day instead of 2.'],
-  shelf: ['Bigger shelf', 'Keep 9 things in your garage instead of 6.'],
   tips: ['Tip magnet', 'Jobs pay 15% more.'],
-  eye: ['Eagle eye', 'Overpriced deals at the scrapyard get a warning.'],
-  handy: ['Handyman', 'Your shops break half as often, and repairs cost half.'],
-  name: ['Good name', 'You get more special orders, and they pay 10% more.'],
-  deals: ['Inside contact', 'The scrapyard always saves you a fourth deal.'],
-  boss: ['Fair boss', 'Managers ask for 10% less.'],
+  shelf: ['Bigger shelf', 'Keep 9 things in your garage instead of 6.'],
   learner: ['Quick learner', 'Earn 15% more experience.'],
+  eye: ['Eagle eye', 'Overpriced deals at the scrapyard get a warning.'],
+  deals: ['Inside contact', 'The scrapyard always saves you a fourth deal.'],
+  early: ['Early bird', 'You get 3 of each street job a day instead of 2.'],
+  name: ['Good name', 'You get more special orders, and they pay 10% more.'],
+  regulars: ['Regulars', '8% more customers in every company you run.'],
+  supplies: ['Smart shopper', 'What your companies need costs 10% less.'],
+  handy: ['Handyman', 'Your companies break half as often, and repairs cost half.'],
+  boss: ['Fair boss', 'The staff of your companies asks for 10% less.'],
 };
+export const BOSS_PERKS = ['regulars', 'supplies', 'handy', 'boss']; // these only show up once you run a company
 export const xpFor = (level) => 50 + level * 35;
 
 // Three small goals every game day. `n` can depend on how big you are.
@@ -83,22 +84,10 @@ export const GOALS = {
   mural: { key: 'mural', n: () => 1, text: () => 'Wash a whole wall clean', when: (g) => g.jobOpen('wash') },
   floors: { key: 'floors', n: () => 12, text: (n) => `Stack ${n} floors with the crane`, when: (g) => g.jobOpen('crane') },
   served: { key: 'served', n: () => 8, text: (n) => `Serve ${n} people yourself`, when: (g) => g.counters().length > 0 },
-  sales: { key: 'sales', n: (g) => Math.max(10, Math.round((g.crowd() * 0.4) / 5) * 5), text: (n) => `Sell ${n} things in your shops`, when: (g) => g.crowd() > 20 },
+  sales: { key: 'sales', n: (g) => Math.max(10, Math.round((g.crowd() * 0.4) / 5) * 5), text: (n) => `Sell ${n} things in your companies`, when: (g) => g.crowd() > 20 },
   save: { key: 'saved', money: true, n: (g) => g.scale(0.05, 5), text: (n) => `Put ${n} on your card` },
   coins: { key: 'coins', n: () => 12, text: (n) => `Ride over ${n} coins on deliveries`, when: (g) => g.jobOpen('delivery') },
 };
-
-// Made-up companies. `vol` is how wild the price is, `drift` how much it tends to grow each day.
-export const STOCKS = {
-  fund: { name: 'Street Fund', note: 'A small slice of every company here. Slow, steady, spread out.', color: '#2e7bff' },
-  solar: { name: 'BrightSide Solar', note: 'Panels for every roof. Grows steadily.', drift: 0.026, vol: 0.045, color: '#f0a500', up: 'BrightSide wins a big school contract', down: 'A cloudy month slows BrightSide down' },
-  foods: { name: 'Harbour Foods', note: 'Everyone has to eat. Rarely exciting.', drift: 0.018, vol: 0.025, color: '#12a871', up: 'Harbour Foods opens two new bakeries', down: 'Flour prices squeeze Harbour Foods' },
-  pets: { name: 'RoboPets', note: 'Robot puppies. Loved one week, forgotten the next.', drift: 0.03, vol: 0.095, color: '#8b5cf6', up: 'RoboPets teases a new robot kitten', down: 'RoboPets has to recall a barking fault' },
-  games: { name: 'Moonrocket Games', note: 'One hit makes a fortune, one flop loses it.', drift: 0.032, vol: 0.13, color: '#ff5d47', up: 'Moonrocket trailer gets 90 million views', down: 'Moonrocket delays its next game' },
-  kicks: { name: 'Cloud Kicks', note: 'Shoes people queue for, until they do not.', drift: 0.024, vol: 0.075, color: '#e0559b', up: 'A pop star wears Cloud Kicks on stage', down: 'Cloud Kicks are out of fashion at school' },
-};
-export const STOCK_ORDER = ['fund', 'foods', 'solar', 'kicks', 'pets', 'games'];
-export const TRADE_FEE = 0.01;
 
 // size is width by depth in floor squares.
 export const FURNITURE = {
@@ -219,16 +208,6 @@ export const PROJECTS = {
   stage: { name: 'Beach Stage', cost: 16000, note: 'Free concerts every weekend.' },
   light: { name: 'The Lighthouse', cost: 60000, note: 'You can see it from every window in the city.' },
 };
-
-// Other people on the street, each with a money habit. Net worth on a given day: start, growth and a wobble.
-export const RIVALS = [
-  { name: 'Nadia', look: 1, habit: 'Saves a slice of everything', at: (d) => 70 * 1.24 ** Math.min(d, 34) },
-  { name: 'Rico', look: 6, habit: 'Shows off, saves nothing', at: (d) => 620 + 420 * Math.sin(d * 1.3) + 140 * Math.sin(d * 0.4) },
-  { name: 'Theo', look: 4, habit: 'Opens one shop at a time', at: (d) => 260 * 1.17 ** Math.min(d, 34) },
-  { name: 'Priya', look: 5, habit: 'Invests, then leaves it alone', at: (d) => 110 * (1.215 + 0.004 * Math.sin(d)) ** Math.min(d, 34) },
-  { name: 'Finn', look: 2, habit: 'Borrows for treats', at: (d) => Math.max(-900, 420 - d * 34) },
-  { name: 'Ms. Okoye', look: 3, habit: 'Owns the whole next street', at: (d) => 90000 + d * 900 },
-];
 
 export const MORE_LESSONS = {
   time: ['Time is money you can plan', 'A day only has so many hours. Doing the best thing first beats doing everything quickly.'],

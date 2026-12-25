@@ -3,16 +3,16 @@ import { nice } from '../state.js';
 import { JOB_PAY, FURNITURE } from '../content.js';
 
 // Four streets of five houses each. z is the middle of the house; the garden lies in front of it, towards +z.
-const ROWS = [['Climb Street', -18, 450], ['Maple Lane', -90.5, 300], ['North Street', -61, 300], ['Beach Lane', 13, 900]];
+// What a place on each street costs. It can be changed on the dashboard, so it is always read from here.
+export const STREETS = { climb: { name: 'Climb Street', z: -18, cost: 6500 }, maple: { name: 'Maple Lane', z: -90.5, cost: 5000 }, north: { name: 'North Street', z: -61, cost: 5000 }, beach: { name: 'Beach Lane', z: 13, cost: 9000 } };
 export const PLOT_X = [-141, -127, -113, -86, -72];
-export const PLOTS = ROWS.flatMap(([street, z, price], r) => PLOT_X.map((x, i) => ({ id: `h${r}${i}`, no: i + 1, street, x, z, price })));
+export const PLOTS = Object.values(STREETS).flatMap((st, r) => PLOT_X.map((x, i) => ({ id: `h${r}${i}`, no: i + 1, street: st.name, x, z: st.z, get price() { return st.cost; } })));
 export const plotAt = (id) => PLOTS.find((p) => p.id === id);
 export const plotName = (p) => `${p.no} ${p.street}`;
 export const gateOf = (p) => [p.x, p.z + 11.3];
-export const MOVE_FEE = 60;
 // `room` is how much bigger your room gets, in squares each way.
 export const HOUSES = {
-  cabin: { name: 'Cozy cabin', cost: 0, room: 0 }, family: { name: 'Family house', cost: 1500, room: 1 }, villa: { name: 'Villa', cost: 12000, room: 2 }, mansion: { name: 'Mansion', cost: 60000, room: 4 },
+  cabin: { name: 'Cozy cabin', cost: 0, room: 0 }, family: { name: 'Family house', cost: 25000, room: 1 }, villa: { name: 'Villa', cost: 220000, room: 2 }, mansion: { name: 'Mansion', cost: 750000, room: 4 },
 };
 export const HOUSE_ORDER = Object.keys(HOUSES);
 export const HOUSE_WALLS = ['#ffe0a8', '#ffc2d6', '#bfe3ff', '#fff3df', '#d9ccff', '#c9f0d4', '#ffb99a', '#8fa8d6'];
@@ -33,13 +33,18 @@ export function saneGarden(r, raw) {
   const next = raw.garden.map((i) => ({ id: String(i?.id), x: Math.round(+i?.x) || 0, z: Math.round(+i?.z) || 0, r: ((Math.round(+i?.r) || 0) % 4 + 4) % 4 })); if (ids(next, raw.store) !== ids(h.garden, r.s.home.store) || !next.every((i) => gardenFits(next, i, i))) return false;
   h.garden = next; r.s.home.store = raw.store.map(String); return true;
 }
-// ---- renting out: a second house earns money when somebody else lives in it ----
-export const LETS_MAX = 2; export const KEEP_FREE = 4; export const RENT_LATE = 2; export const SELL_BACK = 0.9;
-export const RENTS = [['Low rent', 0.03], ['Fair rent', 0.05], ['High rent', 0.08]];
-export const rentOf = (p, i) => Math.max(5, Math.round(p.price * RENTS[i][1]));
-export const letsWorth = (lets) => (lets || []).reduce((a, l) => a + (plotAt(l.plot)?.price || 0), 0);
+// ---- where you live: without a home, in the hotel, or in a house of your own ----
+export const FEES = { move: 60, tired: 10, rested: 10 }; // the moving van in dollars, and how many percent less and more you earn
+export const homeOf = (s) => (s.house ? 'house' : s.hotel ? 'hotel' : 'homeless');
+export const HOME_NAMES = { homeless: 'Homeless', hotel: 'Hotel guest', house: 'House owner' };
+export const workX = (s) => ({ homeless: 1 - FEES.tired / 100, hotel: 1 + FEES.rested / 100, house: 1 })[homeOf(s)];
+// ---- what a house is worth: what was paid for it. A house is money you still have, just not in your pocket ----
+export const SELL_BACK = 0.9;
+export const houseWorth = (h) => (h ? h.paid || 0 : 0);
+export const houseBack = (h) => Math.round(houseWorth(h) * SELL_BACK);
+// What moving costs. A cheaper street gives part of the difference back, so the answer can be below zero. `worth` is what the house is worth afterwards.
+export function moving(h, to) {
+  const from = plotAt(h.plot); if (to.price >= from.price) return { cost: FEES.move + to.price - from.price, worth: h.paid + to.price - from.price };
+  const less = Math.max(0, Math.min(from.price - to.price, h.paid - to.price)); return { cost: FEES.move - Math.round(less * SELL_BACK), worth: h.paid - less };
+}
 export { nice, JOB_PAY };
-// What a house is worth: the place and everything spent on making it bigger. A house is money you still have, just not in your pocket.
-// What moving costs. A cheaper street gives part of the difference back, so the answer can be below zero.
-export const moveCost = (from, to) => MOVE_FEE + (to.price < from.price ? -Math.round((from.price - to.price) * SELL_BACK) : to.price - from.price);
-export const houseWorth = (h) => (h && !h.rent ? (PLOTS.find((p) => p.id === h.plot)?.price || 0) + HOUSE_ORDER.slice(0, HOUSE_ORDER.indexOf(h.size) + 1).reduce((a, k) => a + HOUSES[k].cost, 0) : 0);

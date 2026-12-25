@@ -1,27 +1,24 @@
 // The rules of the shared city. The server runs them for real; the browser uses the same file to show prices and sums.
 // Nothing in here draws anything, so it also runs in Node.
-import { Game, nice, fmt } from '../state.js';
-import { RIDES, DAY_START, DAY_END, BIZ, BIZ_ORDER, LEVELS, ITEMS, CONDITIONS, FLOORS, PAINTS } from '../data.js';
+import { Game, nice, fmt, cents } from '../state.js';
+import { RANKS, RIDES, DAY_START, DAY_END, ITEMS, CONDITIONS, FLOORS, PAINTS } from '../data.js';
 import { VALUES } from './values.js';
 import { isEgg, hatch, HATCH } from './pets-rules.js';
-import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
-import { MISSIONS } from '../missions.js';
+import { JOB_PAY, JOBS, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { POCKET } from './money-rules.js';
-import { HOUSES, charm, houseWorth, letsWorth } from './homes-rules.js';
+import { HOUSES, charm, houseWorth, homeOf, workX } from './homes-rules.js';
+import { BIZ, BIZ_ORDER, demand, sharesOf, sharePrice, nameOf, companiesMax } from './company-rules.js';
+
+export * from './company-rules.js';
 
 export const DAY_SECONDS = 480; // one city day is eight real minutes
 export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
-export const SLICES = 10; // every shop is cut into ten slices
-export const MAX_SLICES = 6; // nobody can own more than this, so there is always room for someone else
-export const NEED_SLICES = 5; // a shop can be fixed up once this many are sold
-export const SELL_BACK = 0.8;
 export const SAVINGS_CAP = 10000; // interest is only paid on this much, so money keeps moving
-export const INTEREST = 0.02;
+export const INTEREST = 0.01;
 export const SHOW_MAX = 3; // things on your stand
 export const STALL_MAX = 4; // things you can have for sale at the market
-export const AWAY_DAYS = 3; // days of shop money kept for you while you are not playing
 export const HAIR_LIST = ['short', 'long', 'curly', 'cap', 'hijab'];
-export const PHRASES = ['Hi!', 'Follow me!', 'Want to trade?', 'Nice one!', 'Help me fix a shop?', 'Look at my stand!', 'Good game!', 'Thank you!', 'Race you!', 'Brb'];
+export const PHRASES = ['Hi!', 'Follow me!', 'Want to trade?', 'Nice one!', 'Want to work for me?', 'Look at my stand!', 'Good game!', 'Thank you!', 'Race you!', 'Brb'];
 export const EMOTES = { wave: 'Wave', dance: 'Dance', cheer: 'Cheer', spin: 'Spin', love: 'Heart', laugh: 'Laugh' };
 
 // Rare finishes. `x` is how much more the item is worth.
@@ -33,36 +30,7 @@ export const FINISH = {
 export const itemName = (it) => (it.finish ? `${FINISH[it.finish].name} ${ITEMS[it.type].name.toLowerCase()}` : ITEMS[it.type].name);
 export const itemThumb = (it) => (it.finish ? `rare-${it.type}-${it.finish}` : it.paint ? `item-${it.type}-${it.paint}` : `item-${it.type}`);
 export const itemNote = (it) => [it.no ? `No. ${it.no} in the city` : it.stars ? '' : 'Not fixed yet', it.by ? `made by ${it.by}` : ''].filter(Boolean).join(', ');
-export const cents = (n) => Math.round(n * 100) / 100;
 
-// ---- shops everyone shares ----
-export const newShop = () => ({ slices: {}, fixed: 0, open: false, level: 1, price: 0, manager: false, keep: 20, pot: 0, sold: 0, sales: 0, supplies: 0, acc: 0, broken: false, buzz: null, last: null, tries: [], help: null, staffed: false, wages: 0 });
-// ---- hiring ----
-export const NEW_LEVEL = 6; // below this level you are a newcomer, and the city adds a quarter to your wages
-export const NEW_BONUS = 1.25;
-export const NEW_HELP = 0.5; // the city pays this part of a newcomer's wage, so hiring one is a good deal for the shop
-export const SHIFTS_MAX = 3;
-export const wageChoices = (id) => [0.75, 1, 1.5].map((x) => nice(JOB_PAY[BIZ_ORDER.indexOf(id)] * x));
-export const TIPS = [0, 0.25, 0.5]; // fine, good, great
-export const tipFor = (wage, i) => (TIPS[i] ? Math.max(1, Math.round(wage * TIPS[i])) : 0);
-export const sold = (shop) => Object.values(shop.slices).reduce((a, n) => a + n, 0);
-export const slicePrice = (id, shop) => {
-  let v = BIZ[id].cost;
-  for (let l = 1; l < shop.level; l++) v += BIZ[id].cost * LEVELS[l].cost * 0.6;
-  return nice(v / SLICES);
-};
-export const upgradeCost = (id, shop) => (shop.level < 3 ? nice(BIZ[id].cost * LEVELS[shop.level].cost) : null);
-export const repairCost = (id, perks = []) => nice(BIZ[id].cost * 0.03 * (perks.includes('handy') ? 0.5 : 1));
-export const topPrice = (id, shop) => BIZ[id].top * LEVELS[shop.level - 1].top;
-export const unitCost = (id, perks = []) => BIZ[id].unit * (perks.includes('supplies') ? 0.9 : 1);
-export const wageOf = (id, perks = []) => Math.round(BIZ[id].wage * (perks.includes('boss') ? 0.9 : 1));
-// How many people would buy over a whole day at this price.
-export function demand(id, shop, { weather = 'sunny', built = 0, perks = [] } = {}, price = shop.price) {
-  const d = BIZ[id];
-  const want = Math.max(0, 1 - price / topPrice(id, shop));
-  return d.base * LEVELS[shop.level - 1].base * want * d.weather[weather] * (shop.manager || shop.staffed ? 1 : 0.62) * (shop.broken ? 0.5 : 1)
-    * (shop.buzz ? shop.buzz.x : 1) * (1 + built * 0.04) * (perks.includes('regulars') ? 1.08 : 1);
-}
 // How many floors the city's tower has. Everybody's best net worth counts towards it.
 export const towerFloors = (total) => FLOORS.filter((f) => total >= f * 4).length;
 export const towerNext = (total) => { const f = FLOORS.find((x) => total < x * 4); return f ? f * 4 : null; };
@@ -73,13 +41,10 @@ export const STEPS = [
   { title: 'Fix it at the garage', hint: 'Clean it, bolt it, paint it. Better work sells for more.', spot: 'garage', test: (r) => r.s.shelf.some((i) => i.stars > 0) || r.s.stats.flips > 0 },
   { title: 'Sell it for a profit', hint: 'You do not have to take the first offer.', spot: 'garage', test: (r) => r.s.stats.flips > 0, reward: 10 },
   { title: 'Say hello to the city', hint: 'Press the speech button, write something and press Enter.', test: (r) => r.s.said > 0, reward: 5 },
-  { title: 'Buy a slice of a shop', hint: 'Every shop has ten slices. When five are sold, fix it up. Then each slice pays every night.', spot: 'lemon', test: (r) => r.s.stats.slices > 0, reward: 15 },
-  { title: 'Show off your best work', hint: 'Fix something well and put it on show, on the avenue by the tower.', spot: 'avenue', test: (r) => r.s.show.length > 0, reward: 25 },
-  { title: 'Work a shift with others', hint: 'Work Town is in the north east. Friends make a shift pay more.', spot: 'work', test: (r) => (r.s.did.shift || 0) > 0, reward: 40 },
-  { title: 'Catch a fish', hint: 'Borrow a boat at the harbor and look for jumping fish. Friends can come along.', spot: 'sea', test: (r) => (r.s.did.fish || 0) > 0, reward: 40 },
-  { title: 'Move into your own house', hint: 'Walk west along Climb Street to the houses. Buy a free place, or rent one.', spot: 'homes', test: (r) => !!r.s.house, reward: 50 },
-  { title: 'Open a market stand', hint: 'Market Square is behind the tower. Take a free stand and sell things there.', spot: 'square', test: (r) => !!r.s.stand, reward: 40 },
-  { title: 'Find a hidden star', hint: 'Ten gold stars are hidden in the city every day. Your phone keeps count, under Today.', test: (r) => (r.s.did.star || 0) > 0, reward: 40 },
+  { title: 'Do a street job', hint: 'Deliveries, clean-ups, fishing, bids or cranes. The Jobs button shows where they are.', spot: 'jobs', test: (r) => r.s.jobs.done > 0, reward: 25 },
+  // The two big goals after that. The bar shows how far you are.
+  { title: 'Buy your own food truck', hint: 'Do street jobs, sell what you fix, and save up. The truck is all yours.', spot: 'truck', big: () => RIDES.truck.cost, test: (r) => r.s.rides.includes('truck') || !!r.s.truck, reward: 60 },
+  { title: 'Buy your first company', hint: 'Look for a FOR SALE sign. A company earns money every night, also when you do nothing.', spot: 'company', big: () => Math.min(...BIZ_ORDER.map((id) => BIZ[id].cost)), test: (r) => r.owns() > 0, reward: 200 },
 ];
 
 const count = (list) => list.reduce((o, id) => { o[id] = (o[id] || 0) + 1; return o; }, {});
@@ -89,46 +54,45 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, taken: 0, pockets: 1, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, truck: null, deeds: [], peak: null, ...pickKeys(save, ['deeds', 'peak', 'lets', 'truck', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'taken', 'pockets', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, taken: 0, pockets: 1, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], hotel: null, leave: 0, robbed: 0, season: null, truck: null, deeds: [], peak: null, ...pickKeys(save, ['deeds', 'peak', 'hotel', 'leave', 'robbed', 'truck', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'taken', 'pockets', 'away', 'statement', 'pals', 'pal', 'work']) });
     // The first time somebody plays with a bank card, what they carry moves onto it, except for some pocket money.
     if (save && !save.pockets) this.toCard();
-    s.stats.slices ||= 0;
-    s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
+    s.projects = [];
     this.city = city;
     this.link();
   }
-  // The clock, the weather and the market belong to the city, not to one person.
+  // The clock and the weather belong to the city, not to one person.
   link() {
     const c = this.city; if (!c) return;
     Object.assign(this.s, { day: c.day, minute: c.minute, weather: c.weather, forecast: c.forecast, trend: c.trend, projects: Object.keys(c.projects).filter((id) => c.projects[id].built) });
-    this.s.market = { p: c.market.p, news: c.market.news, own: this.s.market.own };
   }
   toCard() { const s = this.s; const n = cents(s.cash - POCKET); s.pockets = 1; if (n > 0) { s.cash = POCKET; s.savings = cents(s.savings + n); } }
   // What gets stored: everything except the shared parts.
-  pack() { const { market, projects, day, minute, weather, forecast, trend, biz, ...s } = this.s; return { ...s, market: { own: market.own } }; }
+  pack() { const { projects, day, minute, weather, forecast, trend, ...s } = this.s; return s; }
 
-  save() {}
-  tick() {}
-  pass() {}
   worth(it) { return super.worth(it) * (it.finish ? FINISH[it.finish].x : 1); }
   itemWorth(it) { return it.stars ? Math.round(this.worth(it) * [0, 0.8, 1, 1.2][it.stars] * 0.8) : it.paid || 0; }
-  slicesValue() { const c = this.city; if (!c) return 0; return BIZ_ORDER.reduce((a, id) => a + (c.shops[id].slices[this.id] || 0) * slicePrice(id, c.shops[id]) * SELL_BACK, 0); }
+  // What your shares are worth, and money you put in to buy a company together.
+  sharesValue() { const c = this.city; return c?.shops ? BIZ_ORDER.reduce((a, id) => a + sharesOf(c.shops[id], this.id) * sharePrice(id, c.shops[id]) + (c.shops[id].pool[this.id] || 0), 0) : 0; }
+  owns() { const c = this.city; return c?.shops ? BIZ_ORDER.filter((id) => sharesOf(c.shops[id], this.id)).length : 0; }
+  runs() { const c = this.city; return c?.shops ? BIZ_ORDER.filter((id) => c.shops[id].boss === this.id).length : 0; }
   net() {
     const s = this.s;
     if (!this.city) return super.net();
-    return cents(s.cash + s.savings + (s.hold || 0) + (s.taken || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + letsWorth(s.lets) + this.slicesValue() + this.stocksValue());
+    return cents(s.cash + s.savings + (s.hold || 0) + (s.taken || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + this.sharesValue());
   }
   // A bigger house has a bigger room in it, on top of what the tower gives.
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
   charm() { return charm(this.s.house); }
   shelfMax() { return this.has('shelf') ? 9 : 6; }
-  // The shops belong to the city, so the daily goals about them look there. A new person gets goals before there is a city.
-  counters() { return Object.keys(RUSH).filter((id) => this.city?.shops[id].open && this.city.boss?.(id) === this); }
-  crowd() { const c = this.city; return c ? BIZ_ORDER.filter((id) => c.shops[id].open && c.shops[id].slices[this.id]).reduce((a, id) => a + demand(id, c.shops[id], { weather: c.weather }), 0) : 0; }
+  // The companies belong to the city, so the daily goals about them look there. A new person gets goals before there is a city.
+  counters() { const c = this.city; return c?.shops ? BIZ_ORDER.filter((id) => BIZ[id].job === 'rush' && c.shops[id].boss === this.id) : []; }
+  crowd() { const c = this.city; return c?.shops ? BIZ_ORDER.filter((id) => sharesOf(c.shops[id], this.id)).reduce((a, id) => a + demand(id, c.shops[id], { weather: c.weather }), 0) : 0; }
+  // Without a home you are tired, and after a night in the hotel you are well rested. It changes what every kind of work pays.
+  home() { return homeOf(this.s); }
+  rested() { return workX(this.s); }
   jobBlocked(id) { return this.jobLeft(id) < 1 ? 'Fully booked for today. New bookings every morning.' : null; }
-  jobPay(id) { return RUSH[id] ? nice(JOB_PAY[this.topRank()] * (this.has('tips') ? 1.15 : 1)) : super.jobPay(id); }
-  projectsOpen() { return true; }
-  makeOffer(type, cond) { return super.makeOffer(type, cond); }
+  jobPay(id) { return nice(JOB_PAY[this.topRank()] * (JOBS[id]?.x || 1) * (this.has('tips') ? 1.15 : 1) * this.rested()); }
   // Pets are raised, so each one is its own animal with a name and an age.
   adopt(kind) { const s = this.s; if (s.pals.length >= PET_MAX || !this.spend(PETS[kind].cost, 'pet')) return null; const p = { uid: ++s.uid, kind, name: PETS[kind].name, xp: 0, did: {} }; s.pals.push(p); s.pal = p.uid; this.syncPets(); return p; }
   syncPets() { const s = this.s; if (!s.pals.some((p) => p.uid === s.pal)) s.pal = null; s.pet = s.pals.find((p) => p.uid === s.pal)?.kind || null; s.pets = [...new Set(s.pals.map((p) => p.kind))]; }
@@ -146,10 +110,13 @@ export class Resident extends Game {
     return done;
   }
 
+  // What living costs for one day. Only a house costs money here: the hotel is paid for by server/parts/homes.js.
+  live() { return this.s.house ? this.bill(this.rankCost(), 'living').paid : 0; }
+  rankCost() { return RANKS[this.topRank()].living; }
   // The end of a city day for someone who was here for it.
   settle() {
     const s = this.s;
-    this.bill(this.rank().living, 'living');
+    this.live();
     if (s.rides.includes('car')) this.bill(90, 'treats');
     let repaid = 0;
     if (s.loan > 0) {
@@ -179,7 +146,7 @@ export class Resident extends Game {
 }
 function pickKeys(o, keys) { const out = {}; if (o) for (const k of keys) if (o[k] !== undefined) out[k] = o[k]; return out; }
 
-// ---- trading. An offer is { cash, items: [uid], slices: { shop: n }, style: [id], fur: [id] } ----
+// ---- trading. An offer is { cash, items: [uid], shares: { company: n }, style: [id], fur: [id] } ----
 // ---- raising pets ----
 export const PET_MAX = 8;
 export const PET_CARE = { feed: 'Feed', play: 'Play', walk: 'Walk' };
@@ -208,15 +175,15 @@ export const furValue = (id) => valueOf('furniture', id);
 export const rideValue = (id) => valueOf('rides', id);
 // How a trade leans. `side` is 1 when you give more, -1 when you get more and 0 when it is fair; `tilt` runs from -1 to 1.
 export function balance(give, get) { const all = give + get; if (!all) return { side: 0, tilt: 0, gap: 0 }; const tilt = (give - get) / all; return { tilt, gap: Math.abs(give - get), side: Math.abs(tilt) < 0.1 ? 0 : Math.sign(tilt) }; }
-export const emptyOffer = () => ({ cash: 0, items: [], slices: {}, style: [], fur: [], pets: [], rides: [] });
-export const offerCount = (o) => (o.cash > 0 ? 1 : 0) + o.items.length + o.style.length + o.fur.length + o.pets.length + o.rides.length + Object.values(o.slices).reduce((a, n) => a + n, 0);
+export const emptyOffer = () => ({ cash: 0, items: [], shares: {}, style: [], fur: [], pets: [], rides: [] });
+export const offerCount = (o) => (o.cash > 0 ? 1 : 0) + o.items.length + o.style.length + o.fur.length + o.pets.length + o.rides.length + Object.values(o.shares).reduce((a, n) => a + n, 0);
 // Tidies whatever arrived and throws away anything this person does not really have.
 export function cleanOffer(r, raw) {
   const o = emptyOffer(); const s = r.s; const shops = r.city.shops;
   if (!raw || typeof raw !== 'object') return o;
   o.cash = Math.max(0, Math.min(r.spare(), Math.floor(Number(raw.cash) || 0)));
   if (Array.isArray(raw.items)) o.items = [...new Set(raw.items)].filter((u) => s.shelf.some((i) => i.uid === u)).slice(0, 12);
-  if (raw.slices && typeof raw.slices === 'object') for (const id of BIZ_ORDER) { const n = Math.min(Math.floor(Number(raw.slices[id]) || 0), shops[id].slices[r.id] || 0); if (n > 0) o.slices[id] = n; }
+  if (raw.shares && typeof raw.shares === 'object') for (const id of BIZ_ORDER) { const n = Math.min(Math.floor(Number(raw.shares[id]) || 0), sharesOf(shops[id], r.id)); if (n > 0) o.shares[id] = n; }
   if (Array.isArray(raw.style)) o.style = [...new Set(raw.style)].filter((id) => s.style.includes(id));
   if (Array.isArray(raw.fur)) { const have = count(s.home.store); for (const id of raw.fur.slice(0, 20)) if (have[id] > 0 && FURNITURE[id]?.cost && !FURNITURE[id].won) { have[id]--; o.fur.push(id); } }
   if (Array.isArray(raw.rides)) o.rides = [...new Set(raw.rides)].filter((id) => s.rides.includes(id));
@@ -226,7 +193,7 @@ export function cleanOffer(r, raw) {
 export function offerValue(r, o) {
   let v = o.cash;
   for (const u of o.items) { const it = r.s.shelf.find((i) => i.uid === u); if (it) v += thingValue(it); }
-  for (const id in o.slices) v += o.slices[id] * slicePrice(id, r.city.shops[id]);
+  for (const id in o.shares) v += o.shares[id] * sharePrice(id, r.city.shops[id]);
   for (const id of o.style) v += styleValue(id);
   for (const id of o.fur) v += furValue(id);
   for (const id of o.rides) v += rideValue(id);
@@ -246,8 +213,17 @@ export function cannotTake(to, give, get) {
   if (s.pals.length - give.pets.length + get.pets.length > PET_MAX) return `${s.player.name} has no room for another pet`;
   for (const id of get.rides) if (s.rides.includes(id) && !give.rides.includes(id)) return `${s.player.name} already has a ${RIDES[id].name.toLowerCase()}`;
   for (const id of get.style) if (s.style.includes(id) && !give.style.includes(id)) return `${s.player.name} already has the ${STYLE[id].name.toLowerCase()}`;
-  for (const id in get.slices) if ((to.city.shops[id].slices[to.id] || 0) - (give.slices[id] || 0) + get.slices[id] > MAX_SLICES) return `Nobody can own more than ${MAX_SLICES} slices of the ${BIZ[id].name}`;
+  // More shares may make somebody the boss, and everybody can only run so many companies.
+  for (const id in get.shares) { const why = tooMany(to, id, sharesOf(to.city.shops[id], to.id) - (give.shares?.[id] || 0) + get.shares[id], giveAway(to.city.shops[id], get.shares[id], to.id)); if (why) return why; }
   return null;
+}
+
+// What everybody else has left once `n` shares went to somebody. Only the biggest of the others matters, and in a trade that is not always the giver.
+const giveAway = (sh, n, to) => { const o = { ...sh.shares }; delete o[to]; const list = Object.entries(o).sort((a, b) => b[1] - a[1]); if (list.length) o[list[0][0]] -= Math.min(n, list[0][1]); return o; };
+// Would having `mine` shares of a company make this person the boss of more companies than their rank allows? Then this says so.
+export function tooMany(r, id, mine, rest) {
+  const sh = r.city.shops[id]; if (sh.boss === r.id || r.runs() < companiesMax(r.topRank()) || mine <= Math.max(0, ...Object.values(rest))) return null;
+  const n = r.runs(); return `${r.s.player.name} already runs ${n} ${n === 1 ? 'company' : 'companies'}, and can run one more with the next rank. That many shares would make them the boss of ${nameOf(id, sh)}`;
 }
 
 // ---- checks on what a mini game reports. The browser plays it, so the server only believes sensible numbers. ----
@@ -281,4 +257,4 @@ export function saneLook(l) {
 }
 export const saneText = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export const paintOk = (id) => PAINTS.some((p) => p.id === id);
-export { fmt, nice, BIZ, BIZ_ORDER, ITEMS, CONDITIONS, PROJECTS, DAY_START, DAY_END };
+export { fmt, nice, cents, ITEMS, CONDITIONS, PROJECTS, DAY_START, DAY_END };

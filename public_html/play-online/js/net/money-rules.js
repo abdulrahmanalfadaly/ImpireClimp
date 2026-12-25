@@ -34,6 +34,7 @@ export const RUN = 60e3; // time to get away
 export const HEAD_START = 3500; // nobody can touch the thief right after the grab
 export const TOUCH = 1.9;
 export const SHARE = 25; // percent of the cash somebody carries
+export const POOR = 40; // and from somebody without a home, who has nowhere to put it
 export const KEEP = 20; // this much is never touched
 export const ZIP_KEEP = 200; // and this much with a zip wallet on
 export const ROB_MIN = 5; // smaller grabs are not worth it

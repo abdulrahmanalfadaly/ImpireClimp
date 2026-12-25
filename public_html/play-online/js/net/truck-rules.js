@@ -34,7 +34,8 @@ export const placeOf = (x, z) => PLACES.find(({ in: [a, b, c, d] }) => x >= a &&
 export const HUNGRY = 240; export const HUNGRY_X = 1.6; // now and then one place gets very hungry, for this many seconds
 const TASTE = { lemon: { hot: 1.35, sunny: 1.1, cloudy: 0.9, rain: 0.6 }, coffee: { hot: 0.6, sunny: 0.95, cloudy: 1.15, rain: 1.6 }, arcade: {} };
 // ---- the price ----
-export const fairPrice = (rank) => [2, 3, 6, 18, 47, 90, 200, 450, 1000][rank] ?? 2;
+export const FAIR = [3, 14, 90, 200, 450, 1000]; // by rank
+export const fairPrice = (rank) => FAIR[rank] ?? FAIR[0];
 export const maxPrice = (rank) => fairPrice(rank) * 4;
 export const costOf = (rank) => Math.round(fairPrice(rank) * 30) / 100; // what goes into one order
 export const wants = (price, fair) => Math.max(0, Math.min(1.6, 1.9 - (0.9 * price) / fair)); // 1 at the usual price

@@ -1,19 +1,15 @@
 // The whole economy, with no graphics in it. It can run in Node, which is how the balance gets tested.
 import {
-  DAY_START, DAY_END, RANKS, FLOORS, ITEMS, CONDITIONS, PAINTS, BIZ, BIZ_ORDER, LEVELS, RIDES, WEATHER, NAMES,
+  DAY_START, RANKS, FLOORS, ITEMS, CONDITIONS, PAINTS, RIDES, NAMES,
 } from './data.js';
-import { EVENTS, LATER } from './events.js';
-import { MISSIONS, OLD_MISSIONS } from './missions.js';
 import {
-  JOB_PAY, JOB_SLOTS, JOBS, JOB_ORDER, RUSH, PERKS, xpFor, GOALS, STOCKS, STOCK_ORDER, TRADE_FEE, FURNITURE, roomSize, STYLE, PETS, FISH, MURALS, PROJECTS,
+  JOB_PAY, JOB_SLOTS, JOBS, JOB_ORDER, PERKS, BOSS_PERKS, xpFor, GOALS, FURNITURE, roomSize, STYLE, PETS, FISH, MURALS,
 } from './content.js';
 import { CASH_IN, CASH_OUT, feeOf } from './net/money-rules.js';
 
-export const SAVE_KEY = 'empire-climb-v2';
-const OLD_KEY = 'empire-climb-v1'; // the first version's save, read once and never changed
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rand = (a, b) => a + Math.random() * (b - a);
-const cents = (n) => Math.round(n * 100) / 100;
+export const cents = (n) => Math.round(n * 100) / 100;
 
 export function fmt(n) {
   const sign = n < 0 ? '-' : '';
@@ -30,7 +26,6 @@ export function nice(n) {
   return Math.round(n / m) * m;
 }
 
-const gauss = () => { let t = 0; for (let i = 0; i < 6; i++) t += Math.random(); return (t - 3) / 0.71; };
 const emptyLedger = () => ({ in: {}, out: {}, invested: 0 });
 
 function fresh() {
@@ -50,28 +45,9 @@ export class Game {
   constructor(save) {
     this.s = save ? { ...fresh(), ...save } : fresh();
     this.handlers = {};
-    if (!this.s.market) this.s.market = this.newMarket();
     this.s.best = Math.max(this.s.best, ...this.s.history.map((h) => h.net));
     if (!this.s.goals.length) this.newGoals();
     if (!this.s.offers.length) this.s.offers = [this.makeOffer('skateboard', 'used'), this.makeOffer('boombox'), this.makeOffer('skateboard')];
-  }
-
-  static load() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (raw && raw.v === 2 && raw.player) return raw;
-      return Game.upgradeSave(JSON.parse(localStorage.getItem(OLD_KEY)));
-    } catch { return null; }
-  }
-  // Brings a save from the first version forward: same money, same shops, same place in the story.
-  static upgradeSave(old) {
-    if (!old || old.v !== 1 || !old.player) return null;
-    const id = OLD_MISSIONS[old.mission];
-    const at = MISSIONS.findIndex((m) => m.id === id);
-    return { ...old, v: 2, mission: at < 0 ? MISSIONS.length : at, told: [] };
-  }
-  save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch { /* private mode: play on without saving */ }
   }
 
   on(type, fn) { (this.handlers[type] ||= []).push(fn); }
@@ -103,38 +79,15 @@ export class Game {
     this.changed();
     return true;
   }
-  // A bill you cannot refuse: your card first, then your cash, then an expensive automatic loan.
+  // A bill you cannot refuse: your card first, then your cash, then an automatic loan, but never past the debt limit. What is left after that is let go.
   bill(amt, cat) {
-    const s = this.s; const have = Math.min(this.funds(), amt); const borrowed = cents(amt - have);
+    const s = this.s; const have = Math.min(this.funds(), amt); const borrowed = cents(Math.max(0, Math.min(amt - have, this.debtMax() - s.loan)));
     this.draw(have); s.loan = cents(s.loan + borrowed);
-    this.book('out', cat, amt);
+    if (have + borrowed > 0) this.book('out', cat, cents(have + borrowed));
     this.changed();
-    return { borrowed };
+    return { borrowed, paid: cents(have + borrowed) };
   }
-  // Pays back cash that a losing sale pushed below zero: savings first, then the loan.
-  cover() {
-    const s = this.s;
-    if (s.cash >= 0) return;
-    const owed = -s.cash;
-    const saved = Math.min(s.savings, owed);
-    s.cash = 0;
-    s.savings = cents(s.savings - saved);
-    s.loan = cents(s.loan + owed - saved);
-  }
-  bizValue(id) {
-    const b = this.s.biz[id];
-    if (!b) return 0;
-    let v = BIZ[id].cost * 0.8;
-    for (let l = 1; l < b.level; l++) v += BIZ[id].cost * LEVELS[l].cost * 0.6;
-    return v;
-  }
-  net() {
-    const s = this.s;
-    let n = s.cash + s.savings - s.loan;
-    for (const id in s.biz) n += this.bizValue(id) + s.biz[id].till;
-    for (const it of s.shelf) n += it.paid;
-    return cents(n + this.stocksValue());
-  }
+  net() { const s = this.s; return cents(s.cash + s.savings - s.loan + s.shelf.reduce((a, it) => a + it.paid, 0)); }
   rankIndex() {
     return this.rankAt(this.net());
   }
@@ -169,7 +122,9 @@ export class Game {
     this.changed();
     return amt;
   }
-  loanLimit() { return Math.max(0, nice(Math.max(60, this.net() * 0.6)) - Math.round(this.s.loan)); }
+  // The most this person may owe the bank. Bills stop there too, so nobody comes back to a debt they cannot climb out of.
+  debtMax() { return RANKS[this.topRank()].debt; }
+  loanLimit() { return Math.max(0, nice(Math.min(this.debtMax(), Math.max(60, this.net() * 0.6))) - Math.round(this.s.loan)); }
   borrow(amt) {
     amt = Math.min(amt, this.loanLimit());
     if (amt <= 0) return 0;
@@ -275,108 +230,6 @@ export class Game {
     return { it, profit };
   }
 
-  // ---- shops ----
-  buyBiz(id) {
-    const d = BIZ[id];
-    if (this.s.biz[id] || !this.spend(d.cost, 'invest')) return false;
-    this.s.biz[id] = { level: 1, price: d.start, fixed: 0, open: false, manager: false, wage: this.has('boss') ? Math.round(d.wage * 0.9) : d.wage, till: 0, acc: 0, sold: 0, sales: 0, supplies: 0, missed: 0, broken: false, tries: [] };
-    this.learn('invest');
-    this.changed();
-    return true;
-  }
-  fixStep(id) {
-    const b = this.s.biz[id];
-    if (!b) return;
-    if (b.broken) {
-      const cost = this.repairCost(id);
-      if (this.s.insured > 0) this.emit('note', 'Insurance paid for this repair.');
-      else this.bill(cost, 'repairs');
-      b.broken = false;
-      this.changed();
-      return;
-    }
-    b.fixed++;
-    if (b.fixed >= 4 && !b.open) { b.open = true; this.gainXp(40); this.emit('opened', id); }
-    this.changed();
-  }
-  repairCost(id) { return nice(BIZ[id].cost * 0.04 * (this.has('handy') ? 0.5 : 1)); }
-  upgradeCost(id) {
-    const b = this.s.biz[id];
-    return b && b.level < 3 ? nice(BIZ[id].cost * LEVELS[b.level].cost) : null;
-  }
-  upgrade(id) {
-    const c = this.upgradeCost(id);
-    if (c === null || !this.spend(c, 'invest')) return false;
-    this.s.biz[id].level++;
-    this.changed();
-    return true;
-  }
-  hire(id, on) {
-    const b = this.s.biz[id];
-    b.manager = on;
-    if (on) { this.collect(id); this.learn('delegate'); }
-    this.changed();
-  }
-  topPrice(id) { return BIZ[id].top * LEVELS[this.s.biz[id].level - 1].top; }
-  effect(kind, id) {
-    return this.s.effects.filter((e) => e.kind === kind && (!e.id || e.id === id)).reduce((m, e) => m * e.x, 1);
-  }
-  unitCost(id) { return BIZ[id].unit * this.effect('unit', id) * (this.has('supplies') ? 0.9 : 1); }
-  boost() { return (this.has('regulars') ? 1.08 : 1) * (1 + this.s.projects.length * 0.04); }
-  counters() { return Object.keys(RUSH).filter((id) => this.s.biz[id]?.open); }
-  crowd() { return Object.keys(this.s.biz).filter((id) => this.s.biz[id].open).reduce((a, id) => a + this.demand(id), 0); }
-  // Customers who would buy over a full day at this price.
-  demand(id, price = this.s.biz[id].price) {
-    const b = this.s.biz[id];
-    const d = BIZ[id];
-    const want = Math.max(0, 1 - price / this.topPrice(id));
-    return d.base * LEVELS[b.level - 1].base * want * d.weather[this.s.weather] * (0.8 + this.s.trust / 300)
-      * (b.broken ? 0.5 : 1) * this.effect('demand', id) * this.boost();
-  }
-  tillCap(id) {
-    const d = BIZ[id];
-    const b = this.s.biz[id];
-    return nice(d.base * LEVELS[b.level - 1].base * 0.42 * (d.top * 0.42) * 0.38);
-  }
-  collect(id) {
-    const b = this.s.biz[id];
-    const amt = b.till;
-    if (amt <= 0) return 0;
-    b.till = 0;
-    this.s.cash = cents(this.s.cash + amt);
-    this.changed();
-    return amt;
-  }
-  tick(min) {
-    const s = this.s;
-    min = Math.min(min, DAY_END - s.minute); // the shops are shut once the day is over
-    if (min <= 0) return;
-    s.minute += min;
-    for (const id in s.biz) {
-      const b = s.biz[id];
-      if (!b.open) continue;
-      const cap = this.tillCap(id);
-      if (!b.manager && b.till >= cap) continue;
-      b.acc += (this.demand(id) * (b.manager ? 1 : 0.62) * min) / (DAY_END - DAY_START);
-      const n = Math.floor(b.acc);
-      if (n < 1) continue;
-      b.acc -= n;
-      const cost = n * this.unitCost(id);
-      const sale = n * b.price;
-      b.sold += n;
-      s.stats.sold += n;
-      this.count('sales', n, true);
-      b.sales = cents(b.sales + sale);
-      b.supplies = cents(b.supplies + cost);
-      this.book('in', 'shops', sale);
-      this.book('out', 'supplies', cost);
-      if (b.manager) { s.cash = cents(s.cash + sale - cost); this.cover(); }
-      else b.till = cents(b.till + sale - cost);
-      this.emit('sale', { id, n, amount: sale });
-      this.changed(true);
-    }
-  }
-
   buyRide(id) {
     if (!this.spend(RIDES[id].cost, 'treats')) return false;
     this.s.rides.push(id);
@@ -399,9 +252,11 @@ export class Game {
       this.emit('level', s.level);
     }
   }
+  // How many companies this person runs. The city knows, see net/rules.js.
+  runs() { return 0; }
   // The same three choices until one is picked, so there is nothing to gain by closing the window.
   perkChoices() {
-    const left = Object.keys(PERKS).filter((k) => !this.has(k));
+    const run = this.runs() > 0; const left = Object.keys(PERKS).filter((k) => !this.has(k) && (run || !BOSS_PERKS.includes(k)));
     const at = (this.s.perks.length * 5 + this.s.player?.name.length || 0) % Math.max(1, left.length);
     const gap = Math.max(1, Math.floor(left.length / 3));
     return [0, 1, 2].map((i) => left[(at + i * gap) % left.length]).filter((k, i, a) => k && a.indexOf(k) === i);
@@ -412,7 +267,6 @@ export class Game {
     this.s.perks.push(id);
     if (id === 'name') this.s.trust = Math.min(100, this.s.trust + 15);
     if (id === 'deals') this.s.offers.push(this.makeOffer());
-    if (id === 'boss') for (const k in this.s.biz) this.s.biz[k].wage = Math.round(this.s.biz[k].wage * 0.9);
     this.learn('self');
     this.changed();
     return true;
@@ -446,22 +300,8 @@ export class Game {
 
   // ---- jobs ----
   jobOpen(id) { return JOBS[id].open(this); }
-  jobHours(id) { return RUSH[id] ? 1.5 : JOBS[id].hours; }
   jobSlots() { return JOB_SLOTS + (this.has('early') ? 1 : 0); }
   jobLeft(id) { return this.jobSlots() - (this.s.jobs.used[id] || 0); }
-  // Why a job cannot start right now, or null when it can.
-  jobBlocked(id) {
-    if (this.jobLeft(id) < 1) return 'Fully booked for today. Come back tomorrow.';
-    if (this.s.minute + this.jobHours(id) * 60 > DAY_END + 15) return 'Too late to start this today.';
-    return null;
-  }
-  jobPay(id) {
-    const x = this.has('tips') ? 1.15 : 1;
-    if (RUSH[id]) return nice(Math.max(8, this.tillCap(id) * 0.4) * x);
-    return nice(JOB_PAY[this.topRank()] * JOBS[id].x * x);
-  }
-  // Time passes in small steps, so the shops keep trading properly while you work.
-  pass(min) { for (let m = min; m > 0; m -= 10) this.tick(Math.min(10, m)); }
   // `q` is how well it went, from 0 to 1. `money` replaces the usual pay for jobs that set their own.
   finishJob(id, q, { money = null, bonus = 0, score = 0 } = {}) {
     const s = this.s;
@@ -474,23 +314,14 @@ export class Game {
     if (record) s.jobs.best[id] = score;
     s.jobs.stars[id] = Math.max(s.jobs.stars[id] || 0, stars);
     if (pay > 0) this.earn(pay, id === 'fishing' ? 'fish' : 'jobs');
-    else if (pay < 0) this.bill(-pay, 'lots');
-    if (RUSH[id] && stars > 0) {
-      // Good service is remembered today and tomorrow. Only the best turn counts, so it does not pile up.
-      const old = s.effects.find((e) => e.rush && e.id === id);
-      const fx = { kind: 'demand', id, rush: true, x: Math.max(1 + stars * 0.1, old?.x || 1), days: 2, name: 'People loved your service' };
-      s.effects = [...s.effects.filter((e) => e !== old), fx];
-      if (stars === 3) this.trust(2);
-      this.learn('service');
-    } else if (JOBS[id] && stars > 0) this.learn(JOBS[id].lesson);
+    else if (pay < 0) { this.draw(Math.min(-pay, this.funds())); this.book('out', 'lots', -pay); }
+    if (JOBS[id] && stars > 0) this.learn(JOBS[id].lesson); else if (stars > 0) this.learn('service');
     this.count('jobs');
     if (stars === 3) this.count('jobstar');
     const before = s.level;
     const xp = 6 + stars * 9;
     this.gainXp(xp);
-    this.pass(this.jobHours(id) * 60);
     this.changed();
-    this.save();
     return { id, stars, pay, xp, record, score, levelled: s.level > before };
   }
   catchFish(id) {
@@ -536,76 +367,6 @@ export class Game {
     this.gainXp(15);
     this.trust(3);
     return { ...this.sell(it.uid, o.pay), order: o };
-  }
-
-  // ---- investing ----
-  newMarket() {
-    const m = { p: {}, own: {}, news: null };
-    for (const id of STOCK_ORDER) if (id !== 'fund') m.p[id] = [rand(18, 60)];
-    m.p.fund = [];
-    for (let i = 0; i < 12; i++) this.stepMarket(m, 0.6);
-    m.p.fund = m.p.fund.slice(-12);
-    m.news = this.makeNews();
-    return m;
-  }
-  stepMarket(m, calm = 1) {
-    let sum = 0;
-    let k = 0;
-    for (const id of STOCK_ORDER) {
-      if (id === 'fund') continue;
-      const d = STOCKS[id];
-      const h = m.p[id];
-      let r = d.drift + d.vol * gauss() * calm;
-      if (m.news?.id === id) r += (Math.random() < 0.72 ? 1 : -0.6) * (m.news.good ? 1 : -1) * d.vol * 1.1;
-      // No single day may be more extreme than this.
-      r = Math.max(-0.32, Math.min(0.34, r));
-      h.push(Math.max(1, cents(h[h.length - 1] * (1 + r))));
-      if (h.length > 24) h.shift();
-      sum += h[h.length - 1] / h[h.length - 2];
-      k++;
-    }
-    const f = m.p.fund;
-    f.push(cents((f[f.length - 1] || 25) * (sum / k)));
-    if (f.length > 24) f.shift();
-  }
-  makeNews() {
-    if (Math.random() < 0.3) return null;
-    const id = pick(STOCK_ORDER.filter((x) => x !== 'fund'));
-    const good = Math.random() < 0.55;
-    return { id, good, text: good ? STOCKS[id].up : STOCKS[id].down };
-  }
-  moveMarket() { this.stepMarket(this.s.market); this.s.market.news = this.makeNews(); }
-  marketOpen() { return this.s.best >= 600; }
-  price(id) { const h = this.s.market.p[id]; return h[h.length - 1]; }
-  holding(id) { const o = this.s.market.own[id]; return o ? cents(o.n * this.price(id)) : 0; }
-  stocksValue() { const m = this.s.market; return m ? cents(Object.keys(m.own).reduce((a, id) => a + this.holding(id), 0)) : 0; }
-  buyStock(id, amt) {
-    amt = Math.min(amt, this.funds());
-    if (amt < 1 || !this.marketOpen()) return false;
-    const fee = cents(amt * TRADE_FEE);
-    this.draw(amt);
-    this.book('out', 'fees', fee);
-    const o = (this.s.market.own[id] ||= { n: 0, cost: 0 });
-    o.n += (amt - fee) / this.price(id);
-    o.cost = cents(o.cost + amt);
-    if (id === 'fund' || Object.keys(this.s.market.own).length >= 3) this.learn('spread');
-    this.changed();
-    return true;
-  }
-  sellStock(id, part = 1) {
-    const o = this.s.market.own[id];
-    if (!o) return null;
-    const got = cents(o.n * part * this.price(id));
-    const paid = cents(o.cost * part);
-    this.put(got);
-    o.n -= o.n * part;
-    o.cost = cents(o.cost - paid);
-    if (part === 1 || o.n * this.price(id) < 0.5) delete this.s.market.own[id];
-    const gain = cents(got - paid);
-    this.book(gain >= 0 ? 'in' : 'out', 'shares', Math.abs(gain));
-    if (gain < 0) this.learn('hold');
-    this.changed();
-    return { got, gain };
   }
 
   // ---- home, style, pets and the city ----
@@ -655,133 +416,6 @@ export class Game {
     this.changed();
     return true;
   }
-  projectsOpen() { return Object.values(this.s.biz).filter((b) => b.open).length >= 2; }
-  buildProject(id) {
-    if (this.s.projects.includes(id) || !this.spend(PROJECTS[id].cost, 'city')) return false;
-    this.s.projects.push(id);
-    this.trust(12);
-    this.gainXp(60);
-    this.learn('city');
-    this.changed();
-    return true;
-  }
-
-  // ---- the end of a day ----
-  endDay() {
-    const s = this.s;
-    s.phase = 'night';
-    const shops = [];
-    for (const id in s.biz) {
-      const b = s.biz[id];
-      if (b.till > 0) this.collect(id);
-      else if (b.till < 0) { s.cash = cents(s.cash + b.till); b.till = 0; this.cover(); }
-      if (!b.open) continue;
-      const wage = b.manager ? b.wage : 0;
-      if (wage) this.bill(wage, 'wages');
-      this.bill(BIZ[id].rent, 'rent');
-      const profit = cents(b.sales - b.supplies - wage - BIZ[id].rent);
-      shops.push({ id, price: b.price, sold: b.sold, sales: b.sales, profit });
-      b.last = { price: b.price, sold: b.sold, profit, weather: s.weather };
-      b.tries = [...b.tries, { p: b.price, profit, w: s.weather }].slice(-12);
-      b.sold = b.sales = b.supplies = 0;
-    }
-    this.bill(this.rank().living, 'living');
-    if (s.rides.includes('car')) this.bill(RIDES.car.upkeep, 'treats');
-    if (s.pet && PETS[s.pet].food) this.bill(PETS[s.pet].food, 'pet');
-    for (const sub of s.subs) if (!(sub.from > s.day)) this.bill(sub.cost, 'subs');
-    if (s.insured > 0) s.insured--;
-
-    let interestPaid = 0;
-    let repaid = 0;
-    if (s.loan > 0) {
-      interestPaid = cents(s.loan * 0.04);
-      this.bill(interestPaid, 'interest');
-      repaid = this.repay(cents(Math.min(s.loan, Math.max(5, s.loan * 0.1))));
-    }
-    const interest = cents(s.savings * 0.02);
-    if (interest > 0) {
-      s.savings = cents(s.savings + interest);
-      s.stats.interest = cents(s.stats.interest + interest);
-      this.book('in', 'interest', interest);
-      if (s.stats.interest > 1) this.learn('compound');
-    }
-    const sum = (o) => cents(Object.values(o).reduce((a, b) => a + b, 0));
-    const profit = cents(sum(s.ledger.in) - sum(s.ledger.out));
-    let autosaved = 0;
-    if (s.autosave > 0 && profit > 0) autosaved = this.deposit(Math.floor((profit * s.autosave) / 100));
-    if (shops.length) this.learn('profit');
-    s.history.push({ day: s.day, net: this.net(), profit });
-    const receipt = { day: s.day, in: { ...s.ledger.in }, out: { ...s.ledger.out }, invested: s.ledger.invested, profit, autosaved, repaid, shops, net: this.net(), forecast: s.forecast };
-    s.lastProfit = profit;
-    this.changed();
-    this.save();
-    return receipt;
-  }
-
-  startDay() {
-    const s = this.s;
-    s.day++;
-    s.minute = DAY_START;
-    s.phase = 'day';
-    s.ledger = emptyLedger();
-    s.weather = Math.random() < 0.85 ? s.forecast : this.rollWeather();
-    s.forecast = this.rollWeather();
-    s.effects = s.effects.map((e) => ({ ...e, days: e.days - 1 })).filter((e) => e.days > 0);
-    if (s.day % 3 === 0) s.trend = pick(PAINTS.filter((p) => p.id !== s.trend)).id;
-    s.jobs.used = {};
-    s.today = {};
-    s.missionDay ??= s.day;
-    if (this.mission()?.side && s.day - s.missionDay >= 3) { s.mission++; s.missionDay = s.day; }
-    this.newGoals();
-    this.moveMarket();
-    this.newOrders();
-    s.offers = Array.from({ length: this.has('deals') ? 4 : 3 }, () => this.makeOffer());
-    const wanted = s.orders.find((o) => !s.shelf.some((i) => i.type === o.type));
-    if (wanted && Math.random() < 0.75) s.offers[0] = this.makeOffer(wanted.type);
-    this.ensureAffordable();
-
-    const news = [];
-    const due = s.pending.filter((p) => p.day <= s.day);
-    s.pending = s.pending.filter((p) => p.day > s.day);
-    for (const p of due) {
-      const r = LATER[p.type](this, p);
-      if (r) { news.push(r); if (r.lesson) this.learn(r.lesson); }
-    }
-    for (const id in s.biz) {
-      const b = s.biz[id];
-      if (b.open && !b.broken && s.day > 4 && Math.random() < (this.has('handy') ? 0.065 : 0.13)) b.broken = true;
-    }
-    const event = s.day === 2 ? null : this.pickEvent();
-    this.changed();
-    this.save();
-    return { news, event };
-  }
-  rollWeather() {
-    const total = Object.values(WEATHER).reduce((a, w) => a + w.w, 0);
-    let r = Math.random() * total;
-    for (const k in WEATHER) { r -= WEATHER[k].w; if (r <= 0) return k; }
-    return 'sunny';
-  }
-  pickEvent() {
-    const s = this.s;
-    const ok = Object.keys(EVENTS).filter((k) => {
-      const last = s.seen[k];
-      return (last === undefined || (!EVENTS[k].once && s.day - last > 9)) && (!EVENTS[k].when || EVENTS[k].when(this));
-    });
-    if (!ok.length) return null;
-    const unseen = ok.filter((k) => s.seen[k] === undefined);
-    const id = pick(unseen.length ? unseen : ok);
-    s.seen[id] = s.day;
-    return { id, ...EVENTS[id].make(this) };
-  }
-  choose(choice) {
-    const r = choice.do(this);
-    if (r.lesson) this.learn(r.lesson);
-    this.changed();
-    this.save();
-    return r;
-  }
-  later(days, type, data = {}) { this.s.pending.push({ day: this.s.day + days, type, ...data }); }
   trust(d) { this.s.trust = Math.max(0, Math.min(100, this.s.trust + d * (d > 0 && this.has('name') ? 1.5 : 1))); }
 
   // ---- progress ----
@@ -791,7 +425,6 @@ export class Game {
     this.gainXp(10);
     this.emit('lesson', id);
   }
-  mission() { return MISSIONS[this.s.mission] || null; }
   changed(quiet) {
     const s = this.s;
     const n = this.net();
@@ -806,14 +439,6 @@ export class Game {
       if (s.floors >= 3) this.learn('networth');
       this.emit('floor', s.floors);
     }
-    let m;
-    while ((m = MISSIONS[s.mission]) && m.test(this)) {
-      s.mission++;
-      s.missionDay = s.day;
-      if (m.reward) { s.cash = cents(s.cash + m.reward); this.book('in', 'gifts', m.reward); }
-      this.emit('mission', m);
-    }
-    if (!s.won && BIZ_ORDER.every((id) => s.biz[id]?.open)) { s.won = true; this.emit('won'); }
     this.emit(quiet ? 'tickchange' : 'change');
   }
 }

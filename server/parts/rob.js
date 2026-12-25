@@ -8,7 +8,8 @@ import { CITY_DAY, GRAB, WARN, REACH, RUN, HEAD_START, TOUCH, AGAIN, FINE, HIDE_
 const name = (r) => r.s.player.name; const posOf = (c, id) => c.on.get(id)?.pos; const tell = (c, id, type, data = {}) => c.send(id, { t: 'fx', type, data });
 const seen = (c) => { c.fresh.rob = c.fresh.people = c.dirty = true; }; const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const atHome = (p) => PLOTS.some((q) => Math.abs(p.x - q.x) < 6.5 && p.z > q.z - 6 && p.z < q.z + 10.5);
-const bag = (c, r) => bagFrom(r.s, r.topRank(), c.rules.share, c.rules.keep);
+const part = (c, r) => (r.home() === 'homeless' ? Math.max(c.rules.share, c.rules.poor) : c.rules.share); // without a home there is nowhere to put it
+const bag = (c, r) => bagFrom(r.s, r.topRank(), part(c, r), c.rules.keep);
 const guarded = (c, id) => (c.crime.safe[id] || 0) > c.now();
 const running = (c, id) => c.runs.some((q) => q.thief === id && q.state === 'run'); const robbed = (c, id) => c.runs.some((q) => q.victim === id);
 // Why nobody can take this person's cash right now, or null when they can. A thief reads this on the screen, so it is short.
@@ -17,7 +18,7 @@ function safeFrom(c, r) {
   if (r.s.level < ROB_LEVEL) return `${n} is not level ${ROB_LEVEL} yet, so nobody can rob them.`; if (guarded(c, r.id)) return `${n} was robbed not long ago. Try again later.`;
   if (atHome(p)) return 'Nobody can be robbed at their house.'; if (atBank(p.x, p.z) || atmAt(p.x, p.z)) return 'Nobody can be robbed at the bank or a cash machine.';
   if (o.away) return `${n} does not have the game on their screen.`; if (c.tradeOf(r.id)?.state === 'open') return `${n} is trading right now.`; if (c.boats[r.id] || (p.m === 2 && (!r.s.ride || p.v > 1))) return `${n} is driving. Wait until they stop.`; if (o.busy || p.m === 3) return `${n} is busy in a menu or a game.`; if (c.now() - (r.tmp.came || 0) < CAME) return `${n} just came in. Wait a few seconds.`; if (robbed(c, r.id) || running(c, r.id)) return 'Somebody else was quicker.';
-  return bag(c, r) ? null : `${n} carries too little cash. It takes ${fmt(robFrom(r.s, c.rules.share, c.rules.keep))} or more.`;
+  return bag(c, r) ? null : `${n} carries too little cash. It takes ${fmt(robFrom(r.s, part(c, r), c.rules.keep))} or more.`;
 }
 // Why this thief cannot rob this person right now, wherever they stand. Null when they can.
 function whyNot(c, r, v) {

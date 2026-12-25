@@ -8,6 +8,7 @@
 //   moved(c, id)   somebody took a step
 //   actions     what a person can ask for, and `quiet` the ones after which nobody's money or things changed
 import rules from '../control.js';
+import companies from './companies.js';
 import homes from './homes.js';
 import square from './square.js';
 import pets from './pets.js';
@@ -23,4 +24,4 @@ import glide from './glide.js';
 import course from './course.js';
 import climb from './climb.js';
 
-export const PARTS = [rules, homes, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb];
+export const PARTS = [rules, companies, homes, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb];
