@@ -31,5 +31,9 @@ export class Areas {
   near(x, z) { return this.best(this.all.map((a) => a.near?.(x, z))); }
   hit(ray) { return this.best(this.all.map((a) => a.hit?.(ray))); }
   spot(id) { for (const a of this.all) { const s = a.spot?.(id); if (s) return s; } return null; }
+  // For the photo on the map: finish what is still being built, what has to be on it even when you are far away, and what must stay a surprise.
+  ready() { for (const a of this.all) a.ready?.(); }
+  solid() { return this.all.flatMap((a) => a.solid?.() || a.root || []); }
+  secret() { return this.all.flatMap((a) => a.secret?.() || []); }
   pins() { return this.all.flatMap((a) => a.pins?.() || []); }
 }

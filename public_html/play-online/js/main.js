@@ -7,6 +7,7 @@ import { Me, Net, local } from './net/net.js';
 import { Others, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
+import { cityPhoto } from './net/photo.js';
 import { Garden } from './net/homes.js';
 import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
 import { Sound } from './audio.js';
@@ -92,11 +93,16 @@ async function boot() {
     placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z),
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) ui.phone('today'); },
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen) { going = null; world.walkTo(o.x, o.z); } },
-    where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
+    where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, photo: () => photo(), spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
     settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
   const takeBus = (x, z) => { if (live.racing) { ui.no('No buses during a race.'); return; } busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { jumpTo(x, z); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); };
+  // The picture for the map. It is kept for a while, because most of the city looks the same when you open the map again.
+  let snapped = null; const photo = () => {
+    const now = performance.now(); if (snapped && now - snapped.at < 9e4 && snapped.quality === quality) return snapped; areas.ready(); const w = world; const folk = [...others.who.values()].flatMap((o) => [o.root, o.pet]);
+    snapped = cityPhoto(renderer, w, [w.dome, w.clouds, w.rain, w.fx.mesh, w.beacon, w.arrow, w.dest, ...w.rings, w.player?.root, w.pet?.m, ...w.people.map((p) => p.m), ...folk, ...areas.secret()], areas.solid(), quality === 'low' ? 2048 : 3400); snapped.tall = { tower: (w.lots.tower?.obj.userData.top || 9) - 2 }; snapped.at = now; snapped.quality = quality; return snapped;
+  };
   const cheer = () => { const p = world.player?.root.position; if (p) world.confetti(V(p.x, 4, p.z)); };
   const lookKey = () => JSON.stringify([me.s.player.look, me.s.wear]); let worn = null;
   const dress = () => { const k = lookKey(); if (k === worn && world.player) return; worn = k; world.setPlayer(me.s.player.look, true); };

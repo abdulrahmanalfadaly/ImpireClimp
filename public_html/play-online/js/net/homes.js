@@ -73,6 +73,8 @@ export class Homes {
     // Building a house takes a moment, so only one is built each frame, the closest first.
     const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } for (const id in this.built) { const { g, p } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
   }
+  ready() { while (this.todo.length) this.build(this.todo.pop()); }
+  solid() { return Object.values(this.built).map((b) => b.g); }
   near(x, z) {
     let best = null; for (const p of PLOTS) { const h = this.house(p.id); const own = h?.id === this.me.id; if (h && !h.let && Math.abs(x - p.x) < 1.7 && z > p.z + 3.4 && z < p.z + 9.4) return { d: 0, id: `door-${p.id}`, label: own ? 'Go inside' : `Go inside ${esc(h.name)}'s house`, go: () => (own ? this.hooks.home() : this.ui.visit(h.id)) }; const [gx, gz] = gateOf(p); const d = Math.hypot(gx - x, gz - z); if (d < 2.7 && (!best || d < best.d)) best = { d, id: `plot-${p.id}`, label: own ? 'Your house' : h?.let ? (h.by === this.me.id ? 'Your house to rent' : 'A house to rent') : h ? `${esc(h.name)}'s house` : `Look at ${plotName(p)}`, go: () => this.open(p.id) }; } return best;
   }

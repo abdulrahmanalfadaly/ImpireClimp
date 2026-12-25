@@ -63,6 +63,8 @@ export class Square {
   }
   hit(ray) { if (!this.root.visible) return null; let best = null; const add = (o, at, id) => { const q = o?.visible !== false && o && ray.intersectObject(o, true)[0]; if (q && (!best || q.distance < best.d)) best = { d: q.distance, at, id }; }; this.slots.forEach((s, i) => add(s.g, [STANDS[i][0], STANDS[i][1] + 2.3], `sq-${i}`)); for (const id in this.houses) add(this.houses[id], HOUSES_SQ[id].at, id); add(this.prize, HOUSES_SQ.auctionhall.at, 'auctionhall'); return best; }
   spot(id) { if (HOUSES_SQ[id]) return HOUSES_SQ[id].at; if (id !== 'square') return null; const i = STANDS.findIndex((_, n) => !this.owner(n)); const [x, z] = STANDS[Math.max(0, i)]; return [x, z + 2.3]; }
+  ready() { this.slots.forEach((s, i) => { if (s.want && s.want[0] !== s.sig) this.buildStand(i); }); }
+  solid() { return [this.root, ...this.slots.map((s) => s.g)]; }
   pins() { const l = Object.entries(HOUSES_SQ).map(([id, h]) => ({ view: 'square', id, x: h.x, z: h.z + 2, at: h.at, icon: { auctionhall: 'star', museum: 'trophy', giftshop: 'gift' }[id], text: h.name, name: h.name, note: h.note })); STANDS.forEach(([x, z], i) => { const o = this.owner(i); l.push({ view: 'square', id: `sq-${i}`, x, z, at: [x, z + 2.3], icon: 'coin', cls: !o ? 'dim' : o.id === this.me.id ? 'mine' : '', text: o ? o.name : '', name: o ? `${o.name}'s stand` : 'Free stand', note: o ? `${plural(this.listings(o.id).length, 'thing')} for sale` : 'Anyone without a stand can have it', more: () => this.stand(i) }); }); return l; }
 
   // ---- the auction bar, which everyone sees wherever they are ----

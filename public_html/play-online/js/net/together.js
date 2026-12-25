@@ -36,6 +36,7 @@ export class Together {
     });
   }
   near(x, z) { const d = Math.hypot(x - CUP[0], z - CUP[1]); return d < 3.2 ? { d, id: 'club-cup', label: 'The crew cup', go: () => this.ui.phone('crew') } : null; }
+  secret() { return this.stars; }
   pins() { return [{ view: 'city', id: 'club-cup', x: CUP[0], z: CUP[1], at: [CUP[0], CUP[1] - 2.6], icon: 'trophy', text: 'Crew cup', name: 'Crew cup', note: this.data.cup ? `${esc(this.data.cup.name)} won last week` : 'Nobody has won it yet' }]; }
   games() { const b = this.data.busy && BUSY[this.data.busy.id]; return [...(b ? [{ pic: { work: 'work-pizza', sea: 'ride-fisher', park: 'ride-kart' }[this.data.busy.id], name: b.name, note: b.note, hot: true, at: b.at, where: 'Right now' }] : [])]; }
 

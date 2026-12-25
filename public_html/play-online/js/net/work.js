@@ -83,6 +83,7 @@ export class Work {
   hit() { return null; }
   spot(id) { return id === 'work' ? boardAt('pizza') : null; }
   async join(job) { const r = await this.me.act('workJoin', job); if (r.err) this.ui.no(r.err); else this.snd.play('perfect'); }
+  secret() { return [this.ring, this.arrow]; }
   pins() { return Object.keys(YARDS).map((job) => { const s = this.data.on[job]; const { x, z } = YARDS[job]; const { name } = JOBS[job]; return { view: 'work', id: `work-${job}`, x, z: z - 6, at: boardAt(job), icon: 'job', text: name, name, note: s ? `${s.ids.map((id) => this.data.names[id]).join(', ')} working` : 'Work as a team' }; }); }
   games() { return Object.keys(YARDS).map((job) => { const s = this.data.on[job]; const b = this.data.best[job]; const open = s && s.ids.length < TEAM && !s.ids.includes(this.me.id); return { pic: `work-${job}`, name: JOBS[job].name, note: s ? `${s.ids.map((id) => esc(this.data.names[id])).join(', ')} working now` : b ? `Record: ${b.n} ${JOBS[job].things} by ${esc(b.by.join(', '))}` : `Up to ${TEAM} people, ${SHIFT} seconds`, hot: !!open, at: boardAt(job), where: 'Work Town' }; }); }
   end(d) {
