@@ -1,5 +1,12 @@
 // What the dashboard and the Admin button can do, by permission. The server checks every one of these again.
 // A role is a name, a colour and a list of these permissions.
+import { WISHES } from './pets-rules.js';
+import { PLOTS, gateOf } from './homes-rules.js';
+import { BUSY } from './together-rules.js';
+import { SPOT } from './park-rules.js';
+import { HOUSES_SQ } from './square-rules.js';
+import { BOATHOUSE } from './sea-rules.js';
+
 export const PERMS = {
   events: ['Start events', 'Coin rain, races, games, busy hours, the city goal and hidden stars'],
   say: ['Send messages', 'To everybody, or to one person'],
@@ -33,4 +40,5 @@ export const RULES = {
 export const SPEEDS = { work: ['Pay for shifts in Work Town'], sea: ['Money for fish'], park: ['Fun Park tickets'], coins: ['Coins from coin rain'], levels: ['How fast levels go up'] };
 export const SPEED_X = [[0.5, 'Half'], [1, 'Normal'], [2, 'Double'], [3, 'Triple']];
 export const START = 50; export const START_MAX = 5000; export const PEOPLE_MAX = 200;
-export const PLACES = { fountain: ['the fountain', 0, -66], street: ['Climb Street', -42, -5.6], homes: ['Homes', -97, -6.8], work: ['Work Town', 73, -72], park: ['the Fun Park', 126, -14.6], square: ['Market Square', 0, -91], harbor: ['the harbor', 94, 26] };
+// Where people can be brought to. Taken from the areas themselves, so it stays right when the city changes.
+export const PLACES = { fountain: ['the fountain', ...WISHES.fountain.at], street: ['Climb Street', -42, -5.6], homes: ['Homes', ...gateOf(PLOTS[2])], work: ['Work Town', ...BUSY.work.at], park: ['the Fun Park', ...SPOT.prizes], square: ['Market Square', ...HOUSES_SQ.museum.at], harbor: ['the harbor', BOATHOUSE[0], BOATHOUSE[1] - 3] };

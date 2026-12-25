@@ -20,7 +20,7 @@ export class Me extends Resident {
     this.city = city; this.link(); this.biz = {}; for (const id of BIZ_ORDER) { const sh = city.shops[id]; if (sold(sh) >= NEED_SLICES || sh.open) this.biz[id] = sh; } this.emit('change');
   }
   clock(m) { const c = this.city; c.minute = this.s.minute = m.minute; for (const id in m.shops) [c.shops[id].sold, c.shops[id].sales, c.shops[id].supplies] = m.shops[id]; this.emit('tickchange'); }
-  advance(dt) { const c = this.city; if (c) c.minute = this.s.minute = Math.min(DAY_END, c.minute + dt * MINUTE_RATE); }
+  advance(dt) { const c = this.city; if (c && !c.paused) c.minute = this.s.minute = Math.min(DAY_END, c.minute + dt * MINUTE_RATE); }
   slices(id) { return this.city.shops[id].slices[this.id] || 0; }
   isBoss(id) { return this.city.shops[id].boss === this.id; }
   // Working at a shop that is not yours needs a boss who is hiring, and the boss sets the wage.
