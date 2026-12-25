@@ -3,7 +3,7 @@ import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, free } from '../kit.js';
 import { fmt, nice } from '../state.js';
-import { itemName } from './rules.js';
+import { itemName, itemThumb } from './rules.js';
 import { icon, esc } from '../ui.js';
 
 const GOLD = '#ffc83d'; const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -48,7 +48,7 @@ export class Live extends Timed {
     const e = this.ev; const { el } = this; el.hidden = !e; if (!e) { el.innerHTML = ''; this.html = ''; return; } const t = this.t; const soon = t < e.start; const s = Math.ceil(Math.max(0, (soon ? e.start : e.end) - t)); const me = this.g.id; let h = ''; const go = this.area() ? '<button class="btn small gold" data-l="go">Teleport</button>' : '';
     if (e.kind === 'rain') { const top = Object.entries(e.got).sort((a, b) => b[1].n - a[1].n)[0]; h = `${icon('coin')}<span><b>Coin rain</b><small>${soon ? `Starts in ${s} seconds` : `You caught ${e.got[me]?.n || 0}${top && top[0] !== me ? `, ${esc(this.nameOf(top[0]))} has ${top[1].n}` : ''}`}</small></span>${go}<em class="num">${s}</em>`; }
     if (e.kind === 'race') h = `${icon('flag')}<span><b>Street race</b><small>${soon ? 'Go to the gate by the fountain' : this.place ? `You finished in place ${this.place}` : this.mine ? `Gate ${this.mine} of ${e.gates.length}${e.done.length ? `, ${e.done.length} finished` : ''}` : 'Run through the first gate to join in'}</small></span>${go}<em class="num">${s}</em>`;
-    if (e.kind === 'auction') { const need = e.top ? Math.max(e.bid + 1, nice(e.bid * 1.1)) : e.bid; const win = e.top === me; const can = this.g.canPay(need) && !win; h = `<img src="${this.thumbs[`item-${e.lot.type}-${e.lot.finish}`]}" alt=""><span><b>${itemName(e.lot)}</b><small>Usually worth about ${fmt(e.value)}</small><small class="${win ? 'win' : ''}">${win ? `You are winning at ${fmt(e.bid)}` : e.top ? `${esc(e.topName)} bid ${fmt(e.bid)}` : 'No bids yet'}</small></span><button class="btn small ${can ? 'gold' : ''}" data-l="bid" data-v="${need}" ${can ? '' : 'disabled'}>${win ? 'Top bid' : `Bid ${fmt(need)}`}</button><em class="num ${s < 9 ? 'hot' : ''}">${s}</em>`; }
+    if (e.kind === 'auction') { const need = e.top ? Math.max(e.bid + 1, nice(e.bid * 1.1)) : e.bid; const win = e.top === me; const can = this.g.canPay(need) && !win; h = `<img src="${this.thumbs[itemThumb(e.lot)]}" alt=""><span><b>${itemName(e.lot)}</b><small>Usually worth about ${fmt(e.value)}</small><small class="${win ? 'win' : ''}">${win ? `You are winning at ${fmt(e.bid)}` : e.top ? `${esc(e.topName)} bid ${fmt(e.bid)}` : 'No bids yet'}</small></span><button class="btn small ${can ? 'gold' : ''}" data-l="bid" data-v="${need}" ${can ? '' : 'disabled'}>${win ? 'Top bid' : `Bid ${fmt(need)}`}</button><em class="num ${s < 9 ? 'hot' : ''}">${s}</em>`; }
     if (h !== this.html) { this.html = h; el.className = `live-${e.kind}`; el.innerHTML = h; }
   }
 }

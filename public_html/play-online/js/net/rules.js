@@ -31,7 +31,7 @@ export const FINISH = {
   galaxy: { name: 'Galaxy', x: VALUES.finishes.galaxy, hex: '#8b5cf6' },
 };
 export const itemName = (it) => (it.finish ? `${FINISH[it.finish].name} ${ITEMS[it.type].name.toLowerCase()}` : ITEMS[it.type].name);
-export const itemThumb = (it) => (it.finish ? `item-${it.type}-${it.finish}` : it.paint ? `item-${it.type}-${it.paint}` : `item-${it.type}`);
+export const itemThumb = (it) => (it.finish ? `rare-${it.type}-${it.finish}` : it.paint ? `item-${it.type}-${it.paint}` : `item-${it.type}`);
 export const itemNote = (it) => [it.no ? `No. ${it.no} in the city` : it.stars ? '' : 'Not fixed yet', it.by ? `made by ${it.by}` : ''].filter(Boolean).join(', ');
 export const cents = (n) => Math.round(n * 100) / 100;
 

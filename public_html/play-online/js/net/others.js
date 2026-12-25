@@ -8,7 +8,6 @@ import { playerSteps, putOn, sits } from '../people.js';
 import { showTruck } from '../foodtruck.js';
 import { makePet, posePet } from '../pets.js';
 import { Kit, free, sign } from '../kit.js';
-import { renderThumbs } from '../fix.js';
 import { ITEMS, PAINTS, RIDES } from '../data.js';
 import { LOTS, STAND } from '../world.js';
 import { FINISH, PET_STAGES } from './rules.js';
@@ -55,13 +54,11 @@ export const makeThing = (it) => (FINISH[it.finish] ? finished(it.type, it.finis
 export function restEmote(person, on) { person.rotation.set(0, 0, 0); person.userData.armL.rotation.z = person.userData.armR.rotation.z = 0; putOn(person, on); }
 export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 
-// The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
-export function cityThumbs(base) {
-  // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], [['glider', makeGlider, -0.6, 0.42, 0.95]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), Object.keys(PIECES).map((id) => [`course-${id}`, () => pieceModel(id), -0.55, 0.5, 0.92]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
-  const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
-  return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
-}
+// The pictures only this city has, in the same form as in thumbs.js. Rare things have names of their own, because a thing painted gold is not a golden one.
+export const cityPics = () => [
+  ['place-market', buildMarket, -0.45, 0.32, 0.9], ['glider', makeGlider, -0.6, 0.42, 0.95], ...Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(PIECES).map((id) => [`course-${id}`, () => pieceModel(id), -0.55, 0.5, 0.92]),
+  ...Object.keys(FINISH).flatMap((x) => Object.keys(ITEMS).map((id) => [`rare-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8])),
+];
 
 // The top of somebody's head as the camera sees it: from the middle of the head straight up the screen. A fixed point in the air would drift away sideways when the camera turns, and leave a bigger gap up close.
 const ROUND = 0.14; export const NAME_GAP = 8; // how round the corners of a head are, and the pixels between a head and a name

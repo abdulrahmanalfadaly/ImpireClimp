@@ -4,7 +4,7 @@ import { fmt } from './state.js';
 import { World, STAND, LOTS } from './world.js';
 import { CityUI } from './net/cityui.js';
 import { Me, Net, local } from './net/net.js';
-import { Others, Bubbles, overHead, NAME_GAP, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
+import { Others, Bubbles, overHead, NAME_GAP, Avenue, addMarket, makePal, restEmote, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
 import { Teleport } from './net/teleport.js';
@@ -43,7 +43,7 @@ async function boot() {
   if (await ownAddress()) return;
   await Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('600 16px "Rubik"')]).catch(() => {});
   await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 30)); });
-  const thumbs = cityThumbs(await loadThumbs());
+  const thumbs = await loadThumbs();
 
   // `me` is your own game, `net` is the line to the city. The 3D street only gets to see `stage`: your things, mixed with what everyone shares.
   const me = new Me(); const net = new Net(); me.wire = net; const game = me; let online = [];
