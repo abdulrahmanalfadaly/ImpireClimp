@@ -6,7 +6,7 @@ import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { FURNITURE } from '../content.js';
 import { makeRide } from '../rides.js';
-import { rough } from '../loft.js';
+import { rough, fuse } from '../loft.js';
 import { makeFurniture } from '../furniture.js';
 import { makeThing, makePal } from './others.js';
 import { shopFront, lamp, planter, bench, bunting, fitted } from '../town.js';
@@ -36,7 +36,7 @@ export class Square extends Timed {
       auctionhall: put(shopFront('AUCTION HOUSE', { w: 20, d: 11, h: 8, c: '#f6d9a0', aw: '#8b5cf6', roof: '#8b5cf6', floors: 2, more: (q) => { q.box(2.2, 0.8, 0.9, '#8a5a33', 7.4, 8.6, 1, { r: [0, 0.3, 0.3], round: 0.1 }); q.cyl(0.14, 0.14, 3, '#c98a4e', 6.2, 7.7, 1, { r: [0, 0, 1.2] }); } }), H.auctionhall),
       museum: put(shopFront('CITY MUSEUM', { w: 26, d: 12, h: 9.5, c: '#fbf4e6', aw: '#ffc83d', roof: '#ffc83d', floors: 2, more: (q) => { for (const x of [-12, -6.2, 6.2, 12]) { q.cyl(0.45, 0.5, 6.6, '#ffffff', x, 0.1, 7.6, { seg: 14 }); q.box(1.3, 0.3, 1.3, '#ffffff', x, 6.7, 7.6); } q.box(26, 0.5, 2, '#ffffff', 0, 7, 7.1); q.rock(1.1, '#9ff3ff', 0, 11.4, 0, { s: [0.8, 1.2, 0.8], g: 'shiny' }); q.cyl(0.8, 1, 0.5, '#ffffff', 0, 9.9, 0); } }), H.museum),
       giftshop: put(shopFront('GIFT SHOP', { w: 13, d: 10, h: 6.5, c: '#ffb3cf', aw: '#ff5d47', roof: '#e0559b', more: (q) => { q.box(3, 2.2, 3, '#ffc83d', 0, 7, 0, { round: 0.1 }); q.box(3.1, 2.24, 0.6, '#ff5d47', 0, 7, 0); q.box(0.6, 2.24, 3.1, '#ff5d47', 0, 7, 0); for (const s of [-1, 1]) q.torus(0.5, 0.14, '#ff5d47', s * 0.5, 9.5, 0, { r: [0, 0, s * 0.4] }); } }), H.giftshop) };
-    const ped = new Kit(); ped.cyl(1.5, 1.7, 0.5, '#8b5cf6', 0, 0, 0, { seg: 28 }); ped.cyl(1.1, 1.2, 0.5, '#ffffff', 0, 0.5, 0, { seg: 28 }); ped.torus(1.12, 0.07, '#ffc83d', 0, 1, 0, { r: [Math.PI / 2, 0, 0], g: 'shiny', seg: 32 }); const pd = ped.build(); pd.position.set(-17, 0.1, -86); g.add(pd); this.prize = new THREE.Group(); this.prize.position.set(-17, 1.15, -86); g.add(this.prize); this.world.scene.add(g);
+    const ped = new Kit(); ped.cyl(1.5, 1.7, 0.5, '#8b5cf6', 0, 0, 0, { seg: 28 }); ped.cyl(1.1, 1.2, 0.5, '#ffffff', 0, 0.5, 0, { seg: 28 }); ped.torus(1.12, 0.07, '#ffc83d', 0, 1, 0, { r: [Math.PI / 2, 0, 0], g: 'shiny', seg: 32 }); const pd = ped.build(); pd.position.set(-17, 0.1, -86); g.add(pd); this.prize = new THREE.Group(); this.prize.position.set(-17, 1.15, -86); g.add(this.prize); fuse(g, Object.values(this.houses)); this.world.scene.add(g);
     const blocks = [[-34, -90.4, -14, -101.6], [-9.2, -91, 17.2, -103], [21.4, -89.9, 34.6, -100.1], ...STANDS.map(([x, z]) => [x - 2.4, z + 1.1, x + 2.4, z - 0.8]), ...[[-8, -52.4], [8, -52.4], [-35.2, -60], [35.2, -60]].map(([x, z]) => [x - 1.1, z + 0.55, x + 1.1, z - 0.55])];
     const rounds = [...[-8, -2.2, 10.2, 16].map((x) => [x, -89.4, 0.55]), [0, -57.5, 4.9], [-17, -86, 1.7], ...[[-34, -53], [34, -53], [-34, -71], [34, -71], [-6.5, -71], [6.5, -71], [-13, -88], [17.5, -88], [-9, -84], [9, -84], [-16.9, -51.4], [-13.1, -51.4], [13.1, -51.4], [16.9, -51.4]].map(([x, z]) => [x, z, 0.25]), [-6.2, -63.6, 1], [6.2, -63.6, 1], [0, -72, 1]]; this.world.solid('square', { blocks, rounds, walls: [[-34, 8.6, -101.6, -14, -90.4], [-9.2, 10.1, -103, 17.2, -89.4], [21.4, 7.1, -100.1, 34.6, -89.9]] });
   }

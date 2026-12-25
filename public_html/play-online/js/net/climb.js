@@ -1,10 +1,10 @@
 // The way up as you see it: the page with every rank, the golden statues by the fountain, and the party for a City Legend.
 import { Timed } from './clock.js';
 import * as THREE from 'three';
-import { Kit, sign, free } from '../kit.js';
+import { Kit, sign, bothSides, free } from '../kit.js';
 import { makePlayer } from '../people.js';
 import { gild } from '../furniture.js';
-import { rough } from '../loft.js';
+import { rough, fuse } from '../loft.js';
 import { fullLook } from './others.js';
 import { RANKS } from '../data.js';
 import { icon, esc, plural, bankCard, TIER_COLORS } from '../ui.js';
@@ -55,7 +55,7 @@ export class Climb extends Timed {
   // ---- the statues ----
   build() {
     const l = this.data.legends.map((id) => this.ui.person(id)).filter(Boolean); const key = JSON.stringify(l.map((p) => [p.id, p.name, p.look, p.wear])); if (key === this.key) return; this.key = key;
-    for (const s of this.stands) free(s.o); this.stands = SPOTS.slice(0, Math.min(SPOTS.length, l.length + 1)).map((at, i) => { const p = l[i] || null; const o = this.statue(p, !l.length); o.position.set(at[0], 0.13, at[1]); this.root.add(o); return { at, p, o }; }); this.world.solid('climb', { rounds: this.stands.map(({ at }) => [...at, BASE]) });
+    if (this.group) free(this.group); this.group = new THREE.Group(); this.root.add(this.group); this.stands = SPOTS.slice(0, Math.min(SPOTS.length, l.length + 1)).map((at, i) => { const p = l[i] || null; const o = this.statue(p, !l.length); o.position.set(at[0], 0.13, at[1]); this.group.add(o); return { at, p }; }); fuse(this.group); /* they never move, so all of them are drawn together */ this.world.solid('climb', { rounds: this.stands.map(({ at }) => [...at, BASE]) });
   }
   statue(p, first) {
     const g = new THREE.Group(); const k = new Kit(); k.cyl(1.85, BASE, 0.28, '#d8deea', 0, 0, 0, { seg: 8 }); k.cyl(1.65, 1.75, 0.28, '#ffffff', 0, 0.28, 0, { seg: 8 }); k.box(2.1, 1.9, 2.1, '#ffffff', 0, 0.56, 0, { round: 0.08 }); k.box(2.36, 0.22, 2.36, '#ffffff', 0, 2.42, 0, { round: 0.07 }); for (const y of [0.68, 2.34]) k.box(2.2, 0.09, 2.2, GOLD, 0, y, 0, { round: 0.03, ...S });
@@ -65,7 +65,7 @@ export class Climb extends Timed {
       const hand = u.elbowR.localToWorld(V(0, -0.36, 0)); const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + PI / 2; const r = i % 2 ? 0.22 : 0.48; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } k.add(new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), '#ffd75a', { p: [hand.x, hand.y + 0.36, hand.z - 0.07], ...S });
     }
     g.add(k.build()); const ink = '#1b2747'; const text = p ? [[1.84, p.name.toUpperCase(), { bg: ink, fg: GOLD, h: 0.66 }], [1.2, 'CITY LEGEND', { fg: ink, h: 0.44 }]] : [[1.78, 'WHO IS', { fg: ink, h: 0.62 }], [1.22, first ? 'FIRST?' : 'NEXT?', { fg: '#d08a00', h: 0.62 }]];
-    for (const d of [1, -1]) for (const [y, t, o] of text) { const s = sign(t, { w: 1.8, ...o }); s.position.set(0, y, d * 1.065); s.rotation.y = d > 0 ? 0 : PI; g.add(s); } return g;
+    for (const [y, t, o] of text) { const s = sign(t, { w: 1.8, ...o }); s.geometry.translate(0, y, 1.065); bothSides(s); g.add(s); } return g;
   }
   near(x, z) {
     return this.stands.map(({ at, p }, i) => ({ d: Math.hypot(x - at[0], z - at[1]) - BASE, id: `climb-${i}`, label: p ? (p.id === this.me.id ? 'Your statue' : `Meet ${p.name}, City Legend`) : 'Who gets this place?', go: () => (p && p.id !== this.me.id ? this.ui.meet(p.id) : this.ui.phone('climb')) })).filter((q) => q.d < 1.6).sort((a, b) => a.d - b.d)[0] || null;

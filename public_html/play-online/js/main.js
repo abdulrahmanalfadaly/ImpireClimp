@@ -16,8 +16,8 @@ import { Sound } from './audio.js';
 import { FixGame, renderThumbs } from './fix.js';
 import { loadThumbs } from './thumbs.js';
 import { makePlayer, bustOfPlayer } from './people.js';
-import { setDetail } from './loft.js';
-import { free } from './kit.js';
+import { setDetail, jointed } from './loft.js';
+import { Kit, free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Home } from './home.js';
@@ -55,6 +55,8 @@ async function boot() {
   const RATIO = { low: 0.8, medium: 1.25, high: 2 }; const MOST = { low: 10, medium: 24, high: 24 }; const FOLK = { low: 9, medium: 16, high: 16 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]); const FINE = { low: 0.6, medium: 0.85, high: 1 }; setDetail(FINE[quality]);
   const sound = new Sound(game.s.settings);
   const world = new World(stage, quality); world.setQuality(quality, renderer); addMarket(world); const avenue = new Avenue(world);
+  // The graphics card learns how to draw glowing things that move now, or the picture stops for a moment when the first food truck drives by.
+  { const o = new THREE.Group(); const part = new THREE.Group(); o.add(part); jointed(o, [[part, new Kit().box(1, 1, 1, '#ffffff', 0, 0, 0, { g: 'neon' })]], new THREE.Sphere()); renderer.compile(o, world.camera, world.scene); free(o); }
   const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace() * (areas ? areas.pace() : 1));
   // Changing the graphics redraws the made-up people, so all of them go back on the street first.
   const setGraphics = (q) => { while (spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } quality = q; setDetail(FINE[q]); ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); others.most = MOST[q]; thinOut(); resize(); };

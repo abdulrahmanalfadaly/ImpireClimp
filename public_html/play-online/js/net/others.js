@@ -1,10 +1,10 @@
 // Everyone else in the city: where they are, what they wear, what they say, and the stands where they show things off.
 import * as THREE from 'three';
 import { posePerson } from '../models.js';
-import { makeRide } from '../rides.js';
+import { rideSteps } from '../rides.js';
 import { makeItem } from '../things.js';
 import { rough, simple } from '../loft.js';
-import { makePlayer, putOn, sits } from '../people.js';
+import { playerSteps, putOn, sits } from '../people.js';
 import { showTruck } from '../foodtruck.js';
 import { makePet, posePet } from '../pets.js';
 import { Kit, free, sign } from '../kit.js';
@@ -90,16 +90,19 @@ export class Others {
     this.list = list; const on = new Set();
     for (const p of list) {
       if (!p.online || p.id === this.me) continue; on.add(p.id); let o = this.who.get(p.id); if (!o) { o = { id: p.id, to: null, x: 0, z: 0, f: 0, v: 0, m: 0, seen: false, talk: new Bubbles(), tick: (this.who.size * 7) % 4 }; this.who.set(p.id, o); }
-      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage, p.truck && [p.truck.name, p.truck.color, p.truck.food]]); o.p = p; if (o.sig !== sig) { o.sig = sig; this.drop(o); }
+      const sig = JSON.stringify([p.look, p.wear, p.ride, p.pet, p.petStage, p.truck && [p.truck.name, p.truck.color, p.truck.food]]); o.p = p; if (o.sig !== sig) { o.sig = sig; o.job = null; o.stale = true; }
     }
     for (const [id, o] of this.who) if (!on.has(id)) { this.drop(o); o.tag?.remove(); this.who.delete(id); }
   }
   at(list) { for (const [id, x, z, f, v, m, y = null] of list) { const o = this.who.get(id); if (!o) continue; o.to = { x, z, f, v, m, y }; if (!o.seen || Math.hypot(x - o.x, z - o.z) > 14) { o.x = x; o.z = z; o.f = f; o.y = undefined; o.seen = true; if (o.pet) o.pet.position.set(x - 1, 0.14, z); } } }
   drop(o) { if (o.root) { free(o.root); o.root = null; } if (o.pet) { free(o.pet); o.pet = null; } }
-  build(o) {
-    const { p } = o; o.root = new THREE.Group(); o.person = makePlayer(fullLook(p)); o.root.add(o.person); o.shade = true; restEmote(o.person, p.ride); o.open = false; o.ride = p.ride ? makeRide(p.ride, p.truck) : null; if (o.ride) o.root.add(o.ride);
-    this.w.scene.add(o.root); if (p.pet) { o.pet = makePal(p.pet, p.petStage || 0); o.pet.position.set(o.x - 1, 0.14, o.z); this.w.scene.add(o.pet); }
+  // Building somebody with their clothes, ride and pet takes longer than one frame, so it is done in small steps. Until it is ready you see how they were before.
+  * build(o) {
+    const { p } = o; const root = new THREE.Group(); const person = yield* playerSteps(fullLook(p)); yield; const ride = p.ride ? yield* rideSteps(p.ride, p.truck) : null; yield; const pet = p.pet ? makePal(p.pet, p.petStage || 0) : null; yield;
+    this.drop(o); root.add(person); if (ride) root.add(ride); Object.assign(o, { root, person, ride, pet, shade: true, open: false, stale: false }); restEmote(person, p.ride); this.w.scene.add(root); if (pet) { pet.position.set(o.x - 1, 0.14, o.z); this.w.scene.add(pet); }
   }
+  // Goes on building for some milliseconds. This is the only one who gets a turn in this frame.
+  work(o, ms) { const end = performance.now() + ms; o.job ||= this.build(o); let r; do r = o.job.next(); while (!r.done && performance.now() < end); if (r.done) o.job = null; }
   say(id, text) { const o = this.who.get(id); if (o) o.talk.say(text, this.t); }
   emote(id, e) { const o = this.who.get(id); if (o) o.emote = { e, until: this.t + (e === 'sneak' ? 2 : 2.6) }; }
   nearest(x, z, max) { let best = null; let bd = max; for (const o of this.who.values()) { if (!o.seen || o.m === 3 || !o.root?.visible || (o.to.y !== null && o.y > 2.5)) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } } return best; }
@@ -111,10 +114,9 @@ export class Others {
     for (const o of this.who.values()) {
       if (!o.to) continue; const k = Math.min(1, dt * 9); const px = o.x; const pz = o.z; o.x += (o.to.x - o.x) * k; o.z += (o.to.z - o.z) * k; let a = o.to.f - o.f; while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; o.f += a * k; o.turned = a * k; const went = Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 0.001); o.v += (Math.min(went * 1.6, Math.max(0, +o.to.v || 0)) - o.v) * Math.min(1, dt * 10); o.m = o.to.m; o.d = Math.hypot(o.x - c.x, o.z - c.z, high - (high && o.y > 2.5 ? o.y : 0)); if (o.m !== 3 && !o.masked /* playing hide and seek */ && o.d < FAR) near.push(o); else { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; }
     }
-    near.sort((x, y) => x.d - y.d); let built = 0;
+    near.sort((x, y) => x.d - y.d); const next = near.slice(0, this.most).find((o) => o.stale); if (next) this.work(next, next.d < NEAR ? 9 : 4);
     near.forEach((o, i) => {
-      // Building a person takes a moment, so at most one is built each frame.
-      if (i >= this.most || (!o.root && built)) { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; return; } if (!o.root) { this.build(o); built++; }
+      if (i >= this.most || !o.root) { if (o.root) o.root.visible = false; if (o.pet) o.pet.visible = false; if (o.tag) o.tag.hidden = true; return; }
       const close = o.d < NEAR; o.root.visible = true; simple(o.root, o.d > (o.root.userData.simple ? CLEAR : CLEAR + 2)); // In a crowd only the nearest few get a shadow and a name, so it stays light and readable.
       const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark && q.userData.dark !== false; }); }
       

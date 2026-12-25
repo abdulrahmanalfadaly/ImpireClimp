@@ -1,6 +1,6 @@
 // The food truck. The front points to +z and the window is on the +x side. It is made of parts, so the window can open, and the roof can come off while somebody cooks in it.
 import * as THREE from 'three';
-import { drawTwice, loft, tube, shade, S, N } from './loft.js';
+import { Fine, coarse, twoWay, boned, whole, drawTwice, loft, tube, shade, S, N } from './loft.js';
 import { sign } from './kit.js';
 import { wheel } from './rides.js';
 import { COLORS, FOODS } from './net/truck-rules.js';
@@ -59,11 +59,13 @@ function awning(k, c) { const n = 9; const w = HOLE[1] / n + 0.02; for (let i = 
 
 export const makeFood = (food) => drawTwice(0.02, TOP[food]);
 const title = (t) => (t.name || FOODS[t.food][0]).toUpperCase();
-export function makeTruck(look) {
-  const t = { color: 'teal', food: 'arcade', name: '', ...look }; const c = (COLORS[t.color] || COLORS.teal)[1]; const o = new THREE.Group(); const part = (draw) => { const g = drawTwice(0.05, draw); o.add(g); return g; };
-  const parts = { base: part((k) => { base(k, c); KITCHEN[t.food](k); }), shut: part((k) => shutter(k, c)), top: part((k) => upper(k, c, t.food)), awning: part((k) => awning(k, c)) };
+// `street` is for the ones in the city, which are drawn in one go.
+export const makeTruck = (look, street = false) => whole(truckSteps(look, street));
+export function* truckSteps(look, street = true) {
+  const t = { color: 'teal', food: 'arcade', name: '', ...look }; const c = (COLORS[t.color] || COLORS.teal)[1]; const o = new THREE.Group(); const draw = { base: (k) => { base(k, c); KITCHEN[t.food](k); }, shut: (k) => shutter(k, c), top: (k) => upper(k, c, t.food), awning: (k) => awning(k, c) }; const parts = {}; const near = {}; const far = {};
+  for (const q in draw) { draw[q](near[q] = new Fine()); yield; coarse(0.05, () => draw[q](far[q] = new Fine())); yield; o.add(parts[q] = street ? new THREE.Group() : twoWay(near[q], far[q])); } if (street) { boned(o, parts, near, far, [1.7, 4.2]); yield; }
   for (const [x, y, w, h, bg, turn] of [[0.916, 3.22, 3.0, 0.64, null, PI / 2], [-1.078, 1.95, 3.1, 0.62, null, -PI / 2]]) { const s = sign(title(t), { w, h, bg, fg: x > 0 ? (t.color === 'yellow' ? '#c9731f' : shade(c, -0.15)) : '#ffffff' }); s.position.set(x, y, HOLE[0] - (x > 0 ? 0.2 : 0.23)); s.rotation.y = turn; parts.top.add(s); }
   o.userData.parts = parts; showTruck(o, {}); return o;
 }
 // Opens or closes the window, and takes the top off for the one who cooks.
-export function showTruck(o, { open = false, cut = false }) { const p = o.userData.parts; if (!p) return; p.shut.visible = !open; p.awning.visible = open && !cut; p.top.visible = !cut; }
+export function showTruck(o, { open = false, cut = false }) { const p = o?.userData.parts; if (!p) return; const on = (g, v) => { g.visible = v; g.scale.setScalar(v ? 1 : 0); }; on(p.shut, !open); on(p.awning, open && !cut); on(p.top, !cut); }

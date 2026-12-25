@@ -1,8 +1,8 @@
 // Everything players ride, drive and sail. The front always points to +z.
 import * as THREE from 'three';
-import { drawTwice, loft, tube, sheet, shade, ring, S, N } from './loft.js';
+import { drawTwice, drawTwiceSteps, loft, tube, sheet, shade, ring, S, N } from './loft.js';
 import { drawItem } from './things.js';
-import { makeTruck } from './foodtruck.js';
+import { makeTruck, truckSteps } from './foodtruck.js';
 
 const PI = Math.PI; const GOLD = '#ffc83d'; const NAVY = '#1b2747'; const DARK = '#20222b'; const STEEL = '#c8d0de'; const WOOD = '#c98a4e'; const DEEP = '#8a5a33';
 const FRONT = [PI / 2, 0, 0]; const SIDE = [0, 0, PI / 2]; // which way a round thing points
@@ -167,4 +167,5 @@ const RIDE = {
   },
 };
 // `look` is how somebody painted their food truck.
-export const makeRide = (id, look) => (id === 'truck' ? makeTruck(look) : drawTwice(0.05, RIDE[id]));
+export const makeRide = (id, look, street = false) => (id === 'truck' ? makeTruck(look, street) : drawTwice(0.05, RIDE[id]));
+export const rideSteps = (id, look) => (id === 'truck' ? truckSteps(look) : drawTwiceSteps(0.05, RIDE[id]));

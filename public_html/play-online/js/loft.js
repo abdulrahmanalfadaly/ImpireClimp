@@ -1,6 +1,6 @@
 // Smooth shapes for the detailed models: a stack of rounded outlines joined into one skin, like clothes on a body.
 import * as THREE from 'three';
-import { Kit, mats } from './kit.js';
+import { Kit, free, mats, skins, skinDark } from './kit.js';
 import { mergeGeometries, mergeVertices } from './../vendor/BufferGeometryUtils.js';
 
 const PI = Math.PI;
@@ -87,18 +87,60 @@ export class Fine extends Kit {
 }
 // Two versions of one model in the same meshes: `near` as it is, and `far` with few triangles and without gloss. Shadows are always drawn from
 // the big pieces of the simple one, because nobody can see the difference there, and `simple` switches what the camera sees.
-export function twoWay(near, far) {
-  const group = new THREE.Group();
-  for (const g of new Set([...Object.keys(near.parts), ...Object.keys(far.parts)])) {
-    const a = near.parts[g] || []; const b = [...(far.parts[g] || [])].sort((p, q) => q.userData.big - p.userData.big); const count = (l) => l.reduce((n, o) => n + o.index.count, 0); const all = count(a); const few = count(b); const dark = count(b.filter((o) => o.userData.big)); const geo = mergeGeometries([...a, ...b]); const mesh = new THREE.Mesh(geo, mats[g]);
-    const show = (far) => (far ? geo.setDrawRange(all, few) : geo.setDrawRange(0, all)); mesh.userData.show = (far) => { mesh.userData.far = far; show(far); }; mesh.userData.show(false);
-    mesh.receiveShadow = g !== 'neon'; mesh.castShadow = mesh.receiveShadow && dark > 0; mesh.userData.dark = mesh.castShadow; mesh.onBeforeShadow = () => geo.setDrawRange(all, dark); mesh.onAfterShadow = () => show(mesh.userData.far); group.add(mesh);
-  }
-  return group;
+function layer(g, a, b, make) {
+  b.sort((p, q) => q.userData.big - p.userData.big); const count = (l) => l.reduce((n, o) => n + o.index.count, 0); const all = count(a); const few = count(b); const dark = count(b.filter((o) => o.userData.big)); const geo = mergeGeometries([...a, ...b]); [...a, ...b].forEach((o) => o.dispose()); const mesh = make(geo);
+  const show = (far) => (far ? geo.setDrawRange(all, few) : geo.setDrawRange(0, all)); mesh.userData.show = (far) => { mesh.userData.far = far; show(far); }; mesh.userData.show(false); mesh.userData.cut = [all, dark];
+  mesh.receiveShadow = g !== 'neon'; mesh.castShadow = mesh.receiveShadow && dark > 0; mesh.userData.dark = mesh.castShadow; mesh.onBeforeShadow = () => geo.setDrawRange(all, dark); mesh.onAfterShadow = () => show(mesh.userData.far); return mesh;
 }
+const kinds = (kits) => new Set(kits.flatMap((k) => Object.keys(k.parts)));
+export function twoWay(near, far) { const group = new THREE.Group(); for (const g of kinds([near, far])) group.add(layer(g, near.parts[g] || [], [...(far.parts[g] || [])], (geo) => new THREE.Mesh(geo, mats[g]))); return group; }
+// The same for a model whose parts move, like a player: `bones` are the empty groups that turn, and `near` and `far` hold a builder for each of them
+// by the same name. All of it becomes one mesh for each material, so the graphics card draws somebody in one or two goes instead of twelve.
+// `size` is [how high its middle is, how far it can reach from there], to know when it is out of the picture.
+export function boned(root, bones, near, far, [mid, reach]) {
+  const names = Object.keys(bones); const skin = skinner(Object.values(bones), new THREE.Sphere(new THREE.Vector3(0, mid, 0), reach)); const all = (kits, g) => names.flatMap((q, n) => (kits[q].parts[g] || []).map((o) => hang(o, n)));
+  for (const g of kinds([...Object.values(near), ...Object.values(far)])) root.add(layer(g, all(near, g), all(far, g), (geo) => skin(geo, g)));
+}
+// Ties a shape to bone number n, and makes meshes that follow the bones.
+const hang = (o, n) => { const c = o.attributes.position.count; const at = new Uint8Array(c * 4); const w = new Uint8Array(c * 4); for (let v = 0; v < c; v++) { at[v * 4] = n; w[v * 4] = 255; } o.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4)); o.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); return o; };
+const skinner = (bones, ball) => { const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); return (geo, g) => { const m = new THREE.SkinnedMesh(geo, skins[g]); m.boundingSphere = ball; m.customDepthMaterial = skinDark; m.bind(skeleton, new THREE.Matrix4()); return m; }; };
+// One mesh for each material as well, but for things that look the same from everywhere: `list` holds pairs of a group that moves and its builder.
+// To hide one of them, give its group the size 0.
+export function jointed(root, list, ball) {
+  const skin = skinner(list.map(([o]) => o), ball); for (const g of kinds(list.map(([, k]) => k))) { const all = list.flatMap(([, k], n) => (k.parts[g] || []).map((o) => hang(o, n))); const m = skin(mergeGeometries(all), g); all.forEach((o) => o.dispose()); m.castShadow = m.receiveShadow = g !== 'neon'; root.add(m); }
+}
+// The part of a shape that `n` corners of its list draw, from number `from` on.
+const part = (g, from, n) => {
+  const place = new Map(); const index = []; for (let i = from; i < from + n; i++) { const v = g.index.array[i]; if (!place.has(v)) place.set(v, place.size); index.push(place.get(v)); }
+  const q = new THREE.BufferGeometry(); q.setIndex(index); for (const k in g.attributes) { const { array: a, itemSize: z, normalized } = g.attributes[k]; const b = new a.constructor(place.size * z); for (const [v, w] of place) for (let i = 0; i < z; i++) b[w * z + i] = a[v * z + i]; q.setAttribute(k, new THREE.BufferAttribute(b, z, normalized)); } return q;
+};
+// Puts the pictures of many signs onto one big picture, so they are drawn in one go. Each keeps a border of its own colours, which stops them from mixing far away.
+function oneBoard(back, list) {
+  const pad = 8; const wide = 2048; let x = 0; let y = 0; let row = 0; const spots = [...list].sort((a, b) => b.material.map.image.height - a.material.map.image.height).map((o) => { const { width: w, height: h } = o.material.map.image; if (x && x + w + pad * 2 > wide) { x = 0; y += row; row = 0; } const s = { o, w, h, x: x + pad, y: y + pad }; x += w + pad * 2; row = Math.max(row, h + pad * 2); return s; });
+  const c = document.createElement('canvas'); c.width = Math.max(...spots.map((s) => s.x + s.w)) + pad; c.height = y + row; const q = c.getContext('2d'); const parts = []; const { material } = list[0];
+  for (const { o, w, h, x: a, y: b } of spots) {
+    const { image } = o.material.map; q.drawImage(image, a - pad, b - pad, w + pad * 2, h + pad * 2); q.drawImage(image, a, b); const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld)); const { uv } = g.attributes; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + uv.getX(i) * w) / c.width, 1 - (b + (1 - uv.getY(i)) * h) / c.height); parts.push(g);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const mesh = new THREE.Mesh(mergeGeometries(parts), new material.constructor({ map })); parts.forEach((g) => g.dispose()); mesh.userData.ownMaterial = true; for (const o of list) free(o); return mesh;
+}
+// Joins everything in a group that never moves into one mesh for each material, and its signs into one more.
+// Shadows are drawn from the simple version where there is one, as in twoWay. What is in `keep` stays there unseen, to find out what somebody taps on.
+export function fuse(root, keep = []) {
+  root.updateMatrixWorld(true); const back = root.matrixWorld.clone().invert(); const by = new Map(); root.traverse((o) => { if (!o.isMesh || o.userData.ownMaterial) return; if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); });
+  const signs = {}; root.traverse((o) => { if (o.userData.ownMaterial && o.material.map?.image && !o.material.transparent && !o.children.length) (signs[o.material.type] ||= []).push(o); }); const boards = Object.values(signs).filter((l) => l.length > 1).map((l) => oneBoard(back, l)); const kept = new Set(); for (const k of keep) k.traverse((o) => kept.add(o));
+  for (const [material, list] of by) {
+    const near = []; const dark = []; for (const o of list) { const { geometry: g } = o; const m = new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld); const cut = o.userData.cut || [g.index.count, g.index.count]; const pick = (from, n) => (n ? part(g, from, n).applyMatrix4(m) : null); near.push(pick(0, cut[0])); if (o.castShadow) dark.push(o.userData.cut ? pick(cut[0], cut[1]) : pick(0, cut[1])); }
+    const a = near.filter(Boolean); const b = dark.filter(Boolean); const count = (l) => l.reduce((n, q) => n + q.index.count, 0); const all = count(a); const few = count(b); const geo = mergeGeometries([...a, ...b]); [...a, ...b].forEach((q) => q.dispose()); const mesh = new THREE.Mesh(geo, material); geo.setDrawRange(0, all); mesh.castShadow = few > 0; mesh.receiveShadow = list.some((o) => o.receiveShadow); mesh.onBeforeShadow = () => geo.setDrawRange(all, few); mesh.onAfterShadow = () => geo.setDrawRange(0, all);
+    for (const o of list) if (kept.has(o)) o.visible = false; else { o.geometry.dispose(); o.removeFromParent(); } root.add(mesh);
+  }
+  if (boards.length) root.add(...boards);
+}
+// Building something big takes longer than one picture may take. These are written as steps, so the city can do a few at a time. `whole` does all of them at once.
+export const whole = (steps) => { let r = steps.next(); while (!r.done) r = steps.next(); return r.value; };
 export const simple = (root, far) => { if (root.userData.simple === far) return; root.userData.simple = far; root.traverse((o) => o.userData.show?.(far)); };
 // Draws something twice, once for close up and once for far away.
-export const drawTwice = (size, draw) => { const near = new Fine(); const far = new Fine(); draw(near); coarse(size, () => draw(far)); return twoWay(near, far); };
+export function* drawTwiceSteps(size, draw) { const near = new Fine(); const far = new Fine(); draw(near); yield; coarse(size, () => draw(far)); yield; return twoWay(near, far); }
+export const drawTwice = (size, draw) => whole(drawTwiceSteps(size, draw));
 // Calls f with the angle and number of each of n things around a circle.
 export const ring = (n, f) => { for (let i = 0; i < n; i++) f((i / n) * PI * 2, i); };
 export const S = { g: 'shiny' }; export const N = { g: 'neon' };

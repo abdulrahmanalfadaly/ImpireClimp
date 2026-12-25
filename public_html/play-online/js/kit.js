@@ -16,6 +16,14 @@ export const mats = {
   winB: new THREE.MeshStandardMaterial({ color: '#6b9cc0', roughness: 0.18, metalness: 0.3, emissive: '#ffd9a0', emissiveIntensity: 0 }),
   neon: new THREE.MeshBasicMaterial({ vertexColors: true }),
 };
+// The same for things with bones. They need their own, because a material that changes between the two has to be looked up again each time.
+export const skins = { solid: mats.solid.clone(), shiny: mats.shiny.clone(), neon: mats.neon.clone() }; export const skinDark = new THREE.MeshDepthMaterial();
+// Every corner here follows a single bone, so the graphics card needs to look up only one instead of four.
+Object.assign(THREE.ShaderChunk, {
+  skinbase_vertex: '#ifdef USE_SKINNING\nmat4 boneMatX = getBoneMatrix( skinIndex.x );\n#endif',
+  skinning_vertex: '#ifdef USE_SKINNING\ntransformed = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( transformed, 1.0 ) ) ) ).xyz;\n#endif',
+  skinnormal_vertex: '#ifdef USE_SKINNING\nobjectNormal = ( bindMatrixInverse * ( boneMatX * ( bindMatrix * vec4( objectNormal, 0.0 ) ) ) ).xyz;\n#endif',
+});
 
 // A box with round edges, whose triangles share their corners.
 function roundBox(w, h, d, seg, r) {
@@ -90,7 +98,7 @@ export class Kit {
 
 export function free(obj) {
   obj.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry) o.geometry.dispose(); o.skeleton?.dispose();
     if (o.userData.ownMaterial) { o.material.map?.dispose(); o.material.dispose(); }
   });
   obj.removeFromParent();
@@ -117,3 +125,5 @@ export function sign(text, { w = 6, h = 1.4, bg = null, fg = '#ffffff', font = '
   mesh.userData.ownMaterial = true;
   return mesh;
 }
+// The same sign on the back as well, turned around the middle of whatever it hangs on. Both are drawn in one go.
+export function bothSides(s) { const { geometry: g } = s; s.geometry = mergeGeometries([g, g.clone().rotateY(Math.PI)]); g.dispose(); return s; }

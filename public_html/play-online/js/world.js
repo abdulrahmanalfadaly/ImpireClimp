@@ -257,7 +257,7 @@ export class World {
   setPlayer(look, keep = false) {
     const at = keep && this.player ? this.player.root.position.clone() : null;
     if (this.player) free(this.player.root);
-    const root = new THREE.Group(); const person = makePlayer({ ...look, shoes: this.g.s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(this.g.s.wear) });
+    const root = new THREE.Group(); const person = makePlayer({ ...look, shoes: this.g.s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(this.g.s.wear) }, true);
     root.add(person); this.scene.add(root);
     root.position.set(-42 + (Math.random() - 0.5) * 7, 0.14, -5.6 + Math.random() * 0.9); // not everyone on the same spot
     if (at) root.position.copy(at);
@@ -296,7 +296,7 @@ export class World {
     const p = this.player; const id = this.foot ? null : typeof this.loan === 'string' ? this.loan : this.g.s.ride || (this.loan ? 'board' : null);
     const paint = id === 'truck' ? this.g.s.truck : null; const key = paint ? `${paint.name}/${paint.color}/${paint.food}` : null; if (!p || (p.rideId === id && p.paint === key)) return;
     if (p.ride) free(p.ride);
-    p.rideId = id; p.paint = key; p.ride = id ? makeRide(id, paint) : null; putOn(p.person, id); if (p.ride) p.root.add(p.ride);
+    p.rideId = id; p.paint = key; p.ride = id ? makeRide(id, paint, true) : null; putOn(p.person, id); if (p.ride) p.root.add(p.ride);
   }
 
   // Rebuilds only the places whose look has changed.
@@ -365,7 +365,7 @@ export class World {
     this.sun.position.copy(this.focus).addScaledVector(dir, 70); this.sun.target.position.copy(this.focus);
     this.skyU.sun.value.set(dir.x, Math.max(0.12, dir.y * 0.6), -0.7);
     mats.winA.emissiveIntensity = night * 1.5; mats.winB.emissiveIntensity = night * 0.12;
-    this.glowMat.opacity = night * 0.5; this.haloMat.opacity = night * 0.8;
+    this.glowMat.opacity = night * 0.5; this.haloMat.opacity = night * 0.8; this.glowMat.visible = this.haloMat.visible = night > 0; // by day there is nothing to draw
     this.cloudMat.color.copy(low).lerp(new THREE.Color('#ffffff'), 0.6 - night * 0.45);
     this.cloudMat.emissive.copy(this.cloudMat.color).multiplyScalar(0.25);
     this.seaMesh.material.color.set('#28b3dc').lerp(new THREE.Color('#1b2f66'), night * 0.8).lerp(grey, this.grey * 0.4);

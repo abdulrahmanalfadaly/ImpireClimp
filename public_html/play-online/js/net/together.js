@@ -2,7 +2,7 @@
 import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { titleText, crewText } from './nametag.js';
-import { Kit, sign } from '../kit.js';
+import { Kit, sign, bothSides } from '../kit.js';
 import { fmt, nice } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
 import { STAR_SPOTS, STARS, starsOf, streakTickets, BUSY, GOALS_CITY, GOAL_TICKETS, TITLES, hasTitle, POINTS, CREW_MAX, CREW_COST, CREW_COLORS, CUP_TICKETS, LEND_MIN, LEND_PARTS, CUPS, STAR_CUP, seasonName } from './together-rules.js';
@@ -22,7 +22,7 @@ export class Together extends Timed {
     // the crew cup, next to the fountain
     const c = new Kit(); const [x, z] = CUP; const gold = { g: 'shiny' }; c.box(2.6, 0.4, 2.6, '#d8deea', x, 0.14, z, { round: 0.05 }); c.box(1.9, 1.5, 1.9, '#ffffff', x, 0.54, z, { round: 0.06 }); c.cyl(0.5, 0.62, 0.2, '#ffc83d', x, 2.04, z, { seg: 20, ...gold }); c.cyl(0.14, 0.3, 0.6, '#ffc83d', x, 2.2, z, { seg: 16, ...gold }); c.cyl(0.85, 0.35, 1.1, '#ffc83d', x, 2.75, z, { seg: 24, ...gold }); c.torus(0.85, 0.07, '#ffdf7a', x, 3.85, z, { r: [PI / 2, 0, 0], seg: 28, ...gold }); for (const d of [-1, 1]) c.torus(0.34, 0.07, '#ffc83d', x + d * 0.88, 3.35, z, { seg: 18, ...gold }); g.add(c.build()); this.world.solid('club', { rounds: [[x, z, 1.5]] }); this.plate(null);
   }
-  plate(cup) { const key = cup ? `${cup.name}${cup.color}` : ''; if (this.plateKey === key) return; this.plateKey = key; for (const s of this.signs || []) { this.root.remove(s); s.material.map?.dispose(); s.material.dispose(); s.geometry.dispose(); } this.signs = [1, -1].map((d) => { const s = sign(cup ? cup.name.toUpperCase() : 'CREW CUP', { bg: cup?.color || '#1b2747', w: 1.8, h: 0.5 }); s.position.set(CUP[0], 1.35, CUP[1] + d * 0.98); s.rotation.y = d > 0 ? 0 : PI; this.root.add(s); return s; }); }
+  plate(cup) { const key = cup ? `${cup.name}${cup.color}` : ''; if (this.plateKey === key) return; this.plateKey = key; for (const s of this.signs || []) { this.root.remove(s); s.material.map?.dispose(); s.material.dispose(); s.geometry.dispose(); } const s = sign(cup ? cup.name.toUpperCase() : 'CREW CUP', { bg: cup?.color || '#1b2747', w: 1.8, h: 0.5 }); s.geometry.translate(0, 0, 0.98); s.position.set(CUP[0], 1.35, CUP[1]); this.root.add(bothSides(s)); this.signs = [s]; }
 
   crew() { return this.data.crews.find((w) => w.ids.includes(this.me.id)) || null; }
   got() { const h = this.me.s.hunt; return h?.day === this.data.day ? h.got : []; }

@@ -1,13 +1,14 @@
 // The players. They are built more like real people than the townspeople in models.js, so you can tell them apart from far away.
 // Same colours and materials as the rest of the city, but with knees, elbows, hands, a face and real clothes.
 import * as THREE from 'three';
-import { Fine, coarse, loft, tube, lock, shade, twoWay } from './loft.js';
+import { Fine, coarse, loft, tube, lock, shade, twoWay, boned, whole } from './loft.js';
 import { SKINS } from './models.js';
 import { dress, capOn, covered } from './outfits.js';
 import { RIDES } from './data.js';
 
 const PI = Math.PI;
 const HIP = 0.88; const HEAD = 1.475; const SHOULDER = [0.2, 1.345];
+const REACH = 1.9; // nothing somebody wears or does goes further than this from their middle
 const TALL = 0.955; const BIG = 1.17; // a little shorter, with a slightly bigger head, so they still fit into the city
 
 const SKULL = [[0, 0.05, 0.05, 0, 0.062], [0.022, 0.083, 0.092, 0, 0.045], [0.065, 0.118, 0.13, 0, 0.024], [0.12, 0.143, 0.156, 0, 0.008], [0.18, 0.155, 0.168, 0, 0], [0.24, 0.158, 0.172, 0, -0.004], [0.3, 0.15, 0.164, 0, -0.008], [0.35, 0.122, 0.134, 0, -0.012], [0.38, 0.082, 0.09, 0, -0.014], [0.394, 0.012, 0.014, 0, -0.014]];
@@ -133,13 +134,14 @@ function bend(person, t, speed, mode) {
   set(a * (0.18 + Math.max(0, c) * (0.95 + run * 0.6)), a * (0.18 + Math.max(0, -c) * (0.95 + run * 0.6)), e + s, e - s);
 }
 
-export function makePlayer({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#3b4a7a', shoes = '#ffffff', extras = [] } = {}) {
+// `street` is for the ones who walk around in the city: they are drawn in one go.
+export const makePlayer = (look, street = false) => whole(playerSteps(look, street));
+export function* playerSteps({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#3b4a7a', shoes = '#ffffff', extras = [] } = {}, street = true) {
   const sk = SKINS[skin] || skin; const top = new THREE.Group(); const root = new THREE.Group(); const brow = hair === 'hijab' || hair === 'cap' ? '#2c1c14' : shade(hairColor, -0.2);
-  const draw = () => {
-    const body = new Fine(); const head = new Fine(); torso(body, sk, shirt, pants, { hood: hair !== 'hijab' }); face(head, sk, brow); HAIR[hair](head, hairColor, covered(extras)); if (extras.length) dress(head, body, extras);
-    const both = (name, f) => ({ [`${name}L`]: f(-1), [`${name}R`]: f(1) }); return { body, head, ...both('leg', () => thigh(pants)), ...both('knee', (s) => shin(pants, shoes, s)), ...both('arm', (s) => sleeve(shirt, s)), ...both('elbow', (s) => forearm(sk, shirt, s)) };
-  };
-  const near = draw(); const far = coarse(0.012, draw); const parts = {}; const part = (q, x, y, z = 0) => { const g = parts[q] = twoWay(near[q], far[q]); g.position.set(x, y, z); return g; };
+  const both = (name, f) => ({ [`${name}L`]: f(-1), [`${name}R`]: f(1) }); const kits = () => ({ body: new Fine(), head: new Fine() }); const near = kits(); const far = kits();
+  const draw = [(o) => torso(o.body, sk, shirt, pants, { hood: hair !== 'hijab' }), (o) => face(o.head, sk, brow), (o) => HAIR[hair](o.head, hairColor, covered(extras)), ...extras.map((id) => (o) => dress(o.head, o.body, [id])), (o) => Object.assign(o, both('leg', () => thigh(pants)), both('knee', (s) => shin(pants, shoes, s))), (o) => Object.assign(o, both('arm', (s) => sleeve(shirt, s)), both('elbow', (s) => forearm(sk, shirt, s)))];
+  for (const f of draw) { f(near); yield; } for (const f of draw) { coarse(0.012, () => f(far)); yield; }
+  const parts = {}; const part = (q, x, y, z = 0) => { const g = parts[q] = street ? new THREE.Group() : twoWay(near[q], far[q]); g.position.set(x, y, z); return g; };
   part('body', 0, 0); part('head', 0, HEAD).scale.setScalar(BIG);
   for (const [s, q] of [[-1, 'L'], [1, 'R']]) {
     part(`leg${q}`, s * 0.088, HIP).add(part(`knee${q}`, 0, -0.4)); const elbow = part(`elbow${q}`, 0, -0.25); elbow.rotation.x = -0.22;
@@ -148,7 +150,10 @@ export function makePlayer({ skin = 1, shirt = '#ff5d47', hair = 'short', hairCo
   for (const q of ['body', 'head', 'legL', 'legR', 'armL', 'armR']) top.add(parts[q]);
   top.scale.setScalar(TALL); root.add(top);
   parts.legL.rotation.y = -0.1; parts.legR.rotation.y = 0.1;
-  root.userData = { ...parts, top, headY: HEAD, bend }; return root;
+  root.userData = { ...parts, top, headY: HEAD, bend }; if (!street) return root;
+  // How big the head is with everything on it, for the name above it.
+  const box = parts.head.userData.box = new THREE.Box3(); for (const o of [near.head, far.head].flatMap((k) => Object.values(k.parts).flat())) { o.computeBoundingBox(); box.union(o.boundingBox); }
+  yield; boned(root, parts, near, far, [1, REACH]); return root;
 }
 // Head and shoulders, for the small pictures. `near` frames the face, so it stays easy to recognise on a button.
 export function bustOfPlayer(look, near = true) {

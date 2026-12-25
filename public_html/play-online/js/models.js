@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, sign, mats } from './kit.js';
+import { Kit, sign, skins, skinDark } from './kit.js';
 import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
 
 const PI = Math.PI;
@@ -57,7 +57,7 @@ export const makePerson = (look) => join(new THREE.Group(), Object.fromEntries(O
 // The same person as one single mesh with bones, for townspeople who walk around in numbers: the graphics card draws them in one go
 // instead of six. Everybody with the same look shares one shape. Far away, and in the shadow, they are drawn simpler.
 class Few extends Kit { box(w, h, d, c, x, y, z, o = {}) { return super.box(w, h, d, c, x, y, z, { ...o, seg: 1 }); } ball(r, c, x, y, z, o = {}) { return super.ball(r, c, x, y, z, { ...o, seg: 7, rows: 5 }); } torus(r, t, c, x, y, z, o = {}) { return super.torus(r, t, c, x, y, z, { ...o, seg: 8, rows: 4 }); } }
-const FAR = 26; const looks = new Map(); const skinMat = mats.solid.clone(); const eye = new THREE.Vector3();
+const FAR = 26; const looks = new Map(); const eye = new THREE.Vector3();
 function skinOf(look) {
   const key = JSON.stringify(look || {}); if (looks.has(key)) return looks.get(key); const list = []; const count = [0, 0]; const bones = ['body', 'head', 'legL', 'legR', 'armL', 'armR'];
   const take = (parts, i) => bones.forEach((b, n) => { for (const g of Object.values(parts[b].parts).flat()) { const c = g.attributes.position.count; const at = new Uint8Array(c * 4); const w = new Uint8Array(c * 4); for (let v = 0; v < c; v++) { at[v * 4] = n; w[v * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); list.push(g); count[i] += g.index.count; } });
@@ -65,7 +65,7 @@ function skinOf(look) {
 }
 export function makeWalker(look) {
   const { geo, near, far } = skinOf(look); const bone = () => new THREE.Bone(); const parts = { body: bone(), head: bone(), legL: bone(), legR: bone(), armL: bone(), armR: bone() }; const root = join(new THREE.Group(), parts); const list = Object.values(parts);
-  const m = new THREE.SkinnedMesh(geo, skinMat); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3); m.castShadow = m.receiveShadow = true; root.add(m); m.bind(new THREE.Skeleton(list, list.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+  const m = new THREE.SkinnedMesh(geo, skins.solid); m.customDepthMaterial = skinDark; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3); m.castShadow = m.receiveShadow = true; root.add(m); m.bind(new THREE.Skeleton(list, list.map(() => new THREE.Matrix4())), new THREE.Matrix4());
   m.onBeforeRender = (r, s, cam) => geo.setDrawRange(...(eye.setFromMatrixPosition(m.matrixWorld).distanceTo(cam.position) > FAR ? far : near)); m.onBeforeShadow = () => geo.setDrawRange(...far); return root;
 }
 // Takes somebody away again. The shape stays for the next one who looks like that.
