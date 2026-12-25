@@ -22,6 +22,7 @@ export const newShop = (id) => ({ shares: {}, boss: null, name: null, color: nul
 // ---- who has it ----
 export const started = (sh) => Object.keys(sh.shares).length > 0; // somebody owns it
 export const nameOf = (id, sh) => sh?.name || BIZ[id].name;
+export const called = (id, sh) => sh?.name || `the ${BIZ[id].name}`; // in the middle of a sentence: a name somebody chose needs no "the"
 export const colorOf = (id, sh) => sh?.color || BIZ[id].color;
 export const sharesOf = (sh, pid) => sh.shares[pid] || 0;
 // Whoever has the most shares is the boss. When two have the same, whoever was the boss stays it.

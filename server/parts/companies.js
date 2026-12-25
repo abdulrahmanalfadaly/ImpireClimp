@@ -4,13 +4,13 @@ import { badName } from '../control.js';
 import { DAY_START, DAY_END, COMPANY_COLORS } from '../../public_html/play-online/js/data.js';
 import { PROJECTS } from '../../public_html/play-online/js/content.js';
 import {
-  BIZ, BIZ_ORDER, SHARES, CITY, NIGHTS, LEAVE_DAYS, WARN_DAYS, ASK_TIME, HALF, FEE_MAX, NAME_MAX, newShop, started, nameOf, sharesOf, bossOf, split, others, mostNew, givers, afterAsk, poolSum, forSale, companiesMax,
+  BIZ, BIZ_ORDER, SHARES, CITY, NIGHTS, LEAVE_DAYS, WARN_DAYS, ASK_TIME, HALF, FEE_MAX, NAME_MAX, newShop, started, nameOf, called, sharesOf, bossOf, split, others, mostNew, givers, afterAsk, poolSum, forSale, companiesMax,
   sharePrice, cityPrice, upgradeCost, repairCost, topPrice, unitCost, wageOf, demand, normalProfit, nextPerf, guestsBring, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, wageChoices, tipFor, paidFor, WORK_BRINGS, tooMany, cents, nice, fmt, saneText,
 } from '../../public_html/play-online/js/net/rules.js';
 
 const DAY = 864e5; const seen = (c) => { c.fresh.city = c.dirty = true; }; const tell = (c, id, type, data) => c.send(id, { t: 'fx', type, data }); const whole = (n) => Math.floor(Number(n)) || 0;
 const name = (r) => r.s.player.name; const known = (c, id) => has(BIZ, id) && started(c.shops[id]); const mustBoss = (c, r, id) => known(c, id) && c.shops[id].boss === r.id;
-const call = (c, id) => nameOf(id, c.shops[id]).replace(/^The /, '');
+const call = (c, id) => called(id, c.shops[id]);
 export const perksOf = (c, id) => c.people[c.shops[id].boss]?.s.perks || [];
 export const around = (c) => ({ weather: c.weather, built: Object.keys(PROJECTS).filter((id) => c.projects[id].built).length });
 
@@ -18,7 +18,7 @@ export const around = (c) => ({ weather: c.weather, built: Object.keys(PROJECTS)
 // Puts everything right after shares moved: nobody offers more than they have, and whoever has the most is the boss.
 export function tidy(c, id, quiet = false) {
   const sh = c.shops[id]; for (const k in sh.shares) if (sh.shares[k] <= 0) delete sh.shares[k]; for (const k in sh.sale) { sh.sale[k] = Math.min(sh.sale[k], sharesOf(sh, k)); if (sh.sale[k] <= 0) delete sh.sale[k]; } for (const k in sh.gone) if (!sh.shares[k]) delete sh.gone[k];
-  const was = sh.boss; sh.boss = bossOf(sh.shares, was, (k) => !!c.folkById(k)); if (sh.boss !== was && sh.boss && was && !quiet) { c.news('flag', `${name(c.people[sh.boss])} is the new boss of the ${call(c, id)}`, sh.boss); tell(c, sh.boss, 'bossNow', { id }); } seen(c); c.fresh.people = true;
+  const was = sh.boss; sh.boss = bossOf(sh.shares, was, (k) => !!c.folkById(k)); if (sh.boss !== was && sh.boss && was && !quiet) { c.news('flag', `${name(c.people[sh.boss])} is the new boss of ${call(c, id)}`, sh.boss); tell(c, sh.boss, 'bossNow', { id }); } seen(c); c.fresh.people = true;
 }
 // Money for somebody who may not be here right now. They hear about it when they come back.
 function payOwner(c, k, n) { if (k === CITY) { c.fund = cents(c.fund + n); return; } const r = c.people[k]; if (!r) return; r.put(n); r.changed(); if (c.on.has(k)) c.push(r); else { r.s.away ||= { days: 0, amount: 0, cost: 0 }; r.s.away.sold = cents((r.s.away.sold || 0) + n); } }
@@ -64,7 +64,7 @@ export function closeShops(c) {
   }
   return paid;
 }
-function grow(c, id) { const sh = c.shops[id]; sh.up = null; sh.level++; c.news('up', `The ${call(c, id)} got something new: ${BIZ[id].upgrades[sh.level - 2].toLowerCase()}`, sh.boss); for (const k in sh.shares) if (c.on.has(k)) tell(c, k, 'upgraded', { id }); seen(c); }
+function grow(c, id) { const sh = c.shops[id]; sh.up = null; sh.level++; c.news('up', `${nameOf(id, sh)} got something new: ${BIZ[id].upgrades[sh.level - 2].toLowerCase()}`, sh.boss); for (const k in sh.shares) if (c.on.has(k)) tell(c, k, 'upgraded', { id }); seen(c); }
 // One night for somebody who is not here: their companies pay them, and their house costs money.
 export function awayNight(c, r, list) {
   const s = r.s; const total = cents(list.reduce((a, p) => a + p.pay, 0)); s.away ||= { days: 0, amount: 0, cost: 0 }; if (!counts(c, r)) { c.fund = cents(c.fund + total); return; }
@@ -129,7 +129,7 @@ export default {
     sellCompany(c, r, id) { if (!known(c, id) || sharesOf(c.shops[id], r.id) < SHARES) return no('You need all 100 shares to sell the whole company.'); const got = cityPrice(id, c.shops[id]); const what = call(c, id); closeDown(c, id); r.put(got); r.changed(); c.note({ kind: 'company', from: r.id, what, value: got }); c.news('flag', `${name(r)} sold the ${what}. It is for sale again!`, r.id); return { got }; },
     // ---- shares ----
     // Puts some of your shares up for sale. With 0 you take them down again.
-    offerShares(c, r, id, n) { if (!known(c, id)) return no('No such company.'); const sh = c.shops[id]; n = whole(n); if (n < 0 || n > sharesOf(sh, r.id)) return no('You do not own that many.'); const was = sh.sale[r.id] || 0; if (n) sh.sale[r.id] = n; else delete sh.sale[r.id]; seen(c); if (n && !was) c.news('coin', `${name(r)} is selling ${n} ${n === 1 ? 'share' : 'shares'} of the ${call(c, id)}`, r.id); return {}; },
+    offerShares(c, r, id, n) { if (!known(c, id)) return no('No such company.'); const sh = c.shops[id]; n = whole(n); if (n < 0 || n > sharesOf(sh, r.id)) return no('You do not own that many.'); const was = sh.sale[r.id] || 0; if (n) sh.sale[r.id] = n; else delete sh.sale[r.id]; seen(c); if (n && !was) c.news('coin', `${name(r)} is selling ${n} ${n === 1 ? 'share' : 'shares'} of ${call(c, id)}`, r.id); return {}; },
     buyShares(c, r, id, n) {
       if (!known(c, id)) return no('No such company.'); const sh = c.shops[id]; n = whole(n); if (n < 1 || n > forSale(sh, r.id)) return no('There are not that many for sale any more.'); const each = sharePrice(id, sh); const list = Object.keys(sh.sale).filter((k) => k !== r.id).sort((a, b) => !!sh.gone[b] - !!sh.gone[a]); const get = {}; let left = n; for (const k of list) { get[k] = Math.min(left, sh.sale[k]); left -= get[k]; }
       const rest = others(sh, r.id); for (const k in get) rest[k] -= get[k]; const why = tooMany(r, id, sharesOf(sh, r.id) + n, rest); if (why) return no(`${why}.`); const cost = cents(each * n); if (!r.spend(cost, 'invest')) return no('Not enough money yet.');
@@ -137,7 +137,7 @@ export default {
     },
     giveShares(c, r, id, who, n) {
       if (!known(c, id)) return no('No such company.'); const sh = c.shops[id]; const o = c.folkById(who); n = whole(n); if (!o || o === r) return no('Pick someone to give them to.'); if (n < 1 || n > sharesOf(sh, r.id)) return no('You do not own that many.'); const rest = others(sh, o.id); rest[r.id] -= n; const why = tooMany(o, id, sharesOf(sh, o.id) + n, rest); if (why) return no(`${why}.`);
-      sh.shares[r.id] -= n; sh.shares[o.id] = sharesOf(sh, o.id) + n; const value = Math.round(sharePrice(id, sh) * n); r.s.given += value; o.s.given -= value; c.note({ kind: 'shares', from: r.id, to: o.id, what: call(c, id), n, price: 0 }); tell(c, o.id, 'sharesGiven', { id, name: name(r), n }); tidy(c, id); for (const x of [r, o]) x.changed(); c.push(o); c.did(r, 'gift'); c.news('gift', `${name(r)} gave ${name(o)} ${n} ${n === 1 ? 'share' : 'shares'} of the ${call(c, id)}`, r.id); return {};
+      sh.shares[r.id] -= n; sh.shares[o.id] = sharesOf(sh, o.id) + n; const value = Math.round(sharePrice(id, sh) * n); r.s.given += value; o.s.given -= value; c.note({ kind: 'shares', from: r.id, to: o.id, what: call(c, id), n, price: 0 }); tell(c, o.id, 'sharesGiven', { id, name: name(r), n }); tidy(c, id); for (const x of [r, o]) x.changed(); c.push(o); c.did(r, 'gift'); c.news('gift', `${name(r)} gave ${name(o)} ${n} ${n === 1 ? 'share' : 'shares'} of ${call(c, id)}`, r.id); return {};
     },
     // Asking the boss for shares. Everybody who has some gives a part, and gets a part of the money.
     askShares(c, r, id, n) {
@@ -149,7 +149,7 @@ export default {
       if (!mustBoss(c, r, id)) return no('Only the boss can answer that.'); const sh = c.shops[id]; const a = sh.asks.find((x) => x.id === ask); if (!a) return no('That question is gone.'); const o = c.folkById(a.by); const drop = () => { sh.asks = sh.asks.filter((x) => x !== a); seen(c); };
       if (!yes || !o) { drop(); if (o) tell(c, o.id, 'shareAnswer', { id, ok: false, name: name(r) }); return {}; } const each = sharePrice(id, sh); if (each > a.each * 1.1) { drop(); tell(c, o.id, 'shareAnswer', { id, ok: false, name: name(r), why: 'price' }); return no('The share price went up a lot since they asked. They have to ask again.'); }
       const n = Math.min(a.n, mostNew(sh, o.id)); const cost = cents(each * n); if (n < 1) { drop(); return no('There are no shares left to give.'); } if (!o.canPay(cost)) return no(`${name(o)} does not have the money right now.`); const after = afterAsk(sh, o.id, n); const rest = { ...after }; delete rest[o.id]; const why = tooMany(o, id, after[o.id], rest); if (why) { drop(); return no(`${why}.`); }
-      drop(); o.link(); o.spend(cost, 'invest'); const g = givers(sh, o.id, n); let mine = 0; for (const k in g) if (g[k]) { const pay = cents(each * g[k]); payOwner(c, k, pay); if (k === r.id) mine = pay; else tell(c, k, 'sharesSold', { id, name: name(o), n: g[k], pay }); } sh.shares = after; c.note({ kind: 'shares', to: o.id, what: call(c, id), n, price: cost }); o.learn('invest'); o.changed(); tell(c, o.id, 'shareAnswer', { id, ok: true, name: name(r), n }); tidy(c, id); c.push(o); c.news('coin', `${name(o)} bought ${n} ${n === 1 ? 'share' : 'shares'} of the ${call(c, id)}`, o.id); return { got: mine };
+      drop(); o.link(); o.spend(cost, 'invest'); const g = givers(sh, o.id, n); let mine = 0; for (const k in g) if (g[k]) { const pay = cents(each * g[k]); payOwner(c, k, pay); if (k === r.id) mine = pay; else tell(c, k, 'sharesSold', { id, name: name(o), n: g[k], pay }); } sh.shares = after; c.note({ kind: 'shares', to: o.id, what: call(c, id), n, price: cost }); o.learn('invest'); o.changed(); tell(c, o.id, 'shareAnswer', { id, ok: true, name: name(r), n }); tidy(c, id); c.push(o); c.news('coin', `${name(o)} bought ${n} ${n === 1 ? 'share' : 'shares'} of ${call(c, id)}`, o.id); return { got: mine };
     },
     // ---- running it ----
     setPrice(c, r, id, p) { if (!mustBoss(c, r, id)) return no('Only the boss sets the price.'); const d = BIZ[id]; const n = Number(p); if (!Number.isFinite(n)) return no('That is not a price.'); const sh = c.shops[id]; sh.price = Math.max(d.step, Math.min(topPrice(id, sh), Math.round(n / d.step) * d.step)); if (sh.last) r.learn('price'); seen(c); return {}; },
@@ -159,10 +159,10 @@ export default {
     payUpgrade(c, r, id, n) { if (!mustBoss(c, r, id) || !c.shops[id].up) return no('There is nothing to pay for.'); const sh = c.shops[id]; n = Math.min(amt(n), sh.up.left); if (n <= 0 || !r.spend(n, 'invest')) return no('Not enough money yet.'); sh.up.left = cents(sh.up.left - n); if (sh.up.left <= 0) grow(c, id); r.changed(); seen(c); return { done: !sh.up }; },
     fixShop(c, r, id) {
       if (!known(c, id)) return no('No such company.'); const sh = c.shops[id]; const t = c.now(); if (t - (r.tmp.hammer || 0) < 700) return no('Slow down a little.'); r.tmp.hammer = t; if (!sh.broken) return no('Nothing is broken here.');
-      sh.broken = false; const cost = repairCost(id, perksOf(c, id)); sh.supplies = cents(sh.supplies + cost); r.gainXp(12); const tip = nice(Math.max(2, cost * 0.25)); r.earn(tip, 'tipped'); seen(c); if (sh.boss !== r.id) c.news('wrench', `${name(r)} fixed the ${call(c, id)}`, r.id); return { tip };
+      sh.broken = false; const cost = repairCost(id, perksOf(c, id)); sh.supplies = cents(sh.supplies + cost); r.gainXp(12); const tip = nice(Math.max(2, cost * 0.25)); r.earn(tip, 'tipped'); seen(c); if (sh.boss !== r.id) c.news('wrench', `${name(r)} fixed ${call(c, id)}`, r.id); return { tip };
     },
     // ---- hiring other people ----
-    setHelp(c, r, id, wage, n) { if (!mustBoss(c, r, id)) return no('Only the boss can do that.'); if (!BIZ[id].pay) return no('The hotel hires nobody. Its guests do the work.'); const sh = c.shops[id]; const w = Number.isInteger(wage) ? wageChoices(id)[wage] : null; if (!w) { sh.help = null; seen(c); return {}; } n = Math.max(1, Math.min(SHIFTS_MAX, Math.round(Number(n)) || 1)); const was = sh.help; const used = was ? was.n - was.left : 0; sh.help = { wage: w, n, left: Math.max(0, n - used), i: wage, kept: was?.kept || {} }; seen(c); if (!was) { r.learn('delegate'); c.news('job', `${name(r)} is hiring at the ${call(c, id)}, ${fmt(w)} a shift`, r.id); } return {}; },
+    setHelp(c, r, id, wage, n) { if (!mustBoss(c, r, id)) return no('Only the boss can do that.'); if (!BIZ[id].pay) return no('The hotel hires nobody. Its guests do the work.'); const sh = c.shops[id]; const w = Number.isInteger(wage) ? wageChoices(id)[wage] : null; if (!w) { sh.help = null; seen(c); return {}; } n = Math.max(1, Math.min(SHIFTS_MAX, Math.round(Number(n)) || 1)); const was = sh.help; const used = was ? was.n - was.left : 0; sh.help = { wage: w, n, left: Math.max(0, n - used), i: wage, kept: was?.kept || {} }; seen(c); if (!was) { r.learn('delegate'); c.news('job', `${name(r)} is hiring at ${call(c, id)}, ${fmt(w)} a shift`, r.id); } return {}; },
     invite(c, r, id, who) {
       if (!mustBoss(c, r, id) || !c.shops[id].help) return no('Put up a help wanted sign first.'); const o = has(c.people, who) && c.people[who]; if (!o || o === r || !c.on.has(who)) return no('They are not in the city right now.'); const t = c.now(); if (t - (r.tmp.invited || 0) < 8000) return no('One moment, you just asked someone.');
       // Being asked keeps one of today's shifts for you.
