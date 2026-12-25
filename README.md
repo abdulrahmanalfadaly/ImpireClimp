@@ -26,9 +26,7 @@ To play with people on your home Wi-Fi, double-click `Start multiplayer on home 
 
 ### The server window
 
-A small window with buttons to open, restart and close the city, open the game or the dashboard, and copy the link. It also shows a code that phones can scan, who is playing, which updates are ready and what happened.
-
-It has two looks: a terminal, where you can click the buttons or type commands such as `help` and `restart 30 New boats!`, and a window. A button switches between them, and your choice is remembered.
+A small window with buttons to open, restart and close the city, open the game or the dashboard, and copy the link. It also shows a code that phones can scan, who is playing, which updates are ready and what happened. You can click the buttons or type commands, such as `help` and `restart 30 New boats!`.
 
 The city runs in the background, not in that window. Closing the window closes nothing, and double-clicking the start file brings it back. Only **Close the city** closes the city, and it asks first. After a crash the city opens again by itself, which can be switched off there.
 

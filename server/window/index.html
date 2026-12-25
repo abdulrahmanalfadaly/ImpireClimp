@@ -3,32 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1b2747">
+<meta name="theme-color" content="#0d142b">
 <meta name="key" content="{{KEY}}">
 <title>Empire Climb</title>
 <link rel="icon" href="/city.ico">
 <link rel="stylesheet" href="/look.css">
 </head>
-<body class="{{LOOK}}">
+<body>
 <header id="top" data-phase="wait">
-  <div class="say">
-    <h1 id="title">One moment</h1>
-    <p id="sub"></p>
-  </div>
-  <div class="do">
-    <button class="b gold big" id="open" hidden>Open the city</button>
-    <button class="b gold big" id="move" hidden>Move it into this window</button>
-    <button class="b gold big" id="callOff" hidden>Call it off</button>
-    <button class="b gold" id="play" hidden>Play</button>
-    <button class="b night" id="board" hidden>Dashboard</button>
-    <button class="b night" id="restart" hidden>Restart</button>
-    <button class="b coral" id="close" hidden>Close the city</button>
-  </div>
-  <div class="foot"><p id="safe" hidden>You can close this window. The city stays open.</p><button class="b s night" id="swap"></button></div>
+  <h1 id="title">One moment</h1>
+  <p id="sub"></p>
 </header>
 <main>
   <section class="oops" id="oops" hidden><h2 id="oopsTitle"></h2><pre id="oopsText"></pre></section>
   <div class="col">
+    <section class="log">
+      <svg id="art" aria-hidden="true"></svg>
+      <ol id="lines" tabindex="0" aria-label="What happened" aria-live="polite"></ol>
+    </section>
+    <section>
+      <h2>Updates</h2>
+      <p id="newsText"></p>
+      <ul class="news" id="news"></ul>
+      <div class="r"><button class="b s mint" id="update" hidden></button><button class="b s" id="look">Check now</button></div>
+    </section>
+  </div>
+  <div class="col side">
     <section id="invite">
       <h2>Invite people</h2>
       <div class="inv">
@@ -47,25 +47,21 @@
       <label class="sw"><span>Open the city when I double-click Empire Climb</span><input type="checkbox" role="switch" id="set-auto"></label>
       <label class="sw"><span>Open it again by itself if it crashes</span><input type="checkbox" role="switch" id="set-again"></label>
       <label class="sw"><span>Keep a copy of the city for each of the last 14 days<small id="copiesNote" hidden>This starts the next time the city opens.</small></span><input type="checkbox" role="switch" id="set-copies"></label>
-      <button class="b s gh" id="password">I forgot my dashboard password</button>
-    </section>
-  </div>
-  <div class="col">
-    <section>
-      <h2>Updates</h2>
-      <p id="newsText"></p>
-      <ul class="news" id="news"></ul>
-      <div class="r"><button class="b s mint" id="update" hidden></button><button class="b s gh" id="look">Check now</button></div>
-    </section>
-    <section class="log">
-      <h2>What happened</h2>
-      <svg class="art" id="art" aria-hidden="true"></svg>
-      <ol id="lines" tabindex="0" aria-label="What happened"></ol>
-      <button class="b s gh" id="copyLines">Copy all of it</button>
+      <button class="b s" id="password">I forgot my dashboard password</button>
     </section>
   </div>
 </main>
 <form id="prompt" autocomplete="off"><label for="cmd">city&gt;</label><input id="cmd" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="Type a command, or help"></form>
+<div class="do">
+  <button class="b gold" id="open" hidden>Open the city</button>
+  <button class="b gold" id="move" hidden>Move it into this window</button>
+  <button class="b gold" id="callOff" hidden>Call it off</button>
+  <button class="b gold" id="play" hidden>Play</button>
+  <button class="b" id="board" hidden>Dashboard</button>
+  <button class="b" id="restart" hidden>Restart</button>
+  <button class="b coral" id="close" hidden>Close the city</button>
+</div>
+<p id="safe" hidden>You can close this window. The city stays open.</p>
 <dialog id="dlgClose">
   <h2>Close the city?</h2>
   <p id="closeText"></p>
@@ -78,14 +74,13 @@
     <fieldset><legend>When</legend><div class="pick"><label><input type="radio" name="secs" value="0"><span>Right now</span></label><label><input type="radio" name="secs" value="30"><span>In 30 seconds</span></label><label><input type="radio" name="secs" value="60"><span>In 1 minute</span></label><label><input type="radio" name="secs" value="300"><span>In 5 minutes</span></label></div></fieldset>
     <label class="f"><span>Your own words for the players, if you like</span><input id="words" maxlength="80" placeholder="New: a bigger harbor!" autocomplete="off"></label>
   </div>
-  <div class="r"><button class="b gh" data-no autofocus>Not now</button><button class="b gold" data-yes>Restart</button></div>
+  <div class="r"><button class="b" data-no autofocus>Not now</button><button class="b gold" data-yes>Restart</button></div>
 </dialog>
 <dialog id="dlgPassword">
   <h2>Choose a new password?</h2>
   <p>Your old dashboard password stops working. Then open the dashboard on this computer, and it asks you for a new one.</p>
   <div class="r"><button class="b" data-no autofocus>Keep the old one</button><button class="b coral" data-yes>Forget the old one</button></div>
 </dialog>
-<div id="toast" role="status"></div>
 <noscript>This window needs JavaScript to run.</noscript>
 <script type="module" src="/page.js"></script>
 </body>

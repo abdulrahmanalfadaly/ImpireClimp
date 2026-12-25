@@ -9,7 +9,7 @@ import { spawn, execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const me = fileURLToPath(import.meta.url); const here = path.dirname(me); const root = path.dirname(here); const WEB = path.join(root, 'public_html/play-online');
+const me = fileURLToPath(import.meta.url); const here = path.dirname(me); const root = path.dirname(here);
 const DATA = path.resolve(process.env.CITY_DATA || path.join(here, 'data')); const CITY = Number(process.env.PORT) || 8090; const PORT = Number(process.env.WINDOW_PORT) || 8099; const HOST = `127.0.0.1:${PORT}`;
 const win = process.platform === 'win32'; const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const ask = (port, where) => fetch(`http://127.0.0.1:${port}/${where}`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
@@ -40,7 +40,7 @@ let phase = 'closed'; let since = Date.now(); let problem = null; let city = nul
 const go = (p) => { if (phase !== p) { phase = p; since = Date.now(); } };
 const lines = []; let count = 0; const note = (text, kind = '') => { for (const t of String(text).split(/\r?\n/)) if (t.trim()) lines.push({ n: ++count, at: Date.now(), text: t.slice(0, 500), kind }); lines.splice(0, lines.length - 300); };
 
-const SETTINGS = { auto: true, again: true, copies: false, terminal: true }; const FILE = path.join(DATA, 'window.json'); const set = { ...SETTINGS };
+const SETTINGS = { auto: true, again: true, copies: false }; const FILE = path.join(DATA, 'window.json'); const set = { ...SETTINGS };
 try { const d = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in SETTINGS) if (typeof d[k] === 'boolean') set[k] = d[k]; } catch { /* nothing chosen yet */ }
 
 const quiet = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
@@ -108,16 +108,16 @@ const BUTTONS = {
 const view = (from) => ({ pid: process.pid, phase, for: Date.now() - since, problem, city, set, news: { list: news.list, busy: news.busy, failed: news.failed, ago: news.at ? Date.now() - news.at : null }, lines: lines.filter((l) => l.n > from), last: count });
 
 // ---- the page ----
-const PAGES = { '/': ['window/index.html', 'text/html; charset=utf-8'], '/look.css': ['window/look.css', 'text/css; charset=utf-8'], '/page.js': ['window/page.js', 'text/javascript; charset=utf-8'], '/qr.js': ['window/qr.js', 'text/javascript; charset=utf-8'], '/city.ico': ['city.ico', 'image/x-icon'], '/lilita-one.woff2': [path.join(WEB, 'fonts/lilita-one.woff2'), 'font/woff2'], '/rubik.woff2': [path.join(WEB, 'fonts/rubik.woff2'), 'font/woff2'] };
+const PAGES = { '/': ['window/index.html', 'text/html; charset=utf-8'], '/look.css': ['window/look.css', 'text/css; charset=utf-8'], '/page.js': ['window/page.js', 'text/javascript; charset=utf-8'], '/qr.js': ['window/qr.js', 'text/javascript; charset=utf-8'], '/city.ico': ['city.ico', 'image/x-icon'] };
 const first = stamp(); const KEY = randomBytes(24).toString('hex'); let seen = 0; let shown = null;
 // Read once, so the page always fits this program, also when an update changes the files.
 const files = new Map(Object.entries(PAGES).map(([u, [f, type]]) => { const body = fs.readFileSync(path.resolve(here, f)); return [u, { type, body: u === '/' ? body.toString('utf8').replace('{{KEY}}', KEY) : body }]; }));
-const HEAD = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
+const HEAD = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const server = http.createServer(async (req, res) => {
   const say = (o, status = 200) => { res.writeHead(status, { ...HEAD, 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
   // Another website cannot pretend to be this address, and cannot press a button without the key.
   if (req.headers.host !== HOST) return say(no('Not allowed.'), 403);
-  if (req.method === 'GET') { if (req.url === '/hello') return say({ window: 'empire-climb' }); const f = files.get(req.url); if (!f) return say(no('Not found.'), 404); res.writeHead(200, { ...HEAD, 'Content-Type': f.type }); return res.end(req.url === '/' ? f.body.replace('{{LOOK}}', set.terminal ? 'term' : '') : f.body); }
+  if (req.method === 'GET') { if (req.url === '/hello') return say({ window: 'empire-climb' }); const f = files.get(req.url); if (!f) return say(no('Not found.'), 404); res.writeHead(200, { ...HEAD, 'Content-Type': f.type }); return res.end(f.body); }
   const key = Buffer.from(String(req.headers['x-key'] || '')); if (req.method !== 'POST' || req.url !== '/do' || (req.headers.origin && req.headers.origin !== `http://${HOST}`) || key.length !== KEY.length || !timingSafeEqual(key, Buffer.from(KEY))) return say(no('Not allowed.'), 403);
   try {
     let text = ''; for await (const p of req.setEncoding('utf8')) { text += p; if (text.length > 5000) return say(no('Too much.'), 413); } const m = JSON.parse(text); seen = 0; if (typeof m.id === 'string' && m.hi) shown = m.id;

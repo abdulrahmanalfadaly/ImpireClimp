@@ -50,9 +50,6 @@ test('the server window', async (t) => {
   assert.ok((await press('set', 'nothing', true)).err); assert.ok((await press('set', 'auto', 'yes')).err); await press('set', 'auto', false); assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'window.json'), 'utf8')).auto, false);
   const b = await player({ key: a.hello.key }); await press('close'); await phase('closed'); assert.equal(b.closed, 'closed'); assert.equal(await lives(), null); assert.equal((await press()).problem, null);
 
-  // The look is remembered too, and the page opens with it.
-  assert.match(await (await fetch(at)).text(), /<body class="term">/); await press('set', 'terminal', false); assert.match(await (await fetch(at)).text(), /<body class="">/);
-
   // An update can come in before opening. When it changes the window itself, a new one takes over and opens the city again, and players only wait.
   const other = (old, p) => until('the new window', async () => { await load().catch(() => {}); const x = await press().catch(() => null); return x && x.pid !== old && x.phase === p && x; }); let was = pid; publish('server/window/look.css', '/* new look */', 'A new look'); await press('update'); await other(was, 'open'); assert.match(await (await fetch(`${at}/look.css`)).text(), /new look/);
   was = pid; const d = await player({ key: a.hello.key }); publish('server/window/look.css', '/* newer look */', 'A newer look'); r = await run('restart.js', '0'); assert.equal(r.code, 0, r.said); await other(was, 'open'); assert.equal(d.closed, 'update'); assert.match(await (await fetch(`${at}/look.css`)).text(), /newer look/);
