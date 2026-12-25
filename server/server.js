@@ -59,6 +59,12 @@ const restart = {
   cancel() { if (!plan) return false; clearTimeout(plan.timer); plan = null; tellPlan(); return true; },
 };
 const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () => save(), swap, restart, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
+// restart.js asks for the same thing with a file, so only somebody on this computer can. One that was left lying around is thrown away.
+const ASK = path.join(here, `.restart-${PORT}`); if (starter) { fs.rmSync(ASK, { force: true }); setInterval(() => {
+  let ask; try { ask = JSON.parse(fs.readFileSync(ASK, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return; } try { fs.rmSync(ASK, { force: true }); } catch { return; }
+  const secs = Math.round(Number(ask?.secs)); if (!(secs >= 0 && secs <= 3600) || !(Math.abs(Date.now() - ask.at) < 60000)) return;
+  const by = { id: null, name: 'This computer' }; if (ask.off) { if (restart.cancel()) dash.note(by, 'called off the restart'); return; } dash.note(by, 'restarted the city for an update'); restart.plan(secs, ask.words);
+}, 1000).unref(); }
 
 // ---- the game's files ----
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
@@ -69,7 +75,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return stop(405, 'No');
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return stop(400, 'Bad address'); }
   // The game asks this to find out whether it is on the same computer as the city.
-  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT, run: RUN })); }
+  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT, run: RUN, how: process.env.CITY_UPDATE || null })); }
   if (p === '/dashboard/') { res.writeHead(302, { Location: '/dashboard' }); return res.end(); } if (p === '/dashboard') p = '/dashboard.html'; if (p.endsWith('/')) p += 'index.html';
   const file = path.resolve(WEB, `.${p}`); const type = TYPES[path.extname(file)];
   if (!file.startsWith(WEB + path.sep) || !type || p.includes('\0') || /(^|\/)\./.test(p)) return stop(404, 'Not found');

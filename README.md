@@ -28,6 +28,8 @@ To play with people on your home Wi-Fi, double-click `Start multiplayer on home 
 
 On the dashboard, open **Settings** and press **Update and restart**. Players see a countdown, then a waiting screen, and go back in by themselves. While the city is closed it gets the newest version from GitHub with `git pull --ff-only`, then it opens again in the same window. If a new version does not start, it goes back to the one before. Closing the city with Enter shows players that it is closed instead of an error.
 
+`node server/restart.js` does the same from this computer, without the dashboard. `node server/restart.js 60 "Words"` sets the countdown and the words for players, and `node server/restart.js off` calls it off. It only works for a city that was opened with the start file.
+
 ### Options
 
 Without extra options only this computer can join. These can be added at the end of the command:

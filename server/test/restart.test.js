@@ -35,11 +35,16 @@ test('restarting for an update', async (t) => {
   const a2 = await player({ key: a.hello.key }); assert.equal(a2.hello.id, a.hello.id); assert.notEqual(a2.hello.run, a.hello.run); a2.ws.close(); await wait(100);
   // Nothing newer, and nobody playing: it restarts right away.
   assert.ok((await dash('server', 'restart', [300, ''])).now); r = await next(); assert.equal(r.how, 'same');
+  // The same from this computer, without the dashboard: the countdown and the words, calling it off, and the newest version.
+  const ask = (...args) => new Promise((ok) => { let said = ''; const q = spawn(process.execPath, [path.join(mine, 'server/restart.js'), ...args], { env: { ...process.env, PORT } }); q.stdout.on('data', (x) => { said += x; }); q.on('exit', (exit) => ok({ exit, said })); });
+  assert.equal((await ask('soon')).exit, 1); const e = await player({ key: a.hello.key }); fs.writeFileSync(path.join(mine, `server/.restart-${PORT}`), JSON.stringify({ secs: 200, words: 'Boats', at: Date.now() })); const told = (await until('the countdown', () => e.last('restart'))).plan; assert.equal(told.words, 'Boats'); assert.ok(told.in > 190000);
+  assert.equal((await ask('off')).exit, 0); assert.equal(e.last('restart').plan, null); fs.writeFileSync(path.join(mine, `server/.restart-${PORT}`), JSON.stringify({ secs: 0, at: Date.now() - 9e5 })); await wait(1500); assert.equal(e.closed, undefined); assert.equal(await run(), first);
+  publish('public_html/play-online/newer.txt', 'newer'); const q = await ask('1', 'Boats'); assert.equal(q.exit, 0, q.said); assert.match(q.said, /newest version/); assert.equal(e.closed, 'update'); assert.equal((await fetch(`${at}/newer.txt`)).status, 200); assert.equal(git(mine, 'status', '--porcelain').toString(), ''); r = await next();
   // A version that cannot start is taken back out.
   const good = fs.readFileSync(path.join(hub, 'server/city.js'), 'utf8'); publish('server/city.js', 'this is not a city'); assert.ok((await dash('server', 'restart', [0, ''])).ok); r = await next(); assert.equal(r.how, 'back'); assert.equal((await player({ key: a.hello.key })).hello.id, a.hello.id);
   // Changes in this folder that do not fit with the new version are never lost.
   publish('server/city.js', `${good}\n// theirs\n`); fs.appendFileSync(path.join(mine, 'server/city.js'), '\n// mine\n'); await dash('server', 'restart', [0, '']); r = await next(); assert.equal(r.how, 'failed'); assert.match(fs.readFileSync(path.join(mine, 'server/city.js'), 'utf8'), /\/\/ mine/);
 
   // Enter closes it for real, and players hear that it is closed.
-  const c = await player({ key: a.hello.key }); p.stdin.write('\n'); assert.equal(await ended, 0); await wait(50); assert.equal(c.closed, 'closed'); assert.equal(await run(), null);
+  const c = await player({ key: a.hello.key }); p.stdin.write('\n'); assert.equal(await ended, 0); await wait(50); assert.equal(c.closed, 'closed'); assert.equal(await run(), null); assert.equal((await ask('0')).exit, 1);
 });
