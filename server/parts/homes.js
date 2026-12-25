@@ -38,30 +38,30 @@ export default {
     for (const o of Object.values(c.people)) for (const l of o.s.lets) {
       const t = l.to && c.people[l.to]; if (!t) continue; const h = t.s.house; const place = plotName(plotOf(l.plot));
       if (l.end) { moveOut(c, t); tell(c, t, 'rentOver', { place, why: 'end' }); continue; } if (!c.on.has(t.id)) continue;
-      if (t.s.cash >= h.rent.pay) { h.rent.late = 0; payRent(c, t, o, l, h.rent.pay); tell(c, o, 'rentIn', { who: t.s.player.name, pay: h.rent.pay }); continue; }
+      if (t.canPay(h.rent.pay)) { h.rent.late = 0; payRent(c, t, o, l, h.rent.pay); tell(c, o, 'rentIn', { who: t.s.player.name, pay: h.rent.pay }); continue; }
       h.rent.late = (h.rent.late || 0) + 1; if (h.rent.late >= RENT_LATE) { moveOut(c, t); tell(c, t, 'rentOver', { place, why: 'late' }); tell(c, o, 'rentFree', { who: t.s.player.name, place }); } else { t.changed(); c.push(t); tell(c, t, 'rentLate', { pay: h.rent.pay }); }
     }
   },
   // Somebody the admin removed: people who rent from them move out, and the money for those houses is kept with their things.
-  gone(c, r) { moveOut(c, r); for (const l of [...r.s.lets]) { const t = l.to && c.people[l.to]; if (t) { moveOut(c, t); tell(c, t, 'rentOver', { place: plotName(plotOf(l.plot)), why: 'end' }); } r.s.cash = cents(r.s.cash + plotOf(l.plot).price); } r.s.lets = []; r.changed(); seen(c); },
+  gone(c, r) { moveOut(c, r); for (const l of [...r.s.lets]) { const t = l.to && c.people[l.to]; if (t) { moveOut(c, t); tell(c, t, 'rentOver', { place: plotName(plotOf(l.plot)), why: 'end' }); } r.put(plotOf(l.plot).price); } r.s.lets = []; r.changed(); seen(c); },
   // They are allowed back, but somebody else may live there by now. Then they get the free place that is most like it.
   back(c, r) {
     const h = r.s.house; if (h && c.folk().some((o) => o !== r && (o.s.house?.plot === h.plot || o.s.lets.some((l) => l.plot === h.plot)))) {
       const price = plotOf(h.plot).price; const p = PLOTS.filter((q) => !taken(c, q.id)).sort((a, b) => Math.abs(a.price - price) - Math.abs(b.price - price))[0];
-      if (p) { r.s.cash = cents(r.s.cash + Math.max(0, price - p.price)); h.plot = p.id; } else { r.s.cash = cents(r.s.cash + price); r.s.home.store.push(...h.garden.map((i) => i.id)); r.s.house = null; } r.changed();
+      if (p) { r.put(Math.max(0, price - p.price)); h.plot = p.id; } else { r.put(price); r.s.home.store.push(...h.garden.map((i) => i.id)); r.s.house = null; } r.changed();
     } seen(c);
   },
   quiet: ['garden'],
   actions: {
     buyPlot(c, r, id) {
-      const p = plotOf(id); if (!p) return no('There is no such place.'); const was = r.s.house; if (was && !was.rent) return no('You already have a house. You can move instead.'); if (taken(c, id)) return no('Somebody already has that place.'); if (!r.spend(p.price, 'home')) return no('Not enough cash yet.');
+      const p = plotOf(id); if (!p) return no('There is no such place.'); const was = r.s.house; if (was && !was.rent) return no('You already have a house. You can move instead.'); if (taken(c, id)) return no('Somebody already has that place.'); if (!r.spend(p.price, 'home')) return no('Not enough money yet.');
       // Somebody who rented keeps their garden, their likes and their colours when they buy a place of their own.
       if (was) { const keep = { ...was, plot: id, garden: [...was.garden] }; delete keep.rent; was.garden = []; moveOut(c, r); r.s.house = keep; r.gainXp(25); r.changed(); seen(c); c.news('home', `${r.s.player.name} bought a house on ${p.street}`, r.id); return {}; }
       const n = PLOTS.indexOf(p); r.s.house = { plot: id, size: 'cabin', wall: n % HOUSE_WALLS.length, roof: (n * 3) % HOUSE_ROOFS.length, door: n % HOUSE_DOORS.length, garden: [], likes: 0, notes: [] }; r.gainXp(25); r.changed(); seen(c); c.news('home', `${r.s.player.name} moved into a house on ${p.street}`, r.id); return {};
     },
     // The better place costs the difference, and there is a small fee for the moving van.
-    movePlot(c, r, id) { const p = plotOf(id); const h = r.s.house; if (!p || !h || h.plot === id || h.rent) return no('You cannot move there.'); if (taken(c, id)) return no('Somebody already has that place.'); if (!r.spend(Math.max(0, p.price - plotOf(h.plot).price) + MOVE_FEE, 'home')) return no('Not enough cash yet.'); h.plot = id; r.changed(); seen(c); c.news('home', `${r.s.player.name} moved to ${p.street}`, r.id); return {}; },
-    growHouse(c, r) { const h = r.s.house; const next = h && HOUSE_ORDER[HOUSE_ORDER.indexOf(h.size) + 1]; if (h?.rent) return no('Only a house you own can grow.'); if (!next) return no(h ? 'It is already the biggest house there is.' : 'You need a house first.'); if (!r.spend(HOUSES[next].cost, 'home')) return no('Not enough cash yet.'); h.size = next; r.gainXp(40); r.changed(); seen(c); c.news('home', `${r.s.player.name} now lives in a ${HOUSES[next].name.toLowerCase()}`, r.id); return { size: next }; },
+    movePlot(c, r, id) { const p = plotOf(id); const h = r.s.house; if (!p || !h || h.plot === id || h.rent) return no('You cannot move there.'); if (taken(c, id)) return no('Somebody already has that place.'); if (!r.spend(Math.max(0, p.price - plotOf(h.plot).price) + MOVE_FEE, 'home')) return no('Not enough money yet.'); h.plot = id; r.changed(); seen(c); c.news('home', `${r.s.player.name} moved to ${p.street}`, r.id); return {}; },
+    growHouse(c, r) { const h = r.s.house; const next = h && HOUSE_ORDER[HOUSE_ORDER.indexOf(h.size) + 1]; if (h?.rent) return no('Only a house you own can grow.'); if (!next) return no(h ? 'It is already the biggest house there is.' : 'You need a house first.'); if (!r.spend(HOUSES[next].cost, 'home')) return no('Not enough money yet.'); h.size = next; r.gainXp(40); r.changed(); seen(c); c.news('home', `${r.s.player.name} now lives in a ${HOUSES[next].name.toLowerCase()}`, r.id); return { size: next }; },
     paintHouse(c, r, wall, roof, door) { const h = r.s.house; if (!h) return no('You need a house first.'); if (!fits(HOUSE_WALLS, wall) || !fits(HOUSE_ROOFS, roof) || !fits(HOUSE_DOORS, door)) return no('That is not a colour we have.'); Object.assign(h, { wall, roof, door }); seen(c); return {}; },
     garden(c, r, raw) { if (!saneGarden(r, raw)) return { garden: r.s.house?.garden || [], store: r.s.home.store, bad: true }; r.changed(); seen(c); return {}; },
     likeHouse(c, r, id, note) {
@@ -75,14 +75,14 @@ export default {
     // ---- renting ----
     letBuy(c, r, id, i) {
       const p = plotOf(id); if (!p || !fits(RENTS, i)) return no('There is no such place.'); if (!r.s.house || r.s.house.rent) return no('Buy a house to live in first.'); if (r.s.lets.length >= LETS_MAX) return no(`You can rent out ${LETS_MAX} houses at most.`); if (taken(c, id)) return no('Somebody already has that place.');
-      if (PLOTS.filter((q) => !taken(c, q.id)).length <= KEEP_FREE) return no('The last free places are kept for people who need a home.'); if (!r.spend(p.price, 'home')) return no('Not enough cash yet.');
+      if (PLOTS.filter((q) => !taken(c, q.id)).length <= KEEP_FREE) return no('The last free places are kept for people who need a home.'); if (!r.spend(p.price, 'home')) return no('Not enough money yet.');
       const n = PLOTS.indexOf(p); r.s.lets.push({ plot: id, rent: rentOf(p, i), to: null, end: false, got: 0, wall: (n * 5 + 2) % HOUSE_WALLS.length, roof: (n * 3 + 1) % HOUSE_ROOFS.length, door: n % HOUSE_DOORS.length }); r.changed(); seen(c); c.news('home', `${r.s.player.name} has a house to rent on ${p.street}, ${fmt(rentOf(p, i))} a day`, r.id); return {};
     },
     letRent(c, r, id, i) { const l = r.s.lets.find((x) => x.plot === id); if (!l || !fits(RENTS, i)) return no('That is not your house.'); if (l.to) return no('The rent stays the same while somebody lives there.'); l.rent = rentOf(plotOf(id), i); r.changed(); seen(c); return {}; },
-    letSell(c, r, id) { const l = r.s.lets.find((x) => x.plot === id); if (!l) return no('That is not your house.'); if (l.to) return no('Somebody lives there. End the rental first.'); r.s.lets = r.s.lets.filter((x) => x !== l); const got = Math.round(plotOf(id).price * SELL_BACK); r.earn(got, 'stall'); r.changed(); seen(c); return { got }; },
+    letSell(c, r, id) { const l = r.s.lets.find((x) => x.plot === id); if (!l) return no('That is not your house.'); if (l.to) return no('Somebody lives there. End the rental first.'); r.s.lets = r.s.lets.filter((x) => x !== l); const got = Math.round(plotOf(id).price * SELL_BACK); r.earn(got, 'stall', 'card'); r.changed(); seen(c); return { got }; },
     letEnd(c, r, id) { const l = r.s.lets.find((x) => x.plot === id); if (!l?.to) return no('Nobody lives there.'); l.end = !l.end; r.changed(); const t = c.people[l.to]; tell(c, t, 'rentEnd', { place: plotName(plotOf(id)), on: l.end }); return { end: l.end }; },
     rentHouse(c, r, id) {
-      const o = plotOf(id) && landlord(c, id); const l = o?.s.lets.find((x) => x.plot === id); if (!l || l.to) return no('That house is not for rent any more.'); if (o === r) return no('This is your own house.'); if (r.s.house) return no(r.s.house.rent ? 'Move out of your other place first.' : 'You already have a house.'); if (r.s.cash < l.rent) return no(`You need ${fmt(l.rent)} for the first day.`);
+      const o = plotOf(id) && landlord(c, id); const l = o?.s.lets.find((x) => x.plot === id); if (!l || l.to) return no('That house is not for rent any more.'); if (o === r) return no('This is your own house.'); if (r.s.house) return no(r.s.house.rent ? 'Move out of your other place first.' : 'You already have a house.'); if (!r.canPay(l.rent)) return no(`You need ${fmt(l.rent)} for the first day.`);
       l.to = r.id; l.end = false; r.s.house = { plot: id, size: 'cabin', wall: l.wall, roof: l.roof, door: l.door, garden: [], likes: 0, notes: [], rent: { to: o.id, pay: l.rent, late: 0 } }; payRent(c, r, o, l, l.rent); r.changed(); seen(c); c.fresh.people = true; tell(c, o, 'rentNew', { who: r.s.player.name, pay: l.rent }); c.news('home', `${r.s.player.name} rents a house on ${plotOf(id).street}`, r.id); return {};
     },
     rentLeave(c, r) { const h = r.s.house; if (!h?.rent) return no('You are not renting.'); const place = plotName(plotOf(h.plot)); const o = moveOut(c, r); if (o) tell(c, o, 'rentFree', { who: r.s.player.name, place }); return {}; },

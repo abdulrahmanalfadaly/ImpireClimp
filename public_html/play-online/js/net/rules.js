@@ -6,6 +6,7 @@ import { VALUES } from './values.js';
 import { isEgg, hatch, HATCH } from './pets-rules.js';
 import { JOB_PAY, RUSH, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { MISSIONS } from '../missions.js';
+import { POCKET } from './money-rules.js';
 import { HOUSES, charm, houseWorth, letsWorth } from './homes-rules.js';
 
 export const DAY_SECONDS = 480; // one city day is eight real minutes
@@ -88,7 +89,9 @@ export class Resident extends Game {
   constructor(save, city) {
     super(save);
     const s = this.s;
-    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, ...pickKeys(save, ['lets', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'away', 'statement', 'pals', 'pal', 'work']) });
+    Object.assign(s, { said: 0, step: 0, show: [], hearts: 0, given: 0, week: 0, stars3: 0, hold: 0, taken: 0, pockets: 1, away: null, statement: null, pals: [], pal: null, work: { shifts: 0, great: 0 }, house: null, stand: null, lent: [], wish: null, tickets: 0, maps: 0, dig: null, chests: 0, did: {}, hunt: null, title: null, due: 0, owe: 0, debts: [], lets: [], season: null, ...pickKeys(save, ['lets', 'season', 'did', 'hunt', 'title', 'due', 'owe', 'debts', 'house', 'tickets', 'maps', 'dig', 'chests', 'wish', 'stand', 'lent', 'said', 'step', 'show', 'hearts', 'given', 'week', 'stars3', 'hold', 'taken', 'pockets', 'away', 'statement', 'pals', 'pal', 'work']) });
+    // The first time somebody plays with a bank card, what they carry moves onto it, except for some pocket money.
+    if (save && !save.pockets) this.toCard();
     s.stats.slices ||= 0;
     s.biz = {}; s.mission = MISSIONS.length; s.projects = [];
     this.city = city;
@@ -100,6 +103,7 @@ export class Resident extends Game {
     Object.assign(this.s, { day: c.day, minute: c.minute, weather: c.weather, forecast: c.forecast, trend: c.trend, projects: Object.keys(c.projects).filter((id) => c.projects[id].built) });
     this.s.market = { p: c.market.p, news: c.market.news, own: this.s.market.own };
   }
+  toCard() { const s = this.s; const n = cents(s.cash - POCKET); s.pockets = 1; if (n > 0) { s.cash = POCKET; s.savings = cents(s.savings + n); } }
   // What gets stored: everything except the shared parts.
   pack() { const { market, projects, day, minute, weather, forecast, trend, biz, ...s } = this.s; return { ...s, market: { own: market.own } }; }
 
@@ -112,7 +116,7 @@ export class Resident extends Game {
   net() {
     const s = this.s;
     if (!this.city) return super.net();
-    return cents(s.cash + s.savings + (s.hold || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + letsWorth(s.lets) + this.slicesValue() + this.stocksValue());
+    return cents(s.cash + s.savings + (s.hold || 0) + (s.taken || 0) - s.loan + (s.due || 0) - (s.owe || 0) + [...s.shelf, ...s.show, ...s.lent].reduce((a, it) => a + this.itemWorth(it), 0) + houseWorth(s.house) + letsWorth(s.lets) + this.slicesValue() + this.stocksValue());
   }
   // A bigger house has a bigger room in it, on top of what the tower gives.
   roomSize() { return super.roomSize() + (this.s.house ? HOUSES[this.s.house.size].room : 0); }
@@ -127,8 +131,10 @@ export class Resident extends Game {
   syncPets() { const s = this.s; if (!s.pals.some((p) => p.uid === s.pal)) s.pal = null; s.pet = s.pals.find((p) => p.uid === s.pal)?.kind || null; s.pets = [...new Set(s.pals.map((p) => p.kind))]; }
   // Each kind of care counts once a day. Returns the new stage when the pet grew, true when it only got closer.
   care(uid, what) { const s = this.s; const p = s.pals.find((x) => x.uid === uid); if (!p || !PET_CARE[what] || p.did[what] === s.day) return false; const cost = what === 'feed' ? PETS[p.kind].food : 0; if (cost && !this.spend(cost, 'pet')) return false; const was = petStage(p); p.did[what] = s.day; p.xp++; this.changed(); if (isEgg(p.kind)) { if (p.xp < HATCH) return true; const from = p.kind; const kind = hatch(from); Object.assign(p, { kind, name: PETS[kind].name, xp: 0, did: {} }); this.syncPets(); return { hatched: true, from }; } return petStage(p) > was ? { stage: petStage(p) } : true; }
-  // What you could give away today. Borrowed money is not yours to give.
-  spare() { return Math.max(0, Math.floor(this.s.cash - this.s.loan - (this.s.owe || 0))); }
+  // What you could give away today: all your money, minus what you owe. Borrowed money is not yours to give.
+  own() { return Math.max(0, Math.floor(this.s.cash + this.s.savings - this.s.loan - (this.s.owe || 0))); }
+  spare() { return Math.max(0, Math.min(this.own(), Math.floor(this.s.cash))); } // from hand to hand
+  spareCard() { return Math.max(0, Math.min(this.own(), Math.floor(this.s.savings))); } // by phone
   step() { return STEPS[this.s.step] || null; }
   checkSteps() {
     const done = [];
@@ -151,10 +157,8 @@ export class Resident extends Game {
     if (interest > 0) { s.savings = cents(s.savings + interest); s.stats.interest = cents(s.stats.interest + interest); this.book('in', 'interest', interest); if (s.stats.interest > 1) this.learn('compound'); }
     const sum = (o) => cents(Object.values(o).reduce((a, b) => a + b, 0));
     const profit = cents(sum(s.ledger.in) - sum(s.ledger.out));
-    let autosaved = 0;
-    if (s.autosave > 0 && profit > 0) autosaved = this.deposit(Math.floor((profit * s.autosave) / 100));
     s.history = [...s.history, { day: s.day, net: this.net(), profit }].slice(-30);
-    s.statement = { day: s.day, in: { ...s.ledger.in }, out: { ...s.ledger.out }, invested: s.ledger.invested, profit, autosaved, repaid, net: this.net(), forecast: s.forecast };
+    s.statement = { day: s.day, in: { ...s.ledger.in }, out: { ...s.ledger.out }, invested: s.ledger.invested, profit, repaid, net: this.net(), forecast: s.forecast };
     s.lastProfit = profit;
     return s.statement;
   }
@@ -247,7 +251,7 @@ export function sanePayout(r, id, res) {
   const base = r.jobPay(id);
   const out = { q: num(res.q, 0, 1), score: Math.round(num(res.score, 0, 1e7)), bonus: Math.round(num(res.bonus, 0, base * 0.6)), money: null };
   if (id === 'fishing') out.money = Math.round(num(res.money, 0, base * 5));
-  if (id === 'auction') out.money = Math.round(num(res.money, -Math.min(r.s.cash, base * 6), base * 6));
+  if (id === 'auction') out.money = Math.round(num(res.money, -Math.min(r.funds(), base * 6), base * 6));
   if (id === 'fishing' || id === 'auction') out.score = Math.round(num(res.score, 0, base * 6));
   const log = res.log || {}; out.counts = {};
   for (const k of ['parcels', 'coins', 'floors', 'served']) if (log[k]) out.counts[k] = Math.round(num(log[k], 0, 60));

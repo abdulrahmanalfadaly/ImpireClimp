@@ -12,8 +12,8 @@ function setup(names = ['Omar', 'Zaid']) {
   return { c, people, ids: people.map((p) => p.r.id), r: people.map((p) => p.r), sent, wait: (ms) => { t += ms; }, last: (id, type) => sent.filter(([i, m]) => i === id && m.t === type).at(-1)?.[1] };
 }
 const fixed = (r, o = {}) => { const it = { uid: r.s.uid++, type: 'bike', cond: 'used', paid: 50, stars: 3, paint: 'mint', ...o }; r.s.shelf.push(it); return it; };
-// All cash anywhere, including what is held for bids and wrapped in presents.
-const cash = (c) => Object.values(c.people).reduce((a, r) => a + r.s.cash + r.s.hold, 0) + c.gifts.reduce((a, g) => a + g.goods.cash, 0);
+// All cash and card money anywhere, including what is held for bids and wrapped in presents.
+const cash = (c) => Object.values(c.people).reduce((a, r) => a + r.s.cash + r.s.savings + r.s.hold, 0) + c.gifts.reduce((a, g) => a + g.goods.cash, 0);
 
 test('joining needs the invite, names are unique, keys bring you back', () => {
   const { c, people } = setup();
@@ -59,7 +59,7 @@ test('shops: slices, the limit, fixing up, the boss and the nightly payout', () 
 
 test('an auction holds the money, gives it back when outbid and survives a restart', () => {
   const { c, ids: [a, b], r: [A, B], wait } = setup(); A.s.cash = B.s.cash = 1e6; c.startLive('auction'); c.live.limit = 0; const first = c.nextBid(); c.act(a, 'bid', [first]); assert.equal(A.s.cash + A.s.hold, 1e6); assert.ok(c.act(a, 'bid', [first * 2]).err);
-  const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.people[a].s.cash, 1e6); assert.equal(again.people[a].s.hold, 0); c.act(b, 'bid', [c.nextBid()]); assert.equal(A.s.cash, 1e6); assert.equal(A.s.hold, 0); const price = c.live.bid; wait(60000); c.tick(0.5); assert.equal(B.s.cash, 1e6 - price); assert.equal(B.s.shelf.length, 1); assert.equal(B.s.hold, 0);
+  const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.people[a].s.cash + again.people[a].s.savings, 1e6); assert.equal(again.people[a].s.hold, 0); c.act(b, 'bid', [c.nextBid()]); assert.equal(A.s.cash + A.s.savings, 1e6); assert.equal(A.s.hold, 0); const price = c.live.bid; wait(60000); c.tick(0.5); assert.equal(B.s.cash, 1e6 - price); assert.equal(B.s.shelf.length, 1); assert.equal(B.s.hold, 0);
 });
 
 test('coins and race gates check where you are', () => {

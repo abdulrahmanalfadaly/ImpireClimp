@@ -52,11 +52,11 @@ async function boot() {
   const RATIO = { low: 0.8, medium: 1.25, high: 2 }; const MOST = { low: 10, medium: 24, high: 24 }; const FOLK = { low: 9, medium: 16, high: 16 }; let quality = game.s.settings.graphics || (low ? 'low' : 'medium'); let ratio = Math.min(devicePixelRatio || 1, RATIO[quality]);
   const sound = new Sound(game.s.settings);
   const world = new World(stage, quality); world.setQuality(quality, renderer); addMarket(world); const avenue = new Avenue(world);
-  const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace());
+  const pace = world.pace.bind(world); world.pace = () => (live.racing ? RIDES.board.speed : pace() * (areas ? areas.pace() : 1));
   // Changing the graphics redraws the made-up people, so all of them go back on the street first.
   const setGraphics = (q) => { while (spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } quality = q; ratio = Math.min(devicePixelRatio || 1, RATIO[q]); world.setQuality(q, renderer); others.most = MOST[q]; thinOut(); resize(); };
   const fix = new FixGame(sound, $('#fix'), thumbs);
-  let playing = false; let busy = false; const spareFolk = [];
+  let playing = false; let busy = false; const spareFolk = []; let areas = null;
 
   const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); world.camera.aspect = innerWidth / innerHeight; world.camera.fov = innerWidth < innerHeight ? 54 : 42; world.camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
@@ -97,7 +97,8 @@ async function boot() {
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
     settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
-  const takeBus = (x, z) => { if (live.racing) { ui.no('No buses during a race.'); return; } busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { jumpTo(x, z); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); };
+  const held = () => { const why = areas.blocked(); if (why) ui.no(why); return !!why; };
+  const takeBus = (x, z) => { if (held()) return; if (live.racing) { ui.no('No buses during a race.'); return; } busy = true; sound.play('coin'); $('#fade').classList.add('on'); setTimeout(() => { jumpTo(x, z); going = null; $('#fade').classList.remove('on'); busy = false; }, 480); };
   // The picture for the map. It is kept for a while, because most of the city looks the same when you open the map again.
   let snapped = null; const photo = () => {
     const now = performance.now(); if (snapped && now - snapped.at < 9e4 && snapped.quality === quality) return snapped; areas.ready(); const w = world; const folk = [...others.who.values()].flatMap((o) => [o.root, o.pet]);
@@ -108,7 +109,7 @@ async function boot() {
   const dress = () => { const k = lookKey(); if (k === worn && world.player) return; worn = k; world.setPlayer(me.s.player.look, true); };
   const live = new Live({ world, g: me, ui, snd: sound, thumbs, pop, nameOf: (id) => ui.name(id), canRun: () => playing && !scene && !fix.active && !ui.open && !busy });
 
-  const areas = new Areas({ world, me, ui, snd: sound, thumbs, hooks: ui.hooks });
+  areas = new Areas({ world, me, ui, snd: sound, thumbs, hooks: ui.hooks, others, tags, project });
 
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
   let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
@@ -116,7 +117,7 @@ async function boot() {
   const enter = (s) => { scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home'); nearKey = null; };
   function play(id, practice) {
-    if (scene) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
+    if (scene || held()) return; const j = getJob(id); me.practice = practice; me.jobLog = { parcels: 0, coins: 0, floors: 0, served: 0, fish: [], murals: [] }; going = null; enter(j);
     const done = async (res) => {
       leave(); const log = me.jobLog; me.practice = false; me.jobLog = null; let r = null; busy = true;
       if (!practice) { ui.quiet = true; r = await me.act('finishJob', id, { q: res.q, money: res.money ?? null, bonus: res.bonus || 0, score: res.score || 0, log }); ui.quiet = false; if (r.err) { busy = false; ui.no(r.err); return; } }
@@ -124,9 +125,9 @@ async function boot() {
     };
     if (RUSH[id]) j.start(id, done); else j.start(done);
   }
-  function goHome(out = false) { if (scene) return; const h = out ? garden ||= new Garden(ctx) : home ||= new Home(ctx); me.homeOpen = out ? 'garden' : 'room'; enter(h); const q = me.s.pals.find((p) => p.uid === me.s.pal); h.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (h.pet && q) growPal(h.pet, petStage(q)); }
+  function goHome(out = false) { if (scene || held()) return; const h = out ? garden ||= new Garden(ctx) : home ||= new Home(ctx); me.homeOpen = out ? 'garden' : 'room'; enter(h); const q = me.s.pals.find((p) => p.uid === me.s.pal); h.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (h.pet && q) growPal(h.pet, petStage(q)); }
   me.on('homebad', () => { if (scene && (scene === home || scene === garden)) { scene.pick(null); scene.build(); scene.fill(); scene.stand(); ui.toast('home', '', 'That could not be saved, so it went back to how it was.'); } });
-  let tour = null; function goVisit(who) { if (scene) return; tour ||= new Tour(ctx); tour.show(who); enter(tour); tour.start(leave); if (tour.pet) growPal(tour.pet, who.petStage || 0); }
+  let tour = null; function goVisit(who) { if (scene || held()) return; tour ||= new Tour(ctx); tour.show(who); enter(tour); tour.start(leave); if (tour.pet) growPal(tour.pet, who.petStage || 0); }
 
   let dirty = true;
   me.on('change', () => { dirty = true; }); me.on('tickchange', () => { dirty = true; });
@@ -168,7 +169,7 @@ async function boot() {
   net.on('people', (m) => setPeople(m.people)); net.on('at', (m) => others.at(m.p));
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - LOTS[id].x, p.z - LOTS[id].z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
-  net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active) ui.toast(m.icon, '', m.text); });
+  net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active && !(m.icon === 'shield' && areas.get('rob').knows())) ui.toast(m.icon, '', m.text); });
   net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) { mine.text = m.text; mine.till = world.t + 3 + Math.min(4, m.text.length * 0.05); } else { others.say(m.id, m.text); if (!scene) sound.play('tap'); } });
   net.on('emote', (m) => { if (m.id === me.id) mine.emote = { e: m.e, until: world.t + 2.6 }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
   net.on('trade', (m) => ui.trade(m)); net.on('live', (m) => live.set(m.live, m.was)); net.on('coin', (m) => live.coin(m)); net.on('gate', (m) => live.gate(m));
@@ -181,18 +182,21 @@ async function boot() {
     const talk = world.t < mine.till ? mine.text : ''; const s = talk && project(V(p.root.position.x, 2.6, p.root.position.z)); if (!s) { if (mine.el) mine.el.hidden = true; return; } if (!mine.el) { mine.el = document.createElement('div'); mine.el.className = 'who'; mine.el.innerHTML = '<div><p></p></div>'; tags.append(mine.el); } mine.el.hidden = false; const q = mine.el.querySelector('p'); if (q.textContent !== talk) q.textContent = talk; mine.el.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
   }
   function tell(dt) {
-    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
+    sendT -= dt; if (sendT > 0 || !playing || !world.player) return; sendT = 0.1; const p = world.player; const q = p.root.position; const m = scene && !scene.inWorld ? 3 : p.rideId === 'car' || p.rideId === 'kart' ? 2 : p.rideId ? 1 : 0; const r = (v) => Math.round(v * 100) / 100; const now = [r(q.x), r(q.z), r(p.face), r(m === 3 ? 0 : p.speed || 0), m, ui.open || fix.active || busy || scene || live.racing || areas.busy() ? 1 : 0]; if (sent && now.every((v, i) => Math.abs(v - sent[i]) < 0.02)) return; sent = now; net.at(now);
   }
+
+  // With the game out of sight nobody can see a thief coming, so the city is told you are busy.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sent) { sent = [...sent.slice(0, 5), 1]; net.at(sent); } });
 
   // ---- where to go and what you can do ----
   function target() {
-    if (!me.city) return null; const race = live.target(); if (race) return race; const st = me.step(); if (!st) return null; let id = st.spot; if (id === 'scrap' && me.s.shelf.length) id = 'garage'; const at = areas.spot(id) || STAND[id]; return at ? { x: at[0], z: at[1], h: 3.6, id } : null; // some steps have no place
+    if (!me.city) return null; const race = areas.target() || live.target(); if (race) return race; const st = me.step(); if (!st) return null; let id = st.spot; if (id === 'scrap' && me.s.shelf.length) id = 'garage'; const at = areas.spot(id) || STAND[id]; return at ? { x: at[0], z: at[1], h: 3.6, id } : null; // some steps have no place
   }
   function nearby() {
     const p = world.player.root.position; const f = world.fixSpots().map((x) => ({ ...x, d: Math.hypot(x.x - p.x, x.z - p.z) })).filter((x) => x.d < 1.9).sort((a, b) => a.d - b.d)[0];
     if (f) return { key: `fix-${f.id}-${f.x}`, hold: true, label: f.kind === 'broken' ? 'Hold to repair' : 'Hold to fix', id: f.id, spot: f };
     let best = null; for (const id in STAND) { if (id === 'avenue' || (PROJECTS[id] && !world.lots[id])) continue; const [x, z] = STAND[id]; const d = Math.hypot(x - p.x, z - p.z); if (d < 3.6 && (!best || d < best.d)) best = { id, d }; }
-    if (!best || best.d > 2.2) { const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; const a = areas.near(p.x, p.z); if (a) return { key: a.id, ...a }; } if (!best) return null;
+    if (!best || best.d > 2.2) { const first = areas.near(p.x, p.z); if (first && (going === first.id || (first.first && first.d < 1))) return { key: first.id, ...first }; /* what you walked to comes before people who stand there */ const o = others.nearest(p.x, p.z, 2.4); if (o) return { key: `who-${o.id}`, id: `who-${o.id}`, label: `Meet ${o.p.name}`, go: () => ui.meet(o.id) }; const s = avenue.near(p.x, p.z); if (s) return { key: `stand-${s.id}`, id: `stand-${s.id}`, label: s.id === me.id ? 'Your stand' : `See ${ui.name(s.id)}'s stand`, go: () => ui.stand(s.id) }; if (first) return { key: first.id, ...first }; } if (!best) return null;
     const { id } = best; const b = me.biz[id]; if (b && !b.open) return null; const jb = jobAt[id]; const label = (jb && (me.jobOpen(jb) ? JOBS[jb].name : `See the ${JOBS[jb].name} job`)) || (PROJECTS[id] && (me.s.projects.includes(id) ? `Look at the ${PROJECTS[id].name.replace(/^The /, '')}` : `Help build the ${PROJECTS[id].name.replace(/^The /, '')}`)) || { garage: 'Use your garage', scrap: 'Look for deals', bank: 'Go to the bank', tower: 'Go into the tower', style: 'Outfits and pets', market: 'Look at the market' }[id] || (me.slices(id) ? `Check the ${BIZ[id].name}` : `See the ${BIZ[id].name}`); return { key: id, label, id };
   }
   const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => areas.get('square').market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };

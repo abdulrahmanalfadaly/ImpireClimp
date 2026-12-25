@@ -52,6 +52,8 @@ export function wear(kitHead, kitBody, items) {
   if (on('jet')) for (const s of [-1, 1]) { b.cyl(0.13, 0.13, 0.56, '#e4eaf5', s * 0.16, 0.5, -0.32, { g: 'shiny' }); b.ball(0.13, '#ff5d47', s * 0.16, 1.06, -0.32, { s: [1, 1.2, 1] }); b.cyl(0.07, 0.12, 0.12, '#30343f', s * 0.16, 0.4, -0.32); b.add(new THREE.ConeGeometry(0.09, 0.3, 10), '#ffb02e', { p: [s * 0.16, 0.24, -0.32], r: [PI, 0, 0], g: 'neon' }); }
   if (on('shades')) { h.box(0.62, 0.17, 0.06, '#14121c', 0, 0.26, 0.35, { round: 0.05 }); for (const s of [-1, 1]) h.box(0.04, 0.05, 0.4, '#14121c', s * 0.37, 0.33, 0.16); }
   if (on('round')) { for (const s of [-1, 1]) h.torus(0.12, 0.025, '#8a5a33', s * 0.165, 0.33, 0.37, { seg: 18 }); h.box(0.1, 0.03, 0.03, '#8a5a33', 0, 0.34, 0.38); }
+  // A small bag on a belt, with a big zip.
+  if (on('zip')) { b.box(0.6, 0.09, 0.4, '#20304f', 0, 0.58, 0, { round: 0.03 }); b.box(0.36, 0.24, 0.16, '#12a871', 0, 0.5, 0.23, { round: 0.06 }); b.box(0.28, 0.035, 0.03, GOLD, 0, 0.65, 0.31, { g: 'shiny' }); b.box(0.05, 0.09, 0.03, GOLD, 0.12, 0.58, 0.325, { g: 'shiny' }); }
   if (on('pack')) { b.box(0.48, 0.52, 0.24, '#2e9bff', 0, 0.55, -0.28, { round: 0.1 }); b.box(0.32, 0.22, 0.1, GOLD, 0, 0.6, -0.42, { round: 0.05 }); }
   if (on('cape')) { b.box(0.62, 0.86, 0.05, '#e8344e', 0, 0.26, -0.27, { r: [0.12, 0, 0] }); b.box(0.5, 0.1, 0.4, '#e8344e', 0, 1.04, -0.02, { round: 0.04 }); }
   if (on('wings')) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = 0.75 - i * 0.36; const l = 0.72 - i * 0.07; b.box(l, 0.15, 0.05, i % 2 ? '#ffe08a' : GOLD, s * (0.16 + Math.cos(a) * l * 0.5), 0.82 + Math.sin(a) * l * 0.5, -0.24 - i * 0.012, { round: 0.02, r: [0, 0, s * a], g: 'shiny' }); }

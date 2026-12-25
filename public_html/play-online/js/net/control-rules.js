@@ -6,6 +6,7 @@ import { BUSY } from './together-rules.js';
 import { SPOT } from './park-rules.js';
 import { HOUSES_SQ } from './square-rules.js';
 import { BOATHOUSE } from './sea-rules.js';
+import { FEE, FEE_MAX, SHARE, KEEP } from './money-rules.js';
 
 export const PERMS = {
   events: ['Start events', 'Coin rain, races, games, busy hours, the city goal and hidden stars'],
@@ -33,9 +34,12 @@ export const pageOpen = (page, by) => { const need = PAGES[page]?.[1]; return ne
 export const RULES = {
   rain: [true, 'events', 'Coin rain and street races'], busy: [true, 'events', 'Busy hours'], house: [true, 'events', 'A rare thing in the auction every day'],
   trades: [true, 'money', 'Trades between players'], gifts: [true, 'money', 'Presents'], loans: [true, 'money', 'Loans between friends'], market: [true, 'money', 'The market and auctions'], stocks: [true, 'money', 'Investing at the bank'],
+  sending: [true, 'money', 'Sending money by phone'], robbery: [true, 'money', 'Players can rob each other'], sly: [true, 'money', 'Sly the raccoon'],
   renting: [true, 'homes', 'Renting houses'], crews: [true, 'homes', 'Starting and joining crews'],
   chat: [true, 'chat', 'Chat'], join: [true, null, 'New people can join'], closed: [false, null, 'Closed for a break. Only people with a role can enter'], pause: [false, 'city', 'The day stands still'],
 };
+// Numbers that can be changed: normal value, lowest, highest, and what it is.
+export const LIMITS = { fee: [FEE, 0, FEE_MAX, 'The fee at cash machines and for sending money, in percent'], share: [SHARE, 5, 50, 'How much of the cash a thief gets, in percent'], keep: [KEEP, 0, 1000, 'Cash that can never be stolen, in dollars'] };
 // How fast people earn: normal is 1.
 export const SPEEDS = { work: ['Pay for shifts in Work Town'], sea: ['Money for fish'], park: ['Fun Park tickets'], coins: ['Coins from coin rain'], levels: ['How fast levels go up'] };
 export const SPEED_X = [[0.5, 'Half'], [1, 'Normal'], [2, 'Double'], [3, 'Triple']];

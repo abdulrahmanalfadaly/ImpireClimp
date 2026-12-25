@@ -84,7 +84,7 @@ export const GOALS = {
   floors: { key: 'floors', n: () => 12, text: (n) => `Stack ${n} floors with the crane`, when: (g) => g.jobOpen('crane') },
   served: { key: 'served', n: () => 8, text: (n) => `Serve ${n} people yourself`, when: (g) => Object.keys(RUSH).some((id) => g.s.biz[id]?.open) },
   sales: { key: 'sales', n: (g) => Math.max(10, Math.round((g.crowd() * 0.4) / 5) * 5), text: (n) => `Sell ${n} things in your shops`, when: (g) => g.crowd() > 20 },
-  save: { key: 'saved', money: true, n: (g) => g.scale(0.05, 5), text: (n) => `Put ${n} into savings` },
+  save: { key: 'saved', money: true, n: (g) => g.scale(0.05, 5), text: (n) => `Put ${n} on your card` },
   coins: { key: 'coins', n: () => 12, text: (n) => `Ride over ${n} coins on deliveries`, when: (g) => g.jobOpen('delivery') },
 };
 
@@ -168,6 +168,7 @@ export const STYLE = {
   phones: { name: 'Headphones', cost: 120, slot: 'hat' }, round: { name: 'Round glasses', cost: 50, slot: 'face' }, cape: { name: 'Hero cape', cost: 450, slot: 'back' }, helmet: { name: 'Space helmet', cost: 2500, slot: 'hat' }, wings: { name: 'Gold wings', cost: 12000, slot: 'back' }, crown: { name: 'Crown', cost: 40000, slot: 'hat' },
   party: { name: 'Party hat', cost: 400, slot: 'hat', tix: 35 }, spinner: { name: 'Propeller cap', cost: 1300, slot: 'hat', tix: 110 }, stars: { name: 'Star glasses', cost: 2200, slot: 'face', tix: 180 }, jet: { name: 'Jetpack', cost: 9000, slot: 'back', tix: 700 },
   patch: { name: 'Eye patch', cost: 900, slot: 'face', chest: true }, pirate: { name: 'Pirate hat', cost: 5000, slot: 'hat', chest: true },
+  zip: { name: 'Zip wallet', cost: 150, slot: 'waist', note: 'Thieves leave your last $200 alone.' },
 };
 export const PETS = {
   // `only` pets come out of eggs, `home` is the season of the egg they live in, and `egg` says how likely each rarity is.
