@@ -424,7 +424,7 @@ export class World {
 
   updateCamera(dt) {
     const p = this.player; const c = this.camera;
-    if (this.cine) { this.cine(dt); return; }
+    if (this.cine) { this.cine(dt); c.updateMatrixWorld(); return; }
     if (p) { const g = V3(p.root.position.x + p.v.x * 0.22, 1.6, p.root.position.z + p.v.z * 0.16); this.focus.lerp(g, Math.min(1, dt * 6)); }
     // You can look all the way round. When a building is in the way the camera climbs to see over it, and moves closer if that is not enough.
     const spot = (pitch) => { const r = Math.cos(pitch) * this.dist; return V3(this.focus.x + Math.sin(this.yaw) * r, this.focus.y + Math.sin(pitch) * this.dist, this.focus.z + Math.cos(this.yaw) * r); };
@@ -432,6 +432,7 @@ export class World {
     const ease = (from, to, k) => (from === undefined || this.snap ? to : from + (to - from) * Math.min(1, dt * k)); this.tilt = ease(this.tilt, want, 7); this.near = ease(this.near, open, 5);
     const goal = spot(this.tilt); const reach = Math.min(this.near, this.tilt > want - 0.04 ? this.clearView(goal) : 1); goal.sub(this.focus).multiplyScalar(reach).add(this.focus);
     c.position.lerp(goal, this.snap ? 1 : Math.min(1, dt * 9)); this.snap = false; const lift = (this.lift ?? 2.4) * reach * Math.max(0.2, Math.min(1, 1.6 - this.tilt)); c.lookAt(this.focus.x, this.focus.y + lift, this.focus.z);
+    c.updateMatrixWorld(); // names and signs are placed before the next drawing, and would otherwise use the view of the one before
   }
 
   // How far towards `goal` the view stays open, from 0.16 to 1.

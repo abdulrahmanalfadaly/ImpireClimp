@@ -51,6 +51,12 @@ export function cityThumbs(base) {
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
 
+// The point right above somebody's head, as the camera sees it: from the middle of the head straight up the screen. A fixed point in the air would drift away sideways when the camera turns.
+export function overHead(root, person, camera, out) {
+  const head = person.userData.head; const tall = head.userData.tall ??= Math.max(...head.children.map((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.y; })) - 0.26;
+  out.copy(person.position); out.y += 1.5; out.applyQuaternion(root.quaternion).add(root.position); const e = camera.matrixWorld.elements; const up = tall + 0.14; out.x += e[4] * up; out.y += e[5] * up; out.z += e[6] * up; return out;
+}
+
 // What somebody said lately, over their head. The newest is at the bottom and pushes the older ones up, so nothing is lost when they type fast.
 const BUBBLES = 3; const BUBBLE_TIME = 15;
 export class Bubbles {
@@ -107,7 +113,7 @@ export class Others {
   seat(o) { const c = o.p.aboard === this.me ? this.w.player && { ...this.w.player.root.position, f: this.w.player.face, kind: this.w.player.rideId } : (() => { const q = this.who.get(o.p.aboard); return q && { x: q.x, y: q.y ?? 0, z: q.z, f: q.f, kind: q.p.ride }; })(); const s = c && RIDES[c.kind]?.sits?.[o.p.seat]; if (!s) return; o.root.position.set(c.x + Math.cos(c.f) * s[1] + Math.sin(c.f) * s[2], c.y + s[0], c.z - Math.sin(c.f) * s[1] + Math.cos(c.f) * s[2]); o.root.rotation.y = c.f; o.person.position.set(0, 0, 0); }
   walkPet(o, dt) { const m = o.pet.position; const gx = o.x - Math.sin(o.f) * 1.5 + Math.cos(o.f) * 0.7; const gz = o.z - Math.cos(o.f) * 1.5 - Math.sin(o.f) * 0.7; const dx = gx - m.x; const dz = gz - m.z; const d = Math.hypot(dx, dz); const go = d > 0.4 ? Math.min(20, d * 4) : 0; if (go) { m.x += (dx / d) * Math.min(d, go * dt); m.z += (dz / d) * Math.min(d, go * dt); o.pet.rotation.y = Math.atan2(dx, dz); } m.y = o.y; posePet(o.pet, this.t, go); }
   drawTag(o, show) {
-    const s = show && this.project(this.v.set(o.x, 2.55 + (LIFT[o.p.ride]?.[0] || 0), o.z)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
+    const s = show && this.project(overHead(o.root, o.person, this.w.camera, this.v)); if (!s) { if (o.tag) o.tag.hidden = true; return; }
     if (!o.tag) { o.tag = document.createElement('div'); o.tag.className = 'who'; o.tag.innerHTML = '<div><b></b><small></small></div>'; o.tag.firstChild.prepend(o.talk.el); o.tag.querySelector('b').textContent = o.p.name; this.el.append(o.tag); } const under = `${o.p.role?.[0] || ''}|${o.p.crew?.color || ''}|${o.p.crew?.name || ''}|${o.p.title || ''}|${o.p.wanted || ''}`; if (o.under !== under) { o.under = under; const q = o.tag.querySelector('small'); o.tag.classList.toggle('wanted', !!o.p.wanted); q.textContent = [o.p.wanted && 'Wanted', o.p.role?.[0], o.p.crew?.name, o.p.title].filter(Boolean).join(', '); q.hidden = !q.textContent; q.style.background = o.p.role ? '' : o.p.crew?.color || ''; } o.tag.hidden = false; o.tag.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px)`;
   }
 }
