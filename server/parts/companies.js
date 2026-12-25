@@ -18,7 +18,7 @@ export const around = (c) => ({ weather: c.weather, built: Object.keys(PROJECTS)
 // Puts everything right after shares moved: nobody offers more than they have, and whoever has the most is the boss.
 export function tidy(c, id, quiet = false) {
   const sh = c.shops[id]; for (const k in sh.shares) if (sh.shares[k] <= 0) delete sh.shares[k]; for (const k in sh.sale) { sh.sale[k] = Math.min(sh.sale[k], sharesOf(sh, k)); if (sh.sale[k] <= 0) delete sh.sale[k]; } for (const k in sh.gone) if (!sh.shares[k]) delete sh.gone[k];
-  const was = sh.boss; sh.boss = bossOf(sh.shares, was, (k) => !!c.folkById(k)); if (sh.boss !== was && sh.boss && was && !quiet) { c.news('flag', `${name(c.people[sh.boss])} is the new boss of ${call(c, id)}`, sh.boss); tell(c, sh.boss, 'bossNow', { id }); } seen(c); c.fresh.people = true;
+  const was = sh.boss; sh.boss = bossOf(sh.shares, was, (k) => !!c.folkById(k)); sh.asks = sh.asks.filter((a) => a.by !== sh.boss); /* or a new boss could say yes to their own question */ if (sh.boss !== was && sh.boss && was && !quiet) { c.news('flag', `${name(c.people[sh.boss])} is the new boss of ${call(c, id)}`, sh.boss); tell(c, sh.boss, 'bossNow', { id }); } seen(c); c.fresh.people = true;
 }
 // Money for somebody who may not be here right now. They hear about it when they come back.
 function payOwner(c, k, n) { if (k === CITY) { c.fund = cents(c.fund + n); return; } const r = c.people[k]; if (!r) return; r.put(n); r.changed(); if (c.on.has(k)) c.push(r); else { r.s.away ||= { days: 0, amount: 0, cost: 0 }; r.s.away.sold = cents((r.s.away.sold || 0) + n); } }
@@ -112,20 +112,20 @@ export default {
     c.awayT = 0; for (const id of BIZ_ORDER) { const was = d.shops?.[id]; const sh = c.shops[id] = { ...newShop(id), ...(was?.shares ? was : {}) }; for (const k in sh.shares) if (k !== CITY && !c.people[k]) { sh.shares[CITY] = (sh.shares[CITY] || 0) + sh.shares[k]; delete sh.shares[k]; sh.sale[CITY] = sh.shares[CITY]; } for (const k in sh.pool) if (!c.people[k]) delete sh.pool[k]; if (Object.keys(sh.shares).every((k) => k === CITY)) c.shops[id] = { ...newShop(id), pool: sh.pool }; else tidy(c, id, true); }
   },
   tick(c, dt) { if ((c.awayT -= dt) > 0) return; c.awayT = 60; lookAway(c); const t = c.now(); for (const id of BIZ_ORDER) { const sh = c.shops[id]; const l = sh.asks.filter((a) => t < a.until); if (l.length !== sh.asks.length) { sh.asks = l; seen(c); } } },
-  join(c, r) { r.s.warned = false; r.s.leave = 0; const n = takeDown(c, r); if (n) tell(c, r.id, 'sharesBack', { n }); },
+  join(c, r) { r.s.warned = false; if (r.s.leave < c.now()) r.s.leave = 0; /* a last visit before the trip does not take the note down */ const n = takeDown(c, r); if (n) tell(c, r.id, 'sharesBack', { n }); },
   gone(c, r) { putUp(c, r); for (const id of BIZ_ORDER) { const sh = c.shops[id]; sh.asks = sh.asks.filter((a) => a.by !== r.id); if (sh.shares[r.id]) tidy(c, id); } },
   back(c, r) { takeDown(c, r); for (const id of BIZ_ORDER) if (c.shops[id].shares[r.id]) tidy(c, id); },
   actions: {
     // ---- buying a company ----
     buyCompany(c, r, id) {
       if (!has(BIZ, id)) return no('No such company.'); if (started(c.shops[id])) return no('Somebody was quicker. It has an owner now.'); const why = capped(r); if (why) return no(why); const { cost } = BIZ[id]; const put = c.shops[id].pool[r.id] || 0; if (r.funds() + put + 0.001 < cost) return no('Not enough money yet.');
-      emptyPool(c, id, r.id); r.spend(cost, 'invest'); found(c, id, { [r.id]: 1 }); return {};
+      emptyPool(c, id, r.id); r.spend(cost, 'invest'); found(c, id, { [r.id]: 1 }); return { n: SHARES, mine: true };
     },
     // Together: everybody puts in what they like, and once there is enough the shares are split by what each one paid.
     pool(c, r, id, n) {
       if (!has(BIZ, id)) return no('No such company.'); const sh = c.shops[id]; if (started(sh)) return no('It has an owner now.'); const { cost } = BIZ[id]; n = Math.min(amt(n), cents(cost - poolSum(sh))); const mine = (sh.pool[r.id] || 0) + n; if (n < Math.min(1, cost - poolSum(sh)) || n <= 0) return no('Put in at least $1.');
       if (mine < cost / SHARES) return no(`Put in at least ${fmt(Math.ceil(cost / SHARES))}, so you get a share.`); const why = capped(r); if (why && mine > Math.max(0, ...Object.values(others({ shares: sh.pool }, r.id)))) return no(`${why} You can still put in less than somebody else.`); if (!r.spend(n, 'invest')) return no('Not enough money yet.'); const first = !Object.keys(sh.pool).length; sh.pool[r.id] = cents(mine); r.changed(); seen(c);
-      if (poolSum(sh) + 0.001 >= cost) { found(c, id, sh.pool); return { done: true }; } if (first) c.news('people', `${name(r)} wants to buy the ${BIZ[id].name} together with others. Put some money in too!`, r.id); return {};
+      if (poolSum(sh) + 0.001 >= cost) { found(c, id, sh.pool); const now = c.shops[id]; return { done: true, n: sharesOf(now, r.id), boss: name(c.people[now.boss]), mine: now.boss === r.id }; } if (first) c.news('people', `${name(r)} wants to buy the ${BIZ[id].name} together with others. Put some money in too!`, r.id); return {};
     },
     unpool(c, r, id) { const sh = has(BIZ, id) && c.shops[id]; const n = sh && sh.pool[r.id]; if (!n) return no('You have no money in this.'); delete sh.pool[r.id]; r.put(n); r.changed(); seen(c); return { got: n }; },
     sellCompany(c, r, id) { if (!known(c, id) || sharesOf(c.shops[id], r.id) < SHARES) return no('You need all 100 shares to sell the whole company.'); const got = cityPrice(id, c.shops[id]); const what = call(c, id); closeDown(c, id); r.put(got); r.changed(); c.note({ kind: 'company', from: r.id, what, value: got }); c.news('flag', `${name(r)} sold ${what}. It is for sale again!`, r.id); return { got }; },

@@ -116,7 +116,7 @@ export class City {
   connect(r) {
     // The city stood still while nobody was in it, so first it catches up on the nights that passed.
     if (!this.on.size && !this.rules.pause) { catchUp(this, Math.min(NIGHTS, Math.floor((this.now() - this.empty) / 1000 / DAY_SECONDS))); this.empty = this.now(); }
-    this.on.set(r.id, { pos: { x: -42, z: -5.6, f: 0, v: 0, m: 0 }, moved: false }); r.link(); r.seen = this.now(); const a = r.s.away; const back = a && (a.amount > 0 || a.cost > 0 || a.sold > 0) ? { ...a } : null; r.s.away = null;
+    this.on.set(r.id, { pos: { x: -42, z: -5.6, f: 0, v: 0, m: 0 }, moved: false }); r.link(); r.seen = this.now(); const a = r.s.away; const back = a && (a.amount > 0 || a.cost > 0 || a.sold > 0 || a.out) ? { ...a } : null; r.s.away = null;
     for (const p of PARTS) p.join?.(this, r); this.fresh.people = true; this.dirty = true; return back;
   }
   leave(id) {
