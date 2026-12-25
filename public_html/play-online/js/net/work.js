@@ -1,10 +1,10 @@
-// Work Town as you see it: four open yards, what everybody carries, and a ring around the next thing to do.
+// Work Town as you see it: three open yards, what everybody carries, and a ring around the next thing to do.
 import { Timed } from './clock.js';
 import * as THREE from 'three';
 import { Kit, free, sign } from '../kit.js';
 import { fmt } from '../state.js';
 import { icon, esc, plural } from '../ui.js';
-import { shopFront, companyFront, lamp, planter } from '../town.js';
+import { companyFront, lamp, planter } from '../town.js';
 import { priceText } from '../signs.js';
 import { fuse } from '../loft.js';
 import { TEAMS, started, nameOf } from './rules.js';
@@ -12,8 +12,7 @@ import { BIZ, BREAKS } from '../data.js';
 import { JOBS, YARDS, lotOf, HALF, STATIONS, SHIFT, TEAM, TOYS, TOPS, REACH, TIMES, CROPS, boardAt, goalFor, nextFor, use } from './work-rules.js';
 import { workThing, cropIn } from './work-things.js';
 
-const PI = Math.PI; const at = (job, id) => STATIONS[job].find((s) => s.id === id); const LOOK = { pizza: ['#ffcf8a', '#12a871', '#ffe9c9', '#ffd9a0'], toys: ['#7fb6ff', '#ffc83d', '#dbeaff', '#c5dcff'], fire: ['#ff5d47', '#ffc83d', '#d9dde6', '#cbd1dd'], farm: ['#d6402b', '#ffffff', '#b98a5c', '#b98a5c'] };
-const FIRE_Y = [0.8, 1.7, 0.9, 1.7, 0.8, 1.7, 1.9, 1.7];
+const PI = Math.PI; const at = (job, id) => STATIONS[job].find((s) => s.id === id); const LOOK = { pizza: ['#ffcf8a', '#12a871', '#ffe9c9', '#ffd9a0'], toys: ['#7fb6ff', '#ffc83d', '#dbeaff', '#c5dcff'], farm: ['#d6402b', '#ffffff', '#b98a5c', '#b98a5c'] };
 
 export class Work extends Timed {
   constructor(ctx) {
@@ -29,8 +28,6 @@ export class Work extends Timed {
     for (const job in YARDS) {
       const { x, z } = YARDS[job]; const [wall, aw, floor, floor2] = LOOK[job]; k.box(HALF[0] * 2, 0.06, HALF[1] * 2, floor, x, 0.09, z); if (floor !== floor2) for (let i = 0; i < 10; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) k.box(2, 0.02, 2, floor2, x - 9 + i * 2, 0.145, z - 8 + j * 2);
       const [bx, bz] = boardAt(job); k.box(3, 0.04, 2.2, '#ffc83d', bx, 0.12, bz); for (const s of [-1, 1]) { k.box(0.16, 2.6, 0.16, '#1b2747', bx + 3 + s * 1, 0, bz); } board(JOBS[job].name.toUpperCase(), bx + 3, 2.1, bz + 0.1, 2.7, 0.7, { bg: aw === '#ffffff' ? '#d6402b' : wall, fg: '#1b2747' }); board('START HERE', bx + 3, 1.4, bz + 0.1, 2.2, 0.5); block(bx + 3, bz, 2.4, 0.4); lamp(k, x - 8, z + 9.4); rounds.push([x - 8, z + 9.4, 0.3]);
-      // The fire station always looks the same. The other three belong to somebody, see fronts().
-      if (job === 'fire') { const b = shopFront('FIRE STATION', { w: 18, d: 10, h: 7.6, c: wall, aw, roof: '#ffffff', floors: 2, more: (q) => { q.box(3, 5, 3, '#ff5d47', -6, 7.6, -1.4, { round: 0.08 }); q.box(3.5, 0.5, 3.5, '#ffffff', -6, 12.6, -1.4); } }); b.position.set(x, 0.1, z - 16); g.add(b); }
       block(x, z - 16, 18, 10);
     }
     for (const [x, z] of [[41, -88], [54, -89], [75, -88], [123, -89]]) { k.cyl(0.2, 0.3, 1.9, '#8a5a33', x, 0, z, { seg: 8 }); k.rock(1.5, '#4fb56a', x, 2.7, z, { detail: 1 }); rounds.push([x, z, 0.5]); }
@@ -47,12 +44,8 @@ export class Work extends Timed {
     // farm
     { const J = 'farm'; for (let i = 0; i < 12; i++) { const s = at(J, `bed${i}`); k.box(2.5, 0.2, 2.3, '#8a5a33', s.x, 0.08, s.z, { round: 0.05 }); k.box(2.2, 0.1, 2, '#5b3a29', s.x, 0.22, s.z); } const a = at(J, 'seeds'); k.box(1.6, 0.9, 1.4, '#c98a4e', a.x - 0.9, 0, a.z + 1.4, { round: 0.05 }); { const m = workThing('seed:3'); m.position.set(a.x - 0.9, 0.9, a.z + 1.4); m.scale.setScalar(1.3); g.add(m); } block(a.x - 0.9, a.z + 1.4, 1.6, 1.4);
       const w = at(J, 'well'); k.cyl(0.95, 0.95, 0.85, '#b9c2d0', w.x + 0.9, 0, w.z + 1.7, { seg: 20 }); k.cyl(0.75, 0.75, 0.04, '#38b6ff', w.x + 0.9, 0.84, w.z + 1.7, { seg: 20 }); for (const s of [-1, 1]) k.box(0.12, 1.9, 0.12, '#8a5a33', w.x + 0.9 + s * 0.85, 0.4, w.z + 1.7); k.box(2.4, 0.14, 1.5, '#d6402b', w.x + 0.9, 2.3, w.z + 1.7, { round: 0.04 }); rounds.push([w.x + 0.9, w.z + 1.7, 1]); const q = at(J, 'crate'); k.box(3.2, 0.9, 1.1, '#e0b070', q.x - 2.9, 0, q.z + 1.2, { round: 0.04 }); for (let i = 0; i < 6; i++) cropIn(k, CROPS[i % 3], q.x - 4 + i * 0.45, 0.8, q.z + 1.2, 0.9); board('CRATE', q.x - 2.9, 0.45, q.z + 1.77, 1.8, 0.5, { bg: '#12a871' }); k.box(2.6, 0.05, 1.6, '#12a871', q.x, 0.13, q.z); block(q.x - 2.9, q.z + 1.2, 3.2, 1.1); }
-    // fire yard
-    { const { x, z } = YARDS.fire; const hz = z - 1.3; k.box(6, 2.5, 5.4, '#ffe0a8', x, 0, hz, { round: 0.06 }); k.box(6.5, 0.3, 5.9, '#8b5cf6', x, 2.5, hz, { round: 0.08 }); k.box(3.4, 0.3, 3, '#a78bfa', x, 2.78, hz, { round: 0.08 }); k.box(1.3, 2.2, 0.1, '#7a4a2c', x, 0, hz + 2.72); for (const s of [-1, 1]) { k.window(1.1, 1.1, x + s * 1.9, 0.9, hz + 2.7); } block(x, hz, 6, 5.4); this.towers = [x - 3, 2.9, hz - 2.7, x + 3, hz + 2.7];
-      for (const [id, s] of [['tap0', -1], ['tap1', 1]]) { const q = at('fire', id); const u = q.x + s * 1.1; k.cyl(0.36, 0.44, 0.9, '#ff3b30', u, 0, q.z, { seg: 14 }); k.ball(0.36, '#ff3b30', u, 0.95, q.z); k.cyl(0.14, 0.14, 1.1, '#ffc83d', u, 0.5, q.z - 0.0, { r: [PI / 2, 0, 0], seg: 10 }); rounds.push([u, q.z, 0.5]); } const c = at('fire', 'cat'); k.cyl(0.22, 0.32, 2, '#8a5a33', c.x - 1.1, 0, c.z + 0.6, { seg: 8 }); k.rock(1.3, '#4fb56a', c.x - 1.1, 2.6, c.z + 0.6, { detail: 1 }); rounds.push([c.x - 1.1, c.z + 0.6, 0.5]); const b = at('fire', 'safe'); k.cyl(1.1, 1.1, 0.06, '#ffffff', b.x, 0.13, b.z, { seg: 24 }); k.cyl(0.85, 0.85, 0.07, '#ff7eb6', b.x, 0.14, b.z, { seg: 24 }); }
-    planter(k, 94.9, -53, '#ff5d47'); block(94.9, -53, 2.2, 1.1); g.add(k.build()); fuse(g); this.world.scene.add(g); this.world.solid('work', { blocks, rounds, walls: [...Object.values(YARDS).map(({ x, z }) => [x - 9, 8, z - 21, x + 9, z - 11]), this.towers] });
+    planter(k, 94.9, -53, '#ff5d47'); block(94.9, -53, 2.2, 1.1); g.add(k.build()); fuse(g); this.world.scene.add(g); this.world.solid('work', { blocks, rounds, walls: Object.values(YARDS).map(({ x, z }) => [x - 9, 8, z - 21, x + 9, z - 11]) });
     // what changes while you work
-    const flame = new Kit(); flame.add(new THREE.ConeGeometry(0.5, 1.5, 7), '#ff6a1f', { p: [0, 0.7, 0], g: 'neon' }); flame.add(new THREE.ConeGeometry(0.3, 0.95, 7), '#ffd23f', { p: [0, 0.5, 0.18], g: 'neon' }); this.flames = STATIONS.fire.filter((s) => s.id.startsWith('fire')).map((s, i) => { const m = i ? this.flame.clone() : (this.flame = flame.build()); const { x, z } = YARDS.fire; const cz = z - 1.3; const px = Math.max(x - 3.1, Math.min(x + 3.1, s.x)); const pz = Math.max(cz - 2.8, Math.min(cz + 2.8, s.z)); m.position.set(px, FIRE_Y[i], pz); m.traverse((o) => { o.castShadow = false; }); g.add(m); return m; });
     const seedling = new Kit(); for (const [a, b] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) for (const s of [-1, 1]) seedling.box(0.12, 0.34, 0.06, '#4fc26a', a + s * 0.07, 0, b, { r: [0, 0, -s * 0.5] }); const dry = new Kit(); for (const [a, b] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) dry.ball(0.13, '#e8d29a', a, 0, b, { seg: 6, rows: 5 }); const full = {}; for (const c of CROPS) { const q = new Kit(); for (const [a, b] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) cropIn(q, c, a, 0, b, 1.1); full[c] = q.build(); } const small = seedling.build(); const seeds = dry.build();
     this.beds = STATIONS.farm.filter((s) => s.id.startsWith('bed')).map((s) => { const o = new THREE.Group(); o.position.set(s.x, 0.31, s.z); const parts = { dry: seeds.clone(), small: small.clone(), ...Object.fromEntries(CROPS.map((c) => [c, full[c].clone()])) }; for (const p in parts) { parts[p].visible = false; o.add(parts[p]); } g.add(o); return parts; });
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 32).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' })); this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 4).rotateX(PI), new THREE.MeshBasicMaterial({ color: '#ffc83d', depthTest: false, transparent: true })); this.arrow.renderOrder = 9; this.ring.visible = this.arrow.visible = false; g.add(this.ring, this.arrow);
@@ -76,7 +69,6 @@ export class Work extends Timed {
     const till = at('pizza', 'till'); for (let i = 0; i < 6; i++) { const o = p?.orders[i]; const m = this.show(`order${i}`, o ? `hot:${o.k}` : null, till.x - 2.5 + i, 2.3 + Math.sin(this.t * 2 + i) * 0.06, till.z + 1.6, 0.72); if (m) m.rotation.set(0.9, 0, 0); } for (let i = 0; i < 3; i++) this.show(`shelf${i}`, p?.shelf[i] ? `hot:${p.shelf[i]}` : null, till.x - 1.6 + i * 1.6, 1.18, till.z + 1.6, 0.8);
     for (let i = 0; i < 2; i++) { const s = at('toys', `mach${i}`); const m = on.toys?.mach[i]; const ready = m?.at && (t - m.at) / 1000 >= TIMES.BUILD; const o = this.show(`toy${i}`, m ? `toy:${m.k}` : null, s.x, ready ? 1.35 + Math.abs(Math.sin(this.t * 5)) * 0.2 : 3.1, s.z - (ready ? 0.7 : 1.8), ready ? 1.25 : 0.9); if (o) o.rotation.y = this.t * 1.2; for (let j = 0; j < 3; j++) { const need = m && !m.at ? TOYS[m.k][j] : null; this.show(`need${i}${j}`, need && !m.got.includes(need) ? need : null, s.x - 1.35 + j * 1.35, 0.55, s.z - 0.75, 0.75); } }
     this.beds.forEach((q, i) => { const b = on.farm?.beds[i]; const ripe = b?.s === 2 && (t - b.at) / 1000 >= TIMES.GROW; for (const n in q) q[n].visible = !!b && ((n === 'dry' && b.s === 1) || (n === 'small' && b.s === 2 && !ripe) || (ripe && n === b.k)); if (b?.s === 2 && !ripe) q.small.scale.setScalar(0.5 + Math.min(1, (t - b.at) / 1000 / TIMES.GROW) * 1.1); });
-    this.flames.forEach((m, i) => { const v = on.fire?.fires[i] || 0; m.visible = v > 0; if (v) m.scale.set(0.55 + v * 0.32, (0.5 + v * 0.36) * (1 + Math.sin(this.t * 11 + i * 2) * 0.12), 0.55 + v * 0.32); }); { const s = at('fire', 'cat'); this.show('cat', on.fire?.cat ? 'cat' : null, s.x - 0.4, 0.14, s.z + 0.2, 1.1); }
     // what people carry floats above them
     const seen = new Set(); for (const s of Object.values(on)) for (const id in s.hold) { const q = id === this.me.id ? this.world.player?.root.position : this.hooks.person(id); if (!q) continue; seen.add(id); const o = this.show(`hold${id}`, s.hold[id], q.x, (q.y ?? 0.14) + 2.5 + Math.sin(this.t * 4) * 0.05, q.z, 0.9); if (o) o.rotation.y = this.t * 0.8; } for (const id of this.held.keys()) if (!seen.has(id)) this.show(`hold${id}`, null); this.held = new Map([...seen].map((id) => [id, 1]));
     this.play(dt, t);
@@ -88,8 +80,8 @@ export class Work extends Timed {
     const { x, z } = this.world.player.root.position; const n = nextFor(s, this.me.id, t, x, z); if (n) { this.ring.visible = this.arrow.visible = true; this.ring.position.set(n.x, 0.3, n.z); this.ring.scale.setScalar(1 + Math.sin(this.t * 6) * 0.06); this.arrow.position.set(n.x, 3.5 + Math.sin(this.t * 5) * 0.22, n.z); this.arrow.rotation.y = this.t * 2; }
     this.bar('work', `${icon('job')}<span><b>${n ? n.text : s.job === 'pizza' ? 'Wait for an oven' : 'Wait a moment'}</b><small>${s.good} of ${goalFor(s.job, Math.max(s.most, 1))} ${j.things}${team}</small></span><em class="num">${left}</em>${btn}`, () => this.leave());
     // Stop for a moment at a station and it happens by itself.
-    let on = null; let d = REACH; for (const q of STATIONS[s.job]) { const e = Math.hypot(q.x - x, q.z - z); if (e < d && use(s, this.me.id, q.id, t)) { d = e; on = q; } } if (on?.id !== this.at) { this.at = on?.id; this.stay = 0; } if (!on || this.busy) return; this.stay += dt; if (this.stay < 0.24) return; this.busy = true; this.stay = 0; const water = s.hold[this.me.id] === 'water:1';
-    this.me.act('workUse', on.id).then((r) => { this.busy = false; if (r.err) return; this.snd.play('snap'); if (water && s.job === 'fire') this.world.burst(new THREE.Vector3(on.x, 1.4, on.z), ['#38b6ff', '#ffffff'], 10, { speed: 2, up: 2, life: 0.6, size: 0.18 }); });
+    let on = null; let d = REACH; for (const q of STATIONS[s.job]) { const e = Math.hypot(q.x - x, q.z - z); if (e < d && use(s, this.me.id, q.id, t)) { d = e; on = q; } } if (on?.id !== this.at) { this.at = on?.id; this.stay = 0; } if (!on || this.busy) return; this.stay += dt; if (this.stay < 0.24) return; this.busy = true; this.stay = 0;
+    this.me.act('workUse', on.id).then((r) => { this.busy = false; if (r.err) return; this.snd.play('snap'); });
   }
   tied() { return this.mine() ? 'Finish your shift first.' : null; }
   drop() { this.bar('work', ''); this.busy = false; this.data = { ...this.data, on: {} }; }
