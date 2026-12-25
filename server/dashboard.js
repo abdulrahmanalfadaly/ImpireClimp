@@ -22,6 +22,8 @@ export function atHome(req) {
   return ['localhost', '127.0.0.1', '[::1]', to].includes(hostOf(req)) || hostOf(req).endsWith('.localhost');
 }
 
+// A request that is too big is read to its end without keeping it, so the answer still gets through. One that never stops is cut off.
+const BODY_MAX = 200000;
 export class Dashboard {
   // city() gives the city that is running. The other functions save it, swap it for a copy, and close it.
   constructor({ dir, port, city, save, swap, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, close, link, now, sessions: new Map(), wrong: new Map() }); }
@@ -42,7 +44,7 @@ export class Dashboard {
     const say = (r, status = 200) => { const t = JSON.stringify(r); res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': Buffer.byteLength(t) }); res.end(t); };
     // Only the dashboard's own page may ask. Other websites cannot use somebody's sign-in.
     let from; try { from = new URL(req.headers.origin).host; } catch { /* no origin */ } if (req.method !== 'POST' || from !== req.headers.host || !/^application\/json/.test(req.headers['content-type'] || '')) return say(no('Not allowed.'), 403);
-    let m; try { let size = 0; const parts = []; for await (const p of req) { size += p.length; if (size > 200000) return say(no('Too much.'), 413); parts.push(p); } m = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return say(no('Bad request.'), 400); }
+    let m; try { let size = 0; const parts = []; for await (const p of req) { size += p.length; if (size <= BODY_MAX) parts.push(p); else if (size > BODY_MAX * 25) break; } if (size > BODY_MAX) return say(no('Too much.'), 413); m = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return say(no('Bad request.'), 400); }
     const a = Array.isArray(m?.a) ? m.a : []; const what = String(m?.do);
     try { return say(await this.answer(req, res, what, a)); } catch (e) { console.error(`Dashboard: ${what.slice(0, 30)} failed`, e); return say(no('Something went wrong. Please try again.'), 500); }
   }
