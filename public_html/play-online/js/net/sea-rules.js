@@ -1,6 +1,7 @@
 // The harbor, the open sea and Treasure Island. Used by the server and by the browser.
 import { FISH } from '../content.js';
 import { RIDES } from '../data.js';
+import { ZONE } from './course-rules.js';
 
 export const DOCK = { x: 88, w: 2, z0: 31, z1: 53 }; export const BOATHOUSE = [88, 29.4]; export const ISLE = { x: -52, z: 100, r: 17 }; export const WATER = { x0: -150, x1: 156, z0: 40, z1: 168 };
 export const BERTHS = [[93.5, 48], [82.5, 48], [93.5, 41], [82.5, 41], [88, 58], [98.5, 48]];
@@ -15,12 +16,14 @@ export const atSea = (x, z) => z > 33.8 && !onDock(x, z, 0.6) && !onIsle(x, z) &
 export function float(p, r = 1.6) {
   p.x = Math.max(WATER.x0, Math.min(WATER.x1, p.x)); p.z = Math.max(WATER.z0, Math.min(WATER.z1, p.z)); const dx = p.x - ISLE.x; const dz = p.z - ISLE.z; const d = Math.hypot(dx, dz) || 1; const m = ISLE.r + 0.6 + r; if (d < m) { p.x = ISLE.x + (dx / d) * m; p.z = ISLE.z + (dz / d) * m; }
   for (const [x, w, z] of [[DOCK.x, DOCK.w, DOCK.z1], [0, 2.4, 50.4]]) if (Math.abs(p.x - x) < w + r && p.z < z + r) { if (z + r - p.z < w + r - Math.abs(p.x - x)) p.z = z + r; else p.x = x + Math.sign(p.x - x || 1) * (w + r); }
+  // The jumping courses stand in the water in front of the beach.
+  if (p.x > ZONE.x0 - r && p.x < ZONE.x1 + r && p.z < ZONE.z + r) { const l = [p.x - ZONE.x0 + r, ZONE.x1 + r - p.x, ZONE.z + r - p.z]; const m = Math.min(...l); if (m === l[2]) p.z = ZONE.z + r; else p.x = m === l[0] ? ZONE.x0 - r : ZONE.x1 + r; }
 }
 // Where you can step off: [x, z], or nothing.
 export function shoreFrom(x, z) { if (Math.hypot(x - DOCK.x, z - 46) < 15) return [DOCK.x, Math.max(36, Math.min(DOCK.z1 - 1, z))]; const d = Math.hypot(x - ISLE.x, z - ISLE.z); if (d < ISLE.r + 7) return [ISLE.x + ((x - ISLE.x) / d) * (ISLE.r - 1.6), ISLE.z + ((z - ISLE.z) / d) * (ISLE.r - 1.6)]; return null; }
 
 const rand = (a, b) => a + Math.random() * (b - a);
-export function seaSpot(far = []) { for (let i = 0; i < 60; i++) { const x = rand(-125, 135); const z = rand(54, 135); if (Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r + 9 || Math.hypot(x - DOCK.x, z - 46) < 20 || far.some((q) => Math.hypot(q.x - x, q.z - z) < 24)) continue; return { x: Math.round(x), z: Math.round(z) }; } return { x: 20, z: 84 }; }
+export function seaSpot(far = []) { for (let i = 0; i < 60; i++) { const x = rand(-125, 135); const z = rand(x > ZONE.x0 - 10 && x < ZONE.x1 + 10 ? ZONE.z + 11 : 54, 135); if (Math.hypot(x - ISLE.x, z - ISLE.z) < ISLE.r + 9 || Math.hypot(x - DOCK.x, z - 46) < 20 || far.some((q) => Math.hypot(q.x - x, q.z - z) < 24)) continue; return { x: Math.round(x), z: Math.round(z) }; } return { x: 20, z: 84 }; }
 export function digSpot() { for (let i = 0; i < 80; i++) { const a = rand(0, Math.PI * 2); const d = Math.sqrt(rand(0.04, 0.7)) * ISLE.r; const x = ISLE.x + Math.cos(a) * d; const z = ISLE.z + Math.sin(a) * d; if (ROCKS.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + 1.5)) continue; return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }; } return { x: ISLE.x + 7, z: ISLE.z }; }
 export const warmth = (d) => (d < 1.9 ? 3 : d < 5 ? 2 : d < 10 ? 1 : 0);
 

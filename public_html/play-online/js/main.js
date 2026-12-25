@@ -249,7 +249,7 @@ async function boot() {
     dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
   });
   const lift = (e) => {
-    const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 /* the right button only turns the camera */ || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
+    const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 /* the right button only turns the camera */ || dragged > 9 || !playing || ui.open || fix.active || (scene && (!scene.inWorld || scene.noTap))) return;
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera); if (scene?.tap) { scene.tap(ray); return; }
     let id = null; let bd = 1e9; for (const k in world.lots) { const h = ray.intersectObject(world.lots[k].obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; id = k; } }
     if (!scene) { const h = others.hit(ray); if (h && h.d < bd) { ui.meet(h.id); return; } const a = areas.hit(ray); if (a && a.d < bd) { bd = a.d; id = null; if (a.at) { if (near?.id === a.id && !near.hold) { use(near); return; } going = a.id; world.walkTo(...a.at); return; } } for (const s of avenue.slots) { const q = s.group && ray.intersectObject(s.group, true)[0]; if (q && q.distance < bd) { ui.stand(s.id); return; } } }

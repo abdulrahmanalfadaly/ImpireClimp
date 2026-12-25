@@ -142,7 +142,7 @@ export class World {
       k.cyl(0.09, 0.14, 4.2, '#2b3558', x, 0, z, { seg: 8 }); k.box(0.5, 0.6, 0.5, '#2b3558', x, 4.2, z, { round: 0.1 }); k.ball(0.27, '#fff0c2', x, 4.45, z, { g: 'neon', seg: 10, rows: 8 }); this.lamps.push([x, z]); this.rounds.push([x, z, 0.3]);
     }
     for (const [x, z] of [[-6, 24.5], [6, 24.5], [-32, 10.2], [32, 10.2], [50, 10.2]]) { k.box(2.4, 0.14, 0.7, '#c98a4e', x, 0.5, z, { round: 0.05 }); k.box(2.4, 0.6, 0.12, '#c98a4e', x, 0.75, z + 0.35, { r: [0.15, 0, 0] }); for (const s of [-0.9, 0.9]) k.box(0.14, 0.5, 0.6, '#2b3558', x + s, 0, z); }
-    for (const [x, c] of [[-20, '#ff5d47'], [-12, '#2e9bff'], [10, '#ffc02e'], [49, '#22c58b']]) { k.cyl(0.06, 0.06, 2.4, '#ffffff', x, 0, 32); for (let i = 0; i < 8; i++) k.add(new THREE.ConeGeometry(1.9, 0.7, 1, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? '#ffffff' : c, { p: [x, 2.6, 32] }); k.box(0.9, 0.08, 2, c, x + 1.6, 0.05, 32); }
+    for (const [x, c] of [[-29, '#ff5d47'], [-12, '#2e9bff'], [9, '#ffc02e'], [48, '#22c58b']]) { k.cyl(0.06, 0.06, 2.4, '#ffffff', x, 0, 32); for (let i = 0; i < 8; i++) k.add(new THREE.ConeGeometry(1.9, 0.7, 1, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? '#ffffff' : c, { p: [x, 2.6, 32] }); k.box(0.9, 0.08, 2, c, x + 1.6, 0.05, 32); }
     // the skyline far behind the city, where nobody can walk
     let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const far = ['#8fa8d6', '#7f98c9', '#9db3dc'];
@@ -173,7 +173,7 @@ export class World {
     this.scene.add(this.seaMesh);
     const b = new Kit(); b.box(1.5, 0.5, 4, '#ffffff', 0, 0, 0, { round: 0.2 }); b.box(0.12, 5, 0.12, '#8a5a33', 0, 0.4, 0); b.add(new THREE.ConeGeometry(1.7, 4, 3), '#ff5d47', { p: [0, 3, 0.7], s: [0.1, 1, 1] });
     this.boat = b.build({ shadow: false });
-    this.boat.position.set(-60, -0.6, 66);
+    this.boat.position.set(-60, -0.6, 73);
     this.boat.rotation.y = PI / 2;
     this.scene.add(this.boat);
   }

@@ -17,6 +17,8 @@ import { flyOther, makeGlider } from './glider.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
+import { KINDS as PIECES } from './course-rules.js';
+import { pieceModel } from './course-things.js';
 
 const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FAR = 80; // beyond this nobody is drawn
@@ -56,7 +58,7 @@ export const makePal = (kind, stage) => growPal(makePet(kind), stage);
 // The game's stored pictures, plus the ones only this city has. Those are drawn the first time they are needed.
 export function cityThumbs(base) {
   // Pictures that are seen together are drawn together, because starting a drawing takes the most time.
-  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], [['glider', makeGlider, -0.6, 0.42, 0.95]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
+  const own = {}; const sets = [[['place-market', buildMarket, -0.45, 0.32, 0.9]], [['glider', makeGlider, -0.6, 0.42, 0.95]], Object.keys(KINDS).map((id) => [`hide-${id}`, () => makeHide(id), -0.5, 0.4, 0.95]), Object.keys(PIECES).map((id) => [`course-${id}`, () => pieceModel(id), -0.55, 0.5, 0.92]), ...Object.keys(FINISH).map((x) => Object.keys(ITEMS).map((id) => [`item-${id}-${x}`, () => makeThing({ type: id, finish: x }), id === 'skateboard' ? -0.9 : -0.55, 0.5, 0.8]))];
   const where = new Map(sets.flatMap((l) => l.map((r) => [r[0], l])));
   return new Proxy(base, { get(o, key) { const l = where.get(key); if (!l) return o[key]; if (!own[key]) Object.assign(own, renderThumbs(l)); return own[key]; } });
 }
