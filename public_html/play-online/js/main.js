@@ -26,6 +26,8 @@ const $ = (s) => document.querySelector(s);
 const touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// The browser's own right-click menu gets in the way, and a key let go while it is open is never noticed. Text boxes keep it, for pasting.
+addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault(); });
 
 // The link for everybody also works on the computer that runs the city. Characters made there are remembered at its own address, so the game goes to that one.
 async function ownAddress() {
@@ -195,7 +197,8 @@ async function boot() {
     if (e.target.tagName === 'INPUT') return; sound.wake();
     if (scene && !ui.open) { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); scene.key?.(e, true); return; }
     if (e.code === 'KeyM' && playing && !ui.open && !fix.active) { ui.pin = null; ui.phone('map'); return; }
-    if ((e.code === 'KeyT') && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
+    // The slash key by its place as well, because on an Arabic keyboard it types a letter.
+    if ((e.code === 'KeyT' || e.code === 'Slash' || e.key === '/') && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
     if (e.code === 'Escape') { if (ui.open && ui.closable) ui.close(); else if (!ui.open && playing && !fix.active) ui.phone(); return; }
     if (ui.open || fix.active || !playing) return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code);
@@ -215,7 +218,7 @@ async function boot() {
     dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
   });
   const lift = (e) => {
-    const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
+    const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 /* the right button only turns the camera */ || dragged > 9 || !playing || ui.open || fix.active || (scene && !scene.inWorld)) return;
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), world.camera);
     let id = null; let bd = 1e9; for (const k in world.lots) { const h = ray.intersectObject(world.lots[k].obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; id = k; } }
     if (!scene) { const h = others.hit(ray); if (h && h.d < bd) { ui.meet(h.id); return; } const a = areas.hit(ray); if (a && a.d < bd) { bd = a.d; id = null; if (a.at) { if (near?.id === a.id && !near.hold) { use(near); return; } going = a.id; world.walkTo(...a.at); return; } } for (const s of avenue.slots) { const q = s.group && ray.intersectObject(s.group, true)[0]; if (q && q.distance < bd) { ui.stand(s.id); return; } } }
