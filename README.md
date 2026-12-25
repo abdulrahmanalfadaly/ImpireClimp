@@ -30,7 +30,9 @@ A small window with buttons to open, restart and close the city, open the game o
 
 The city runs in the background, not in that window. Closing the window closes nothing, and double-clicking the start file brings it back. Only **Close the city** closes the city, and it asks first. After a crash the city opens again by itself, which can be switched off there.
 
-`node server/window.js` opens the same window. Only this computer can reach it, at `http://127.0.0.1:8099`. Its settings are in `server/data/window.json`.
+`node server/window.js` opens the same window. `node server/terminal.js` shows the same thing in a real terminal: type `/` for the commands, or click the buttons. Closing the terminal closes nothing either. A button in each goes to the other.
+
+Only this computer can reach the window, at `http://127.0.0.1:8099`. Its settings are in `server/data/window.json`.
 
 ### Updating while people are playing
 
@@ -70,6 +72,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `server/fresh.js`: tells open pages when the game's files changed, so they load the new version by themselves
 - `server/start.js`: starts the server, and starts it again for an update
 - `server/window.js` and `server/window/`: the server window and its page
+- `server/terminal.js` and `server/terminal/`: the same in a real terminal
 - `server/city.js`: the city itself. The server decides everything, so nobody can cheat from their browser.
 - `server/control.js`: every control of the dashboard, and who may use it
 - `server/dashboard.js`: signing in to the dashboard

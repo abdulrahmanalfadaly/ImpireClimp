@@ -1,5 +1,6 @@
 // The server window: a small window with buttons that opens, restarts and closes the city.
-//   node server/window.js        starts it in the background, or shows the one that is already there
+//   node server/window.js            starts it in the background, or shows the one that is already there
+//   node server/window.js --hidden   only starts it in the background, for terminal.js
 // It is a page in a browser window without tabs. The city does not run in that window, so closing it closes nothing.
 // Only this computer can reach the page, and only the page itself knows the key its buttons need.
 import http from 'node:http';
@@ -15,7 +16,7 @@ const win = process.platform === 'win32'; const wait = (ms) => new Promise((ok) 
 const ask = (port, where) => fetch(`http://127.0.0.1:${port}/${where}`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null);
 
 // ---- showing things on the screen ----
-const start = (exe, args) => new Promise((ok) => { const p = spawn(exe, args, { detached: true, stdio: 'ignore' }); p.on('error', () => ok(false)); p.on('spawn', () => { p.unref(); ok(true); }); });
+const start = (exe, args, more) => new Promise((ok) => { const p = spawn(exe, args, { detached: true, stdio: 'ignore', ...more }); p.on('error', () => ok(false)); p.on('spawn', () => { p.unref(); ok(true); }); });
 const openLink = (url) => (process.env.WINDOW_QUIET ? true : win ? start('rundll32', ['url.dll,FileProtocolHandler', url]) : start(process.platform === 'darwin' ? 'open' : 'xdg-open', [url]));
 async function show() {
   if (process.env.WINDOW_QUIET) return; const url = `http://${HOST}/`; const { ProgramFiles: a, 'ProgramFiles(x86)': b, LOCALAPPDATA: c } = process.env;
@@ -31,7 +32,7 @@ if (!process.argv.includes('--stay')) {
     let up = false; for (let i = 0; i < 60 && !up && !ended; i++) { await wait(200); up = (await ask(PORT, 'hello'))?.window === 'empire-climb'; }
     if (!up) { console.error(`The server window could not start.\n\n${fs.readFileSync(log, 'utf8')}`); process.exit(1); }
   }
-  await show(); process.exit(0);
+  if (!process.argv.includes('--hidden')) await show(); process.exit(0);
 }
 
 // ---- what is going on ----
@@ -101,15 +102,17 @@ const BUTTONS = {
   restartOff: () => { if (!city?.plan) return no('There is no restart to call off.'); note('The restart is called off.', 'did'); return line({ t: 'restartOff' }); },
   play: async () => (city ? await openLink(city.link) || no('The browser did not open.') : no('Open the city first.')),
   board: async () => (city ? await openLink(city.board) || no('The browser did not open.') : no('Open the city first.')),
+  // A real terminal on the screen. `start` gives it a window of its own, although this program has none.
+  terminal: async () => (!win ? no('Run this in a terminal: node server/terminal.js') : process.env.WINDOW_QUIET || await start('cmd.exe', ['/d', '/s', '/c', `"start "Empire Climb" "${process.execPath}" "${path.join(here, 'terminal.js')}""`], { windowsVerbatimArguments: true }) ? null : no('The terminal did not open.')),
   look: async () => { await look(); return news.failed ? no('GitHub could not be reached. Check your internet and try again.') : null; },
   set: (k, on) => { if (!Object.hasOwn(SETTINGS, k) || typeof on !== 'boolean') return no('There is no such setting.'); set[k] = on; fs.writeFileSync(`${FILE}.new`, JSON.stringify(set)); fs.renameSync(`${FILE}.new`, FILE); return null; },
   password: () => new Promise((ok) => { execFile(process.execPath, [path.join(here, 'reset-password.js')], { windowsHide: true }, (e) => { if (e) note(e.message, 'bad'); else note('The old dashboard password does not work any more.', 'did'); ok(e ? no('That did not work. Look at what happened below.') : null); }); }),
 };
-const view = (from) => ({ pid: process.pid, phase, for: Date.now() - since, problem, city, set, news: { list: news.list, busy: news.busy, failed: news.failed, ago: news.at ? Date.now() - news.at : null }, lines: lines.filter((l) => l.n > from), last: count });
+const view = (from) => ({ pid: process.pid, tty: Date.now() - tty < 3000, phase, for: Date.now() - since, problem, city, set, news: { list: news.list, busy: news.busy, failed: news.failed, ago: news.at ? Date.now() - news.at : null }, lines: lines.filter((l) => l.n > from), last: count });
 
 // ---- the page ----
-const PAGES = { '/': ['window/index.html', 'text/html; charset=utf-8'], '/look.css': ['window/look.css', 'text/css; charset=utf-8'], '/page.js': ['window/page.js', 'text/javascript; charset=utf-8'], '/qr.js': ['window/qr.js', 'text/javascript; charset=utf-8'], '/city.ico': ['city.ico', 'image/x-icon'] };
-const first = stamp(); const KEY = randomBytes(24).toString('hex'); let seen = 0; let shown = null;
+const PAGES = { '/': ['window/index.html', 'text/html; charset=utf-8'], '/look.css': ['window/look.css', 'text/css; charset=utf-8'], '/page.js': ['window/page.js', 'text/javascript; charset=utf-8'], '/qr.js': ['window/qr.js', 'text/javascript; charset=utf-8'], '/art.js': ['window/art.js', 'text/javascript; charset=utf-8'], '/city.ico': ['city.ico', 'image/x-icon'] };
+const first = stamp(); const KEY = randomBytes(24).toString('hex'); let seen = 0; let shown = null; let tty = 0; // when a terminal last asked
 // Read once, so the page always fits this program, also when an update changes the files.
 const files = new Map(Object.entries(PAGES).map(([u, [f, type]]) => { const body = fs.readFileSync(path.resolve(here, f)); return [u, { type, body: u === '/' ? body.toString('utf8').replace('{{KEY}}', KEY) : body }]; }));
 const HEAD = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
@@ -120,7 +123,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET') { if (req.url === '/hello') return say({ window: 'empire-climb' }); const f = files.get(req.url); if (!f) return say(no('Not found.'), 404); res.writeHead(200, { ...HEAD, 'Content-Type': f.type }); return res.end(f.body); }
   const key = Buffer.from(String(req.headers['x-key'] || '')); if (req.method !== 'POST' || req.url !== '/do' || (req.headers.origin && req.headers.origin !== `http://${HOST}`) || key.length !== KEY.length || !timingSafeEqual(key, Buffer.from(KEY))) return say(no('Not allowed.'), 403);
   try {
-    let text = ''; for await (const p of req.setEncoding('utf8')) { text += p; if (text.length > 5000) return say(no('Too much.'), 413); } const m = JSON.parse(text); seen = 0; if (typeof m.id === 'string' && m.hi) shown = m.id;
+    let text = ''; for await (const p of req.setEncoding('utf8')) { text += p; if (text.length > 5000) return say(no('Too much.'), 413); } const m = JSON.parse(text); seen = 0; if (m.tty) tty = Date.now(); if (typeof m.id === 'string' && m.hi) shown = m.id;
     const r = m.do ? Object.hasOwn(BUTTONS, m.do) ? await BUTTONS[m.do](...(Array.isArray(m.a) ? m.a : [])) : no('There is no such button.') : null; return say({ ...view(Number(m.from) || 0), err: r?.err, old: shown !== m.id });
   } catch (e) { note(e.stack, 'bad'); return say(no('Something went wrong. Please try again.'), 500); }
 });

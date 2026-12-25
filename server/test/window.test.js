@@ -46,6 +46,9 @@ test('the server window', async (t) => {
   // restart.js keeps working next to the window.
   r = await run('restart.js', '0'); assert.equal(r.code, 0, r.said); await phase('open');
 
+  // The window can tell when a terminal is there.
+  assert.equal((await press()).tty, false); await fetch(`${at}/do`, { method: 'POST', headers: { 'X-Key': key }, body: '{"tty":true}' }); assert.equal((await press()).tty, true);
+
   // Settings are remembered. Closing saves, tells the players, and stays closed.
   assert.ok((await press('set', 'nothing', true)).err); assert.ok((await press('set', 'auto', 'yes')).err); await press('set', 'auto', false); assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'window.json'), 'utf8')).auto, false);
   const b = await player({ key: a.hello.key }); await press('close'); await phase('closed'); assert.equal(b.closed, 'closed'); assert.equal(await lives(), null); assert.equal((await press()).problem, null);
