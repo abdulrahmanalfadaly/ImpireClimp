@@ -1,7 +1,7 @@
 // The 3D city: streets, light, weather, people, cars, and the lots the player can own.
 import * as THREE from 'three';
 import { Kit, mats, free } from './kit.js';
-import { makePerson, posePerson, makePlace, makeTower, car, LOOKS, SIZE, SHIRTS } from './models.js';
+import { makeWalker, posePerson, makePlace, makeTower, car, LOOKS, SIZE, SHIRTS } from './models.js';
 import { makePlayer, putOn } from './people.js';
 import { makeRide } from './rides.js';
 import { BIZ_ORDER, RIDES } from './data.js';
@@ -217,7 +217,7 @@ export class World {
     this.people = [];
     for (let i = 0; i < n; i++) {
       const look = i < 8 ? LOOKS[i] : { ...LOOKS[(i * 3) % 8], shirt: SHIRTS[i % 6], skin: (i * 2) % 5 };
-      const m = makePerson(look); m.scale.setScalar(0.94 + (i % 4) * 0.05);
+      const m = makeWalker(look); m.scale.setScalar(0.94 + (i % 4) * 0.05);
       const p = { m, path: [], wait: Math.random() * 3, t: Math.random() * 9, v: 2 + Math.random() * 0.8, shop: null };
       m.position.set(-50 + Math.random() * 110, 0.14, Math.random() < 0.5 ? -8 : 7);
       this.scene.add(m); this.people.push(p);

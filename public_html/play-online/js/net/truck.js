@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { free } from '../kit.js';
 import { fmt } from '../state.js';
 import { esc, plural } from '../ui.js';
-import { makePerson, posePerson, LOOKS } from '../models.js';
+import { makeWalker, freeWalker, posePerson, LOOKS } from '../models.js';
 import { putOn } from '../people.js';
 import { makeTruck, showTruck } from '../foodtruck.js';
 import { renderThumbs } from '../fix.js';
@@ -23,7 +23,7 @@ const windowOf = (t) => placeAt(t, [WINDOW[0] + 1.6, WINDOW[1]]);
 class Work extends Counter {
   constructor(area) { super({ el: document.querySelector('#job'), snd: area.snd, thumbs: area.thumbs }, 'truck'); this.a = area; this.w = area.world; this.kind = 'rush job-truck'; this.inWorld = true; this.chat = true; this.scene = this.w.scene; this.camera = this.w.camera; }
   start(t) {
-    const w = this.w; const p = w.player; this.food = t.food; this.cup = []; this.slots = Array(COUNTER + FRIENDS).fill(null); this.shown = []; const tray = this.tray(t.food);
+    const w = this.w; const p = w.player; this.food = t.food; this.cup = []; this.slots = Array(COUNTER + FRIENDS).fill(null); this.shown = []; this.sizes = []; const tray = this.tray(t.food);
     this.begin(() => {}, `<div class="orders">${this.slots.map((_, i) => `<button class="order" data-j="serve" data-v="${i}" hidden></button>`).join('')}</div>${tray}`); this.ready = 0; this.hello = 7;
     const quit = this.q('[data-j=quit]'); quit.textContent = 'Close the truck'; const b = document.createElement('div'); b.className = 'btns'; quit.replaceWith(b); b.append(quit); b.insertAdjacentHTML('beforeend', '<button class="btn small gold num" data-j="price"></button>');
     this.old = [w.dist, w.pitch, w.yaw]; w.dist = 11; w.pitch = 0.5; w.yaw = Math.atan2(-Math.cos(t.f), Math.sin(t.f)) + 0.12; w.standing = true; w.boostT = 0; p.path = []; p.target = null; p.v.set(0, 0, 0); p.face = t.f; if (w.pet) w.pet.m.visible = false; this.bits ||= new Bits(this.scene, 80); this.drawCup(); this.say('Open for business!', 'Tap what they want, then tap the customer. Drag to look around.');
@@ -45,15 +45,15 @@ class Work extends Counter {
   // Who is at the counter now, each at the same place in the row.
   line(t) {
     const old = this.slots; const friends = t.line.filter((q) => q.who); this.slots = old.map((_, i) => (i < COUNTER ? t.line.find((q) => q.spot === i && q.want) : friends[i - COUNTER]) || null);
-    this.slots.forEach((s, i) => { const b = this.el.querySelectorAll('.order')[i]; const id = s ? s.id : null; if (this.shown[i] === id) return; this.shown[i] = id; b.hidden = true; if (!s) return; b.classList.toggle('friend', !!s.who); b.innerHTML = `${s.who ? `<em>${esc(s.name)}</em>` : ''}<span class="wants">${s.want.map((g) => `<img src="${this.thumbs[`ing-${g}`]}" alt="${INGREDIENTS[g][0]}">`).join('')}</span><i class="pat"><u></u></i><kbd>${KEYS[i]}</kbd>`; this.snd.play('message'); }); this.mark();
+    this.slots.forEach((s, i) => { const b = this.el.querySelectorAll('.order')[i]; const id = s ? s.id : null; if (this.shown[i] === id) return; this.shown[i] = id; b.hidden = true; if (!s) return; b.classList.toggle('friend', !!s.who); b.innerHTML = `${s.who ? `<em>${esc(s.name)}</em>` : ''}<span class="wants">${s.want.map((g) => `<img src="${this.thumbs[`ing-${g}`]}" alt="${INGREDIENTS[g][0]}">`).join('')}</span><i class="pat"><u></u></i><kbd>${KEYS[i]}</kbd>`; b.hidden = false; this.sizes[i] = [b.offsetWidth, b.offsetHeight]; b.hidden = true; this.snd.play('message'); }); this.mark();
   }
   update(dt) {
     const { w, a } = this; const p = w.player; const t = a.mine(); this.t += dt; p.path = []; p.target = null; if (w.pet) w.pet.m.visible = false; w.update(dt, { x: 0, y: 0 }, true, null); if (!t) return; if (p.person.userData.on !== 'kitchen') putOn(p.person, 'kitchen');
     // From behind the cook you look into the truck, and from the street you see it as everybody else does.
     const c = this.camera.position; const q = p.root.position; const side = (c.x - q.x) * Math.cos(p.face) - (c.z - q.z) * Math.sin(p.face); if (p.ride) showTruck(p.ride, { open: true, cut: side < 2.2 });
-    const row = []; this.slots.forEach((s, i) => { if (!s) return; const b = this.el.querySelectorAll('.order')[i]; const at = a.where(s); const here = at && (s.who || at.there); const v = here && V(at.x, at.y + (s.who ? 2.5 : 2.2), at.z).project(this.camera); const on = !!here && v.z < 1; if (b.hidden === on) b.hidden = !on; if (!on) return; const half = b.offsetWidth / 2 + 6; const x = Math.max(half, Math.min(innerWidth - half, (v.x * 0.5 + 0.5) * innerWidth)); const y = Math.max(b.offsetHeight + 84, (-v.y * 0.5 + 0.5) * innerHeight); row.push({ b, x, y, half }); const f = Math.max(0, Math.min(1, (s.end - a.t) / s.max)); const u = b.querySelector('u'); u.style.width = `${f * 100}%`; u.style.background = f > 0.5 ? '#22c58b' : f > 0.25 ? GOLD : '#ff5d47'; });
+    const row = []; this.slots.forEach((s, i) => { if (!s) return; const b = this.el.querySelectorAll('.order')[i]; const at = a.where(s); const here = at && (s.who || at.there); const v = here && V(at.x, at.y + (s.who ? 2.5 : 2.2), at.z).project(this.camera); const on = !!here && v.z < 1; if (b.hidden === on) b.hidden = !on; if (!on) return; const [wide, tall] = this.sizes[i]; const half = wide / 2 + 6; const x = Math.max(half, Math.min(innerWidth - half, (v.x * 0.5 + 0.5) * innerWidth)); const y = Math.max(tall + 84, (-v.y * 0.5 + 0.5) * innerHeight); row.push({ b, x, y, half, tall }); const f = Math.max(0, Math.min(1, (s.end - a.t) / s.max)); const u = b.querySelector('u'); u.style.transform = `scaleX(${f.toFixed(3)})`; u.style.background = f > 0.5 ? '#22c58b' : f > 0.25 ? GOLD : '#ff5d47'; });
     // Two people close together: their bubbles move apart, or one goes above the other when there is no room.
-    row.sort((p1, p2) => p1.x - p2.x); row.forEach((o, i) => { const l = row[i - 1]; if (l && Math.abs(l.y - o.y) < o.b.offsetHeight) { const over = l.x + l.half + o.half - o.x; if (over > 0) { if (o.x + over + o.half <= innerWidth) o.x += over; else o.y = l.y - l.b.offsetHeight - 14; } } o.b.style.transform = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) translate(-50%,-100%)`; });
+    row.sort((p1, p2) => p1.x - p2.x); row.forEach((o, i) => { const l = row[i - 1]; if (l && Math.abs(l.y - o.y) < o.tall) { const over = l.x + l.half + o.half - o.x; if (over > 0) { if (o.x + over + o.half <= innerWidth) o.x += over; else o.y = l.y - l.tall - 14; } } o.b.style.transform = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) translate(-50%,-100%)`; });
     this.bump = Math.max(0, (this.bump || 0) - dt * 5); if (this.cupObj) this.cupObj.scale.set(0.42 * (1 + this.bump * 0.12), 0.42 * (1 - this.bump * 0.14), 0.42 * (1 + this.bump * 0.12)); this.bits.update(dt); if (this.hello > 0) { this.hello -= dt; if (this.hello <= 0) this.say(''); }
     this.stats(['Served', t.sum.served], ['Streak', t.streak], ['Earned', fmt(t.sum.sales + t.sum.tips)], [placeOf(t.x, t.z).name.replace(/^(the|a) /, '').replace(/^./, (c1) => c1.toUpperCase()), busyWord(t.crowd), t.crowd >= 1.5 ? 'good' : '']); const txt = `Price ${fmt(t.price)}`; const b = this.q('[data-j=price]'); if (b.textContent !== txt) b.textContent = txt;
   }
@@ -82,7 +82,7 @@ export class Truck extends Timed {
     const t = this.mine(); if (!t) this.stop(); else if (this.work) this.work.line(t); else if (!this.world.player) return; else { if (this.ui.open && this.ui.closable) this.ui.close(); if (this.hooks.canMeet()) { this.hooks.enter(this.work = this.kept ||= new Work(this)); this.work.start(t); this.work.line(t); this.snd.play('win'); } else this.me.act('truckClose'); } this.ui.refresh();
   }
   stop() { const w = this.work; if (!w) return; this.work = null; this.hooks.leave(); w.stop(); }
-  drop() { this.stop(); this.data = { ...this.data, on: [] }; for (const f of this.folk.values()) if (f.m) free(f.m); this.folk.clear(); this.treat = 0; }
+  drop() { this.stop(); this.data = { ...this.data, on: [] }; for (const f of this.folk.values()) if (f.m) freeWalker(f.m); this.folk.clear(); this.treat = 0; }
   shut() { if (this.closing) return; this.closing = true; this.snd.play('tap'); this.me.act('truckClose').then((r) => { this.closing = false; if (r.err) this.ui.no(r.err); }); }
   // Where a customer stands now. Real people stand where they stand.
   where(q) { if (q.who) { const p = this.hooks.person(q.who); return p ? { x: p.x, y: p.y, z: p.z } : null; } const f = this.folk.get(`${q.truck}/${q.id}`); return f?.m ? { x: f.x, y: f.m.position.y, z: f.z, there: f.there } : null; }
@@ -92,8 +92,8 @@ export class Truck extends Timed {
     const c = this.world.focus; let built = 0;
     for (const [key, f] of this.folk) {
       if (f.x === undefined) { const [x, z] = placeAt(f.t, [8, SPOTS[f.q.spot][1] + (f.q.spot % 2 ? 4 : -4)]); f.x = x; f.z = z; } const dx = f.to[0] - f.x; const dz = f.to[1] - f.z; const d = Math.hypot(dx, dz); const wait = f.off > 1.9 && f.bye === 'happy'; const go = d > 0.05 && !wait; const step = Math.min(d, 4.6 * dt); if (go) { f.x += (dx / d) * step; f.z += (dz / d) * step; } f.there = !f.bye && d < 0.6;
-      if (f.off) { f.off -= dt; if (f.off < 0.4) f.size -= dt * 3; if (f.off <= 0) { if (f.m) free(f.m); this.folk.delete(key); continue; } } else f.size = Math.min(1, f.size + dt * 4);
-      const far = Math.hypot(f.x - c.x, f.z - c.z) > FAR; if (far) { if (f.m) f.m.visible = false; continue; } if (!f.m) { if (built++) continue; f.m = makePerson(LOOKS[f.look % LOOKS.length]); this.world.scene.add(f.m); }
+      if (f.off) { f.off -= dt; if (f.off < 0.4) f.size -= dt * 3; if (f.off <= 0) { if (f.m) freeWalker(f.m); this.folk.delete(key); continue; } } else f.size = Math.min(1, f.size + dt * 4);
+      const far = Math.hypot(f.x - c.x, f.z - c.z) > FAR; if (far) { if (f.m) f.m.visible = false; continue; } if (!f.m) { if (built++) continue; f.m = makeWalker(LOOKS[f.look % LOOKS.length]); this.world.scene.add(f.m); }
       const [tx, tz] = placeAt(f.t, [0, SPOTS[f.q.spot][1]]); const want = go ? Math.atan2(dx, dz) : Math.atan2(tx - f.x, tz - f.z); let a = want - (f.face ?? want); while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; f.face = (f.face ?? want) + a * Math.min(1, dt * 10); f.no = Math.max(0, (f.no || 0) - dt);
       f.m.visible = true; f.m.position.set(f.x, this.world.groundY(f.x, f.z) + (wait ? Math.abs(Math.sin(this.t * 11)) * 0.28 : 0), f.z); f.m.rotation.y = f.face + (f.no ? Math.sin(f.no * 40) * 0.3 : 0); f.m.scale.setScalar(Math.max(0.01, f.size)); posePerson(f.m, this.t + f.look, go ? 4.6 : 0);
     }

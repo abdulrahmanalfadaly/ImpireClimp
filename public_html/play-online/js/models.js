@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, sign, mats } from './kit.js';
+import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
 
 const PI = Math.PI;
 const GOLD = '#ffc83d';
@@ -20,13 +21,11 @@ export const LOOKS = [
   { skin: 1, shirt: '#1f7a8c', hair: 'curly', hairColor: '#7a4a24' },
 ];
 
-export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#34416b', shoes = '#ffffff' } = {}) {
-  const sk = SKINS[skin] || skin;
-  const root = new THREE.Group();
-  const body = new Kit();
+// What a person is made of, each part around the point where it turns.
+function drawPerson(K, { skin = 1, shirt = '#ff5d47', hair = 'short', hairColor = '#3a2417', pants = '#34416b', shoes = '#ffffff' } = {}) {
+  const sk = SKINS[skin] || skin; const body = new K(); const head = new K();
   body.box(0.56, 0.62, 0.36, shirt, 0, 0.5, 0, { round: 0.15, seg: 3 });
   body.box(0.5, 0.16, 0.34, pants, 0, 0.43, 0, { round: 0.07 });
-  const head = new Kit();
   head.box(0.74, 0.68, 0.66, sk, 0, 0, 0, { round: 0.27, seg: 4 });
   for (const s of [-1, 1]) {
     head.ball(0.062, '#1c1a24', s * 0.165, 0.33, 0.325, { s: [0.85, 1.25, 0.5] });
@@ -46,22 +45,31 @@ export function makePerson({ skin = 1, shirt = '#ff5d47', hair = 'short', hairCo
     if (hair === 'curly') for (let i = 0; i < 13; i++) { const a = (i / 13) * PI * 2; head.ball(0.19, hairColor, Math.cos(a) * 0.32, 0.62 - (i % 2) * 0.1, Math.sin(a) * 0.28 - 0.06, { seg: 8, rows: 6 }); }
     if (hair === 'cap') { head.box(0.84, 0.3, 0.76, hairColor, 0, 0.48, 0, { round: 0.14 }); head.box(0.56, 0.07, 0.4, hairColor, 0, 0.48, 0.45, { round: 0.03 }); }
   }
-  const limb = (color, len, w, tip, tipD) => {
-    const k = new Kit();
-    k.box(w, len, w, color, 0, -len, 0, { round: w * 0.4 });
-    k.box(w * 1.08, 0.13, tipD, tip, 0, -len - 0.04, (tipD - w) / 2, { round: 0.05 });
-    return k.build();
-  };
-  const b = body.build(); const h = head.build();
-  h.position.y = 1.12;
-  const parts = { body: b, head: h, legL: limb(pants, 0.46, 0.2, shoes, 0.32), legR: limb(pants, 0.46, 0.2, shoes, 0.32), armL: limb(shirt, 0.42, 0.16, sk, 0.16), armR: limb(shirt, 0.42, 0.16, sk, 0.16) };
-  parts.legL.position.set(-0.14, 0.5, 0); parts.legR.position.set(0.14, 0.5, 0);
-  parts.armL.position.set(-0.35, 1.04, 0); parts.armR.position.set(0.35, 1.04, 0);
-  parts.armL.rotation.z = -0.14; parts.armR.rotation.z = 0.14;
-  Object.values(parts).forEach((p) => root.add(p));
-  root.userData = parts;
-  return root;
+  const limb = (color, len, w, tip, tipD) => { const k = new K(); k.box(w, len, w, color, 0, -len, 0, { round: w * 0.4 }); k.box(w * 1.08, 0.13, tipD, tip, 0, -len - 0.04, (tipD - w) / 2, { round: 0.05 }); return k; };
+  return { body, head, legL: limb(pants, 0.46, 0.2, shoes, 0.32), legR: limb(pants, 0.46, 0.2, shoes, 0.32), armL: limb(shirt, 0.42, 0.16, sk, 0.16), armR: limb(shirt, 0.42, 0.16, sk, 0.16) };
 }
+function join(root, parts) {
+  parts.head.position.y = 1.12; parts.legL.position.set(-0.14, 0.5, 0); parts.legR.position.set(0.14, 0.5, 0); parts.armL.position.set(-0.35, 1.04, 0); parts.armR.position.set(0.35, 1.04, 0); parts.armL.rotation.z = -0.14; parts.armR.rotation.z = 0.14;
+  Object.values(parts).forEach((p) => root.add(p)); root.userData = parts; return root;
+}
+export const makePerson = (look) => join(new THREE.Group(), Object.fromEntries(Object.entries(drawPerson(Kit, look)).map(([k, v]) => [k, v.build()])));
+
+// The same person as one single mesh with bones, for townspeople who walk around in numbers: the graphics card draws them in one go
+// instead of six. Everybody with the same look shares one shape. Far away, and in the shadow, they are drawn simpler.
+class Few extends Kit { box(w, h, d, c, x, y, z, o = {}) { return super.box(w, h, d, c, x, y, z, { ...o, seg: 1 }); } ball(r, c, x, y, z, o = {}) { return super.ball(r, c, x, y, z, { ...o, seg: 7, rows: 5 }); } torus(r, t, c, x, y, z, o = {}) { return super.torus(r, t, c, x, y, z, { ...o, seg: 8, rows: 4 }); } }
+const FAR = 26; const looks = new Map(); const skinMat = mats.solid.clone(); const eye = new THREE.Vector3();
+function skinOf(look) {
+  const key = JSON.stringify(look || {}); if (looks.has(key)) return looks.get(key); const list = []; const count = [0, 0]; const bones = ['body', 'head', 'legL', 'legR', 'armL', 'armR'];
+  const take = (parts, i) => bones.forEach((b, n) => { for (const g of Object.values(parts[b].parts).flat()) { const c = g.attributes.position.count; const at = new Uint8Array(c * 4); const w = new Uint8Array(c * 4); for (let v = 0; v < c; v++) { at[v * 4] = n; w[v * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); list.push(g); count[i] += g.index.count; } });
+  take(drawPerson(Kit, look), 0); take(drawPerson(Few, look), 1); const geo = mergeGeometries(list); list.forEach((g) => g.dispose()); const o = { geo, near: [0, count[0]], far: count }; looks.set(key, o); return o;
+}
+export function makeWalker(look) {
+  const { geo, near, far } = skinOf(look); const bone = () => new THREE.Bone(); const parts = { body: bone(), head: bone(), legL: bone(), legR: bone(), armL: bone(), armR: bone() }; const root = join(new THREE.Group(), parts); const list = Object.values(parts);
+  const m = new THREE.SkinnedMesh(geo, skinMat); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3); m.castShadow = m.receiveShadow = true; root.add(m); m.bind(new THREE.Skeleton(list, list.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+  m.onBeforeRender = (r, s, cam) => geo.setDrawRange(...(eye.setFromMatrixPosition(m.matrixWorld).distanceTo(cam.position) > FAR ? far : near)); m.onBeforeShadow = () => geo.setDrawRange(...far); return root;
+}
+// Takes somebody away again. The shape stays for the next one who looks like that.
+export const freeWalker = (o) => { o.removeFromParent(); o.traverse((q) => q.skeleton?.dispose()); };
 
 export function posePerson(person, t, speed, mode = 'walk') {
   // Players have knees and elbows as well, and their heads are higher up.
