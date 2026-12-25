@@ -7,6 +7,7 @@ import { Me, Net, local } from './net/net.js';
 import { Others, Avenue, addMarket, makePal, restEmote, cityThumbs, fullLook, growPal, poseEmote } from './net/others.js';
 import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
+import { Restart, cameBack } from './net/restart.js';
 import { cityPhoto } from './net/photo.js';
 import { Garden } from './net/homes.js';
 import { useValues, PET_STAGES, petStage, NEED_SLICES, SLICES, sold, slicePrice, topPrice } from './net/rules.js';
@@ -144,7 +145,9 @@ async function boot() {
     thinOut(); ui.refresh();
   };
   const setCity = (city) => { me.setCity(city); areas.city(); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
+  const restart = new Restart(sound); net.on('restart', (m) => restart.set(m.plan)); net.on('away', (m) => { areas.drop(); restart.away(m.why); });
   net.on('welcome', (m) => {
+    if (playing && m.run !== restart.run) { restart.reload(); return; } restart.run = m.run; if (m.restart || !$('#restart').hidden) restart.set(m.restart); // a city that was started again may be a newer version
     const again = playing; joining = false; me.id = m.id; me.role = m.role || null; me.values = useValues(m.values); me.city = null; invite.code = m.invite; invite.lan = m.lan; me.setCity(m.city); for (const k in m.parts) areas.part(k, m.parts[k]); others.setMe(m.id); ui.chat = m.chat.slice(); pending = m; wait = again ? 'again' : 'first'; $('#lost').hidden = true; sent = null; worn = again ? worn : null; m.live && live.set(m.live);
   });
   let pending = null; let wait = null;
@@ -241,7 +244,10 @@ async function boot() {
   let ct = 0; world.cine = (dt) => { ct += dt; const x = Math.sin(ct * 0.09) * 26; world.focus.set(x, 5, -14); world.camera.position.set(x + 15, 13, 33); world.camera.lookAt(world.focus); };
   me.s.minute = 17.6 * 60; resize();
   const urlCode = (new URLSearchParams(location.search).get('city') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); let known = local.get().key ? local.get().name || 'you' : null;
-  const title = (err) => ui.enter({ code: urlCode, known, err, join: (o) => { if (joining) return; joining = true; sound.wake(); net.join(o || { key: local.get().key }); } }); title(); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 500);
+  const title = (err) => ui.enter({ code: urlCode, known, err, join: (o) => { if (joining) return; joining = true; sound.wake(); net.join(o || { key: local.get().key }); } }); const back = cameBack() && known;
+  const shown = () => { const b = $('#boot'); if (!b || b.classList.contains('off')) return; b.classList.add('off'); setTimeout(() => b.remove(), 500); };
+  // After an update you go straight back in, without the title screen in between.
+  title(); if (back) { net.on('me', shown); for (const k of ['nope', 'offline']) net.on(k, shown); joining = true; net.join({ key: local.get().key }); } else shown();
 
   // ---- loop ----
   let last = performance.now(); let slow = 0; let frames = 0; let hudT = 0;

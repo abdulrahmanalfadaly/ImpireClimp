@@ -19,10 +19,16 @@ The Play and Today pages on the phone in the game show what is going on and take
 
 The game runs from its own small server in `server/`. It needs [Node](https://nodejs.org) 22.7 or newer and nothing else.
 
-1. Run `node server/server.js` in this folder. It prints a link with the city's invite code.
+1. Run `node server/start.js` in this folder. It prints a link with the city's invite code.
 2. Open the link and make a character. Anyone with the link can move in.
 
 To play with people on your home Wi-Fi, double-click `Start multiplayer on home Wi-Fi.bat` instead. It shows two links: one for everybody to join with, you included, and one for your dashboard. Press Enter in that window to stop.
+
+### Updating while people are playing
+
+On the dashboard, open **Settings** and press **Update and restart**. Players see a countdown, then a waiting screen, and go back in by themselves. While the city is closed it gets the newest version from GitHub with `git pull --ff-only`, then it opens again in the same window. If a new version does not start, it goes back to the one before. Closing the city with Enter shows players that it is closed instead of an error.
+
+### Options
 
 Without extra options only this computer can join. These can be added at the end of the command:
 
@@ -51,6 +57,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `public_html/play-online/js/net/values.js`: what everything is normally worth in a trade. Changes made on the dashboard are saved in the city and win over this file.
 - `public_html/play-online/js/net/rules.js`: the rules that the game and the server share, such as wages, tips and how pets grow
 - `public_html/play-online/js/net/`: the rest of the code for playing together
+- `server/start.js`: starts the server, and starts it again for an update
 - `server/city.js`: the city itself. The server decides everything, so nobody can cheat from their browser.
 - `server/control.js`: every control of the dashboard, and who may use it
 - `server/dashboard.js`: signing in to the dashboard

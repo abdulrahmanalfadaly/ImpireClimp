@@ -25,8 +25,8 @@ export function atHome(req) {
 // A request that is too big is read to its end without keeping it, so the answer still gets through. One that never stops is cut off.
 const BODY_MAX = 200000;
 export class Dashboard {
-  // city() gives the city that is running. The other functions save it, swap it for a copy, and close it.
-  constructor({ dir, port, city, save, swap, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, close, link, now, sessions: new Map(), wrong: new Map() }); }
+  // city() gives the city that is running. The other functions save it, swap it for a copy, restart it and close it.
+  constructor({ dir, port, city, save, swap, restart, close, link, now = Date.now }) { Object.assign(this, { file: path.join(dir, 'dashboard.json'), copies: path.join(dir, 'copies'), cookie: `dash${port}`, city, save, swap, restart, close, link, now, sessions: new Map(), wrong: new Map() }); }
   // Read every time, so a reset works while the city is running.
   read() { try { const d = JSON.parse(fs.readFileSync(this.file, 'utf8')); return { owner: d.owner || null, logins: d.logins || {}, codes: d.codes || [] }; } catch (e) { if (e.code === 'ENOENT') return { owner: null, logins: {}, codes: [] }; throw e; } }
   write(d) { const tmp = `${this.file}.new`; fs.writeFileSync(tmp, JSON.stringify(d), { mode: 0o600 }); fs.renameSync(tmp, this.file); }
@@ -81,7 +81,7 @@ export class Dashboard {
   }
   note(by, text) { const c = this.city(); c.note({ kind: 'control', by: by.id, who: by.name, text }); c.dirty = true; }
   // The accounts page also shows who has a dashboard password, and the settings page shows the copies.
-  more(r, by, d) { if (r.page === 'accounts') for (const p of r.list) p.dash = has(d.logins, p.id) ? 'yes' : d.codes.some((q) => q.id === p.id && q.until > this.now()) ? 'code' : null; if (r.page === 'city') r.link = this.link(); if (r.page === 'settings') { r.copies = this.list(); r.owner = d.owner.name; } return r; }
+  more(r, by, d) { if (r.page === 'accounts') for (const p of r.list) p.dash = has(d.logins, p.id) ? 'yes' : d.codes.some((q) => q.id === p.id && q.until > this.now()) ? 'code' : null; if (r.page === 'city') r.link = this.link(); if (r.page === 'settings') { r.copies = this.list(); r.owner = d.owner.name; r.restart = this.restart.view(); } return r; }
 
   // ---- copies of the city, made only when the owner asks ----
   list() { try { return fs.readdirSync(this.copies).filter((f) => /^city [\w .-]+\.json$/.test(f)).sort().reverse().map((f) => ({ id: f, at: fs.statSync(path.join(this.copies, f)).mtimeMs })); } catch { return []; } }
@@ -96,6 +96,11 @@ export class Dashboard {
     }
     if (what === 'dashCode') { const r = has(c.people, arg) && c.people[arg]; const role = r && roleOf(c, r); if (!r || role?.owner || !role?.can.includes('dash')) return no('First give them a role that can open the dashboard.'); const k = code(8); d.codes = [...d.codes.filter((q) => q.id !== arg && q.until > this.now()), { h: hash(k), id: arg, until: this.now() + 7 * DAY }]; delete d.logins[arg]; this.write(d); return done(`made a dashboard code for ${role.name}`, { code: k, dash: true, person: arg }); }
     if (what === 'dashOff') { if (!has(d.logins, arg) && !d.codes.some((q) => q.id === arg)) return no('They have no dashboard password.'); delete d.logins[arg]; d.codes = d.codes.filter((q) => q.id !== arg); this.write(d); return done(`took the dashboard password of ${c.people[arg]?.s.player.name || 'somebody'} away`); }
+    if (what === 'restart') {
+      if (!this.restart.view().can) return no('The city was not opened with the start file, so it cannot open itself again. Close it and double-click the start file.'); const [s, words] = Array.isArray(arg) ? arg : []; const secs = Math.round(Number(s)); if (!(secs >= 0 && secs <= 3600)) return no('Choose how long before the restart players are warned.');
+      this.note(by, 'restarted the city for an update'); return this.restart.plan(secs, words) && secs ? { ok: true, did: 'started the countdown' } : { ok: true, did: 'restarted the city', now: true };
+    }
+    if (what === 'restartStop') return this.restart.cancel() ? done('called off the restart') : no('There is no restart to call off.');
     if (what === 'close') { this.note(by, 'closed the city'); setTimeout(this.close, 400); return { ok: true, did: 'closed the city. Double-click the start file to open it again' }; }
     return no('Unknown request.');
   }

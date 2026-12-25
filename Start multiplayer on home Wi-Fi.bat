@@ -8,7 +8,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node server\server.js --lan --enter
+node server\start.js  --lan --enter
 echo.
 echo The city is closed. Nobody can join until you start it again.
 pause

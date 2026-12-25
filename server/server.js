@@ -1,20 +1,23 @@
 // Starts the shared city: serves the game's files and keeps everyone connected.
-//   node server/server.js            only this computer can join
-//   node server/server.js --lan      everyone on the same home network can join too
-//   node server/server.js --calm     without coin rain, street races and busy hours
-//   node server/server.js --admin NAME  gives that player the Owner role, which has the Admin button in the game
-//   node server/server.js --backups  also keeps a copy of the city from each of the last 14 days
+// start.js runs this and can start it again for an update. It takes the same options.
+//   node server/start.js             only this computer can join
+//   node server/start.js --lan       everyone on the same home network can join too
+//   node server/start.js --calm      without coin rain, street races and busy hours
+//   node server/start.js --admin NAME   gives that player the Owner role, which has the Admin button in the game
+//   node server/start.js --backups   also keeps a copy of the city from each of the last 14 days
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import dgram from 'node:dgram';
 import zlib from 'node:zlib';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { City } from './city.js';
 import { accept } from './ws.js';
 import { Dashboard, atHome } from './dashboard.js';
 import { roleOf } from './control.js';
+import { saneText } from '../public_html/play-online/js/net/rules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(here, '../public_html/play-online');
@@ -44,7 +47,18 @@ const wanted = process.argv.indexOf('--admin') + 1; if (wanted) { const r = city
 save();
 // Going back to an older copy: everyone is sent out for a moment, and their game joins again by itself.
 const swap = (data) => { const next = open(data); const all = [...peers.values()]; peers.clear(); city = next; save(); for (const p of all) p.close(1001, 'restart'); };
-const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () => save(), swap, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
+
+// ---- restarting for an update ----
+const AGAIN = 75; const RUN = randomBytes(6).toString('hex'); const starter = !!process.env.CITY_STARTER; let plan = null;
+const coming = () => plan && { in: Math.max(0, plan.at - Date.now()), words: plan.words };
+const tellPlan = () => { const text = JSON.stringify({ t: 'restart', plan: coming() }); for (const p of peers.values()) p.send(text); };
+const restart = {
+  view: () => ({ run: RUN, can: starter, how: process.env.CITY_UPDATE || null, plan: coming() }),
+  // With nobody in the city there is nobody to warn. The short wait lets the answer reach the dashboard first.
+  plan(secs, words) { clearTimeout(plan?.timer); const ms = peers.size && secs ? secs * 1000 : 400; plan = { at: Date.now() + ms, words: saneText(words, 80), timer: setTimeout(() => bye('update'), ms) }; tellPlan(); return peers.size; },
+  cancel() { if (!plan) return false; clearTimeout(plan.timer); plan = null; tellPlan(); return true; },
+};
+const dash = new Dashboard({ dir: DATA, port: PORT, city: () => city, save: () => save(), swap, restart, close: () => bye(), link: () => `http://${(lan && address) || 'localhost'}:${PORT}/?city=${city.code}` });
 
 // ---- the game's files ----
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
@@ -55,7 +69,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return stop(405, 'No');
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return stop(400, 'Bad address'); }
   // The game asks this to find out whether it is on the same computer as the city.
-  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT })); }
+  if (p === '/here') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ here: atHome(req), port: PORT, run: RUN })); }
   if (p === '/dashboard/') { res.writeHead(302, { Location: '/dashboard' }); return res.end(); } if (p === '/dashboard') p = '/dashboard.html'; if (p.endsWith('/')) p += 'index.html';
   const file = path.resolve(WEB, `.${p}`); const type = TYPES[path.extname(file)];
   if (!file.startsWith(WEB + path.sep) || !type || p.includes('\0') || /(^|\/)\./.test(p)) return stop(404, 'Not found');
@@ -89,7 +103,7 @@ server.on('upgrade', (req, socket) => {
       const got = city.enter(m); if (got.err) { if (got.need !== 'name' && (m.code || m.move)) wrong.get(peer.ip).push(t); reply({ t: 'nope', ...got, had: !!m.key }); return; }
       me = got.r; const old = peers.get(me.id); if (old) { peers.delete(me.id); city.leave(me.id); old.send(JSON.stringify({ t: 'moved' })); old.close(4001, 'moved'); }
       peers.set(me.id, peer); const back = city.connect(me);
-      reply({ t: 'welcome', id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
+      reply({ t: 'welcome', run: RUN, restart: coming(), id: me.id, key: got.key, isNew: !!got.isNew, back, invite: city.code, values: city.values, role: roleOf(city, me), lan: lan && address ? [`http://${address}:${PORT}`] : [], city: city.view(), people: city.folk().map((r) => city.profile(r)), parts: city.feeds(), chat: city.chat, live: city.liveView(), at: [...city.on].map(([id, o]) => [id, o.pos.x, o.pos.z, o.pos.f, o.pos.v, o.pos.m]) });
       city.push(me); if (city.rules.hello) send(me.id, { t: 'fx', type: 'notice', data: { title: `Welcome to ${city.name}`, text: city.rules.hello } }); return;
     }
     if (!me || peers.get(me.id) !== peer) return;
@@ -103,8 +117,8 @@ setInterval(() => { const t = Date.now(); const dt = Math.min(3, (t - then) / 10
 setInterval(() => { const list = city.positions(); if (list.length) { const text = JSON.stringify({ t: 'at', p: list }); for (const p of peers.values()) p.send(text); } }, 100);
 setInterval(() => { for (const p of live) p.ping(); }, 20000);
 setInterval(() => { if (city.dirty) try { save(); } catch (e) { console.error('Could not save the city', e); } }, 10000);
-let closing = false; const bye = () => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, 'restart'); setTimeout(() => process.exit(0), 300); };
-process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGBREAK', bye); process.on('SIGHUP', bye); // the last one is closing the window
+let closing = false; const bye = (why = 'closed') => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, why); setTimeout(() => process.exit(why === 'update' ? AGAIN : 0), 300); };
+for (const s of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(s, () => bye()); // the last one is closing the window
 if (process.stdin.isTTY || process.argv.includes('--enter')) { process.stdin.once('data', () => { console.log('Saving and closing the city...'); bye(); }); process.stdin.unref?.(); }
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Is the city already running?` : e); process.exit(1); });

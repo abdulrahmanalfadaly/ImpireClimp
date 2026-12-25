@@ -5,8 +5,8 @@
   "description": "The shared city server for Empire Climb. It uses only what comes with Node.",
   "engines": { "node": ">=22.7" },
   "scripts": {
-    "start": "node server.js",
-    "lan": "node server.js --lan",
+    "start": "node start.js",
+    "lan": "node start.js --lan",
     "test": "node --test test/"
   }
 }

@@ -8,11 +8,14 @@ import { PETS, STYLE, FURNITURE } from '../content.js';
 import { isEgg } from '../net/pets-rules.js';
 import { BUSY, GOALS_CITY, TITLES, CREW_COLORS } from '../net/together-rules.js';
 import { HOUSES } from '../net/homes-rules.js';
+import { backAgain, timeLeft } from '../net/restart.js';
 
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 const names = (o) => Object.keys(o).map((k) => [k, o[k].name]);
 const TIMES = [[10, '10 minutes'], [60, '1 hour'], [1440, '1 day'], [10080, '1 week'], [43200, '30 days']];
+const WARN = [[60, '1 minute before'], [30, '30 seconds before'], [300, '5 minutes before'], [600, '10 minutes before'], [0, 'No warning']];
+const UPDATED = { new: 'The last restart brought a new version.', same: 'The last restart found nothing newer.', failed: 'The last restart could not get the newest version, so the city still has the one before. The window of the city says why.', back: 'The newest version did not start, so the city went back to the one before.' };
 const KINDS = [['cash', 'Money'], ['item', 'A garage thing'], ['pet', 'A pet or an egg'], ['style', 'An outfit'], ['ride', 'A ride'], ['fur', 'Furniture'], ['tickets', 'Fun Park tickets'], ['maps', 'Treasure maps'], ['title', 'A title']];
 const VALUE_NAMES = { items: 'Garage things', finishes: 'Rare finishes', pets: 'Pets', style: 'Outfits', rides: 'Rides', furniture: 'Furniture' };
 const clock = (m) => { const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -35,13 +38,14 @@ export class Panel {
     this.main.addEventListener('toggle', (e) => { const k = e.target.dataset?.k; if (k) this.opened[e.target.open ? 'add' : 'delete'](k); }, true);
     this.timer = setInterval(() => { if (!root.isConnected) this.stop(); else if (!document.hidden && !this.busy && this.askBox.hidden && !this.main.contains(document.activeElement?.closest('input,select,textarea'))) this.load(true); }, 4000); this.go('city');
   }
-  stop() { clearInterval(this.timer); }
+  stop() { clearInterval(this.timer); clearInterval(this.countT); }
   can(p) { return this.by.owner || this.by.can.includes(p); }
 
   // ---- getting a page and drawing it ----
   go(page, who = null) { this.page = page; this.who = who; this.data = null; this.vals = {}; this.html = null; for (const b of this.root.querySelectorAll('.tab')) { const on = b.dataset.go === page; b.classList.toggle('on', on); b.toggleAttribute('aria-current', on); if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'center' }); } this.main.innerHTML = '<p class="m">One moment.</p>'; this.main.scrollTop = 0; return this.load(); }
   async load(quiet) {
     const n = ++this.n; const r = await this.call('view', this.who ? ['person', this.who] : [this.page]); if (n !== this.n) return; if (r.need) { this.stop(); this.onEnd?.(); return; }
+    if (r.restart) this.run = r.restart.run; if (!r.err) this.count(r.restart?.plan);
     if (r.err) { if (this.who && !quiet) { this.go('players'); this.note(r.err, true); } else if (!this.data) this.main.innerHTML = `<p class="m">${esc(r.err)}</p>`; return; } this.data = r; this.draw();
   }
   draw() {
@@ -140,9 +144,17 @@ export class Panel {
       + card('Add an account', this.form(this.field('an', 'Name', { max: 14 }), this.pick('ar', 'Role', roles.slice(0, -1)), this.btn('Add it', 'accountNew', ['$an', '$ar'], { cls: 'gold' })), 'You get a code. Whoever types it on their device plays with this account.')
       + card('Roles', d.roles.map((r) => this.more(`role-${r.id}`, `<i class="blob" style="--k:${esc(r.color)}"></i>${esc(r.name)} <small>${r.n === 1 ? '1 person' : `${r.n} people`}, ${r.can.length ? plural(r.can.length, 'permission') : 'no permissions yet'}</small>`, `${this.form(this.field(`rn-${r.id}`, 'Name', { value: r.name, max: 16 }), this.btn('Change', 'roleSet', [r.id, { name: `$rn-${r.id}` }]))}<div class="r">${ROLE_COLORS.map((x, i) => `<button type="button" class="dotb ${x === r.color ? 'on' : ''}" style="--k:${x}" data-do="roleSet" data-args="${esc(JSON.stringify([r.id, { color: x }]))}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>${Object.keys(PERMS).map((p) => this.sw(r.can.includes(p), `<b>${PERMS[p][0]}</b><small>${PERMS[p][1]}</small>`, 'roleSet', [r.id, { can: r.can.includes(p) ? r.can.filter((x) => x !== p) : [...r.can, p] }])).join('')}<div class="r">${this.btn('Delete this role', 'roleDrop', [r.id], { cls: 'coral', ask: `Delete the role ${r.name}? People who have it become normal players.` })}</div>`)).join('') + this.form(this.field('rn', 'A new role', { max: 16, ph: 'Developer' }), this.btn('Add the role', 'roleNew', ['$rn'], { cls: 'gold' })), 'Open a role to choose what it can do. Only you can change roles, accounts and settings.');
   }
+  // The countdown is filled in by count(), so the page is not drawn again every second.
+  restartCard(r) {
+    if (!r?.can) return card('Update and restart', '<p class="m">This works when the city is opened with the start file.</p>');
+    if (r.plan) return card('Update and restart', `<p class="count">Restarting in <span></span></p><p class="m">Everybody in the city sees the countdown.${r.plan.words ? ` Your words: ${esc(r.plan.words)}` : ''}</p><div class="r">${this.btn('Restart now', 'restart', [[0, r.plan.words]], { srv: true, cls: 'gold' })}${this.btn('Call it off', 'restartStop', [], { srv: true })}</div>`);
+    return card('Update and restart', `${this.form(this.pick('rsecs', 'Warn players', WARN), this.field('rwords', 'Your own words, if you like', { max: 80, ph: 'New: a bigger harbor!' }))}<div class="r">${this.btn('Update and restart', 'restart', [['$rsecs', '$rwords']], { srv: true, cls: 'gold' })}</div>${UPDATED[r.how] ? `<p class="m">${UPDATED[r.how]}</p>` : ''}`, 'Players see a countdown, wait a moment and go back in by themselves. The city gets the newest version from GitHub while it is closed.');
+  }
+  count(plan) { clearInterval(this.countT); if (!plan) return; const till = performance.now() + plan.in; const tick = () => { const ms = till - performance.now(); const s = this.main.querySelector('.count span'); if (s) s.textContent = timeLeft(ms); if (ms <= 0) this.waitForIt(); }; tick(); this.countT = setInterval(tick, 250); }
+  async waitForIt() { if (this.waiting) return; this.waiting = true; this.stop(); this.root.innerHTML = '<div class="door"><section class="box"><h2>Updating the city</h2><p>This page opens again by itself when the city is back. Then you sign in again.</p></section></div>'; await backAgain(this.run); location.reload(); }
   settings(d) {
     const doors = ['join', 'closed', 'chat']; const part = (l) => this.rules(Object.fromEntries(l.map((k) => [k, d.rules[k]])));
-    return card('Doors', part(doors) + this.form(this.field('max', 'Most people in this city', { type: 'number', value: d.max, min: 1 }), this.btn('Save', 'most', ['$max'])))
+    return this.restartCard(d.restart) + card('Doors', part(doors) + this.form(this.field('max', 'Most people in this city', { type: 'number', value: d.max, min: 1 }), this.btn('Save', 'most', ['$max'])))
       + card('City', `${this.form(this.field('cname', 'Name of the city', { value: d.name, max: 24 }), this.btn('Change', 'cityName', ['$cname']))}${this.form(this.field('code', 'Invite code, 6 letters or numbers', { value: d.invite, max: 6 }), this.btn('Change', 'invite', ['$code'], { ask: 'Change the invite code? The old invite link stops working for new people.' }))}`)
       + card('Everything that can be switched off', part(Object.keys(d.rules).filter((k) => !doors.includes(k))))
       + card('Copies of the city', `<div class="r">${this.btn('Make a copy now', 'copy', [], { srv: true, cls: 'mint' })}</div>${rows(d.copies.map((c) => `${line(when(c.at), c.id.includes('before') ? 'From before you went back' : '')}${this.btn('Go back to it', 'copyBack', [c.id], { srv: true, ask: `Go back to the city of ${when(c.at)}? What happened since then is gone for everybody. A copy of how it is now is made first.`, yes: 'Go back' })}${this.btn('Delete', 'copyDrop', [c.id], { srv: true, ask: 'Delete this copy?' })}`), 'There are no copies.')}`, 'You choose when. Nothing is copied by itself.')
@@ -160,7 +172,7 @@ export class Panel {
     if (d.local) { await this[d.local](); return; } const ok = await this.send(d.srv ? 'server' : 'control', [d.srv || d.do, ...args]); if (ok) for (const m of d.args.matchAll(/\$([\w-]+)/g)) if (!this.main.querySelector(`select[name="${CSS.escape(m[1])}"]`)) delete this.vals[m[1]]; if (ok) { this.html = null; await this.load(); }
   }
   async send(what, args) {
-    if (this.busy) return false; this.busy = true; this.root.classList.add('busy'); const r = await this.call(what, args); this.busy = false; this.root.classList.remove('busy'); if (r.need) { this.stop(); this.onEnd?.(r.err); return false; } if (r.err) { this.note(r.err, true); return false; }
+    if (this.busy) return false; this.busy = true; this.root.classList.add('busy'); const r = await this.call(what, args); this.busy = false; this.root.classList.remove('busy'); if (r.now) { this.waitForIt(); return false; } if (r.need) { this.stop(); this.onEnd?.(r.err); return false; } if (r.err) { this.note(r.err, true); return false; }
     this.note(`${r.did ? `You ${r.did}${/[.!?]$/.test(r.did) ? '' : '.'}` : ''} ${r.more || ''}`.trim() || 'Done.'); if (r.code) this.showCode(r); if (r.role) this.opened.add(`role-${r.role}`); if (args[0] === 'accountDrop' && this.who) this.go('accounts'); if (args[0] === 'close') { this.stop(); this.root.innerHTML = '<div class="door"><section class="box"><h2>The city is closed</h2><p>Everything is saved. To open it again, double-click the start file on your computer.</p></section></div>'; return false; } await this.load(); return true;
   }
   showCode(r) { const link = `${this.link || location.origin}${r.dash ? '/dashboard' : ''}`; this.sure(`<h3>The code is</h3><p class="copy big">${esc(r.code)}</p><p>${r.dash ? 'They open the dashboard link, tap "I have a code", type it and choose their own password.' : 'They open the link of the city, tap "I already have a character" and type it.'} It works once, for seven days. It is only shown now, so write it down.</p>${link ? `<p class="copy">${esc(link)}</p>` : ''}`, 'Done', true); }
