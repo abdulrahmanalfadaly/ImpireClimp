@@ -19,6 +19,7 @@ export const atmSpot = (a) => [a.x + Math.sin(a.f) * 1.7, a.z + Math.cos(a.f) * 
 export const atBank = (x, z) => Math.hypot(x - BANK[0], z - BANK[1]) < 7;
 export const atmAt = (x, z) => ATMS.find((a) => { const [q, w] = atmSpot(a); return Math.hypot(x - q, z - w) < 4.5; }) || null;
 export const nearestAtm = (x, z) => ATMS.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+export const RATES = { saving: 1, loan: 4 }; // percent a night: what the bank pays on savings, and what a loan costs
 export const FEE = 2; // percent, for cash from a machine and for sending money by phone
 export const FEE_MAX = 20;
 export const feeOf = (n, percent) => Math.round(n * percent) / 100;
