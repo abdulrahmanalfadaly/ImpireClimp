@@ -8,14 +8,11 @@ export const CASH_OUT = new Set(['stock', 'stall', 'tips', 'trades']); // people
 export const POCKET = 200; // when the cards came, cash above this moved to the card, once
 
 // ---- cash machines: x, z, which way they face (0 is towards +z), and what people call the place ----
+// Only where cash really matters, so carrying it is a choice. The bank looks after the centre.
 export const BANK = [-14.8, -8];
 export const ATMS = [
-  { id: 'street', x: 38.4, z: -8.2, f: 0, name: 'Climb Street', view: 'city' },
-  { id: 'homes', x: -90, z: -7.4, f: 0, name: 'Homes', view: 'homes' },
-  { id: 'square', x: 30, z: -54, f: 0, name: 'Market Square', view: 'square' },
-  { id: 'park', x: 96, z: -9.4, f: 0, name: 'the Fun Park', view: 'park' },
-  { id: 'work', x: 97, z: -51.8, f: 0, name: 'Work Town', view: 'work' },
-  { id: 'harbor', x: 97, z: 26.4, f: 0, name: 'the harbor', view: 'sea' },
+  { id: 'square', x: -11.6, z: -90.6, f: 0, name: 'Market Square', view: 'square' }, // the stands only take cash
+  { id: 'harbor', x: 81.2, z: 24.8, f: Math.PI / 2, name: 'the harbor', view: 'sea' }, // where you come back with the money for your fish
 ];
 // Where you stand to use a machine.
 export const atmSpot = (a) => [a.x + Math.sin(a.f) * 1.7, a.z + Math.cos(a.f) * 1.7];
