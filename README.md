@@ -65,7 +65,7 @@ The dashboard is a separate page at `/dashboard`, with controls for events, mess
 - **Forgot the password:** double-click `Reset dashboard password.bat`, then open the dashboard on the same computer and choose a new one.
 - **Where the password is kept:** only a salted hash of it, in `server/data/dashboard.json`, which stays out of Git. A home network link is not encrypted, so use a password you do not use anywhere else. Put the city behind HTTPS before opening it to the internet.
 - **Roles:** the owner decides what each role can do. People with a role get an Admin button on the phone in the game with only those pages. A role can also get its own dashboard sign-in.
-- **Copies:** the owner can make a copy of the city and go back to it, from Settings. They are kept in `server/data/copies/`.
+- **Copies:** the owner can make a copy of the city and go back to it, from Settings. They are kept in `server/data/copies/`. A city from before there were companies is copied there once, as it was, when it opens for the first time.
 
 The server checks every action again, so a changed page in a browser cannot do more than its role allows.
 

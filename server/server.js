@@ -14,6 +14,7 @@ import zlib from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { City } from './city.js';
+import { PLAN } from './migrate.js';
 import { accept } from './ws.js';
 import { Dashboard, atHome } from './dashboard.js';
 import { roleOf } from './control.js';
@@ -43,7 +44,9 @@ function save() {
 const peers = new Map(); // person id -> connection
 const send = (id, msg) => peers.get(id)?.send(JSON.stringify(msg));
 const open = (data) => new City(data, { send, drop: (id) => { const p = peers.get(id); peers.delete(id); p?.close(4003, 'removed'); }, events: !process.argv.includes('--calm') });
-let city = open(read());
+// A city from an older version is changed for good when it opens, so it is copied first, as it was. The dashboard shows that copy under Settings.
+function older(data) { if (!data?.city || data.city.plan === PLAN) return data; const dir = path.join(DATA, 'copies'); fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(FILE, path.join(dir, `city ${new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-')} before companies.json`)); return data; }
+let city = open(older(read()));
 const wanted = process.argv.indexOf('--admin') + 1; if (wanted) { const r = city.byName(process.argv[wanted] || ''); if (r) { r.role = 'owner'; r.out = null; } console.log(r ? `${process.argv[wanted]} has the Owner role now.\n` : 'Nobody here has that name, so no role was given.\n'); }
 save();
 // Going back to an older copy: everyone is sent out for a moment, and their game joins again by itself.
