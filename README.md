@@ -4,7 +4,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 
 ## What there is to do
 
-- **City centre:** repair and sell things, buy slices of shops, do jobs, and win the weekly crew cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
+- **City centre:** repair and sell things, buy slices of shops, do jobs, and reach a weekly goal with a crew of two or three friends to get the cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
 - **Homes:** buy a house on a street, decorate it and its garden, open it to visitors and collect likes. You can also rent one, or buy a second house and rent it out to somebody else.
 - **Market Square:** your own stand, live auctions, a museum for your rarest things and a gift shop. Hide and seek starts there now and then: stand in the gold ring, and turn into a bush, a bin or a bench while somebody looks for you.
 - **A long climb:** nine ranks, from Dreamer to City Legend. The last three ask for deeds as well as money, such as being the boss of two shops or winning a season cup. "Your climb" on the phone shows what is next. A City Legend gets a golden statue by the fountain and a party for the whole city. The owner can also start a party on the dashboard, under Events.

@@ -8,7 +8,7 @@ import { WEATHER, RIDES, RANKS } from '../public_html/play-online/js/data.js';
 import { PETS, STYLE, FURNITURE, PERKS } from '../public_html/play-online/js/content.js';
 import { ENTRIES, useTune } from '../public_html/play-online/js/net/tune.js';
 import { isEgg } from '../public_html/play-online/js/net/pets-rules.js';
-import { BUSY, GOALS_CITY, TITLES, CREW_COLORS, crewPoints, seasonName, dayOf, titleName } from '../public_html/play-online/js/net/together-rules.js';
+import { BUSY, GOALS_CITY, TITLES, CREW_COLORS, CREW_GOAL_MIN, CREW_GOAL_MAX, CREW_MAX, crewPoints, weekEnd, seasonName, dayOf, titleName } from '../public_html/play-online/js/net/together-rules.js';
 import { PLOTS, HOUSES, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, plotName, houseWorth } from '../public_html/play-online/js/net/homes-rules.js';
 import { DOCK } from '../public_html/play-online/js/net/sea-rules.js';
 import { emptyHouse, taken, owner, plotOf } from './parts/homes.js';
@@ -19,7 +19,7 @@ import { openBig, off, bigEnd } from './parts/sea.js';
 import { callSly } from './parts/rob.js';
 import { openHide, stopHide } from './parts/hide.js';
 import { startParty, stopParty } from './parts/climb.js';
-import { newGoal, goalDone, cup, crewOf, quitCrew, ranking, newSeason, season, sums } from './parts/together.js';
+import { newGoal, goalDone, reach, newWeek, setPoints, goalOf, crewOf, quitCrew, ranking, newSeason, season, sums } from './parts/together.js';
 
 class Stop extends Error {}
 const stop = (text) => { throw new Stop(text); };
@@ -226,9 +226,11 @@ const CONTROLS = {
   crewColor: ['homes', (c, by, id, color) => { const w = crew(c, id); if (!CREW_COLORS.includes(color)) stop('Pick a colour.'); w.color = color; return `changed the colour of the crew ${w.name}`; }],
   crewLead: ['homes', (c, by, id, who) => { const w = crew(c, id); if (!w.ids.includes(who)) stop('They are not in that crew.'); w.owner = who; tellOne(c, who, w.name, 'You lead this crew now.'); return `made ${nameOf(c.people[who])} the leader of ${w.name}`; }],
   crewOut: ['homes', (c, by, who) => { const r = target(c, by, who); const w = crewOf(c, who) || stop('They are not in a crew.'); quitCrew(c, who); tellOne(c, who, w.name, 'You are no longer in this crew.'); return `took ${nameOf(r)} out of ${w.name}`; }],
-  crewPoints: ['homes', (c, by, id, n) => { const w = crew(c, id); const d = int(n, 0, 1e6, 'number of points') - crewPoints(w); w.pts[w.owner] = (w.pts[w.owner] || 0) + d; return `set ${w.name} to ${some(crewPoints(w), 'point')}`; }],
+  crewPoints: ['homes', (c, by, id, n) => { const w = crew(c, id); setPoints(c, w, int(n, 0, 1e6, 'number of points')); return `set ${w.name} to ${some(crewPoints(w), 'point')}`; }],
   crewClose: ['homes', (c, by, id) => { const w = crew(c, id); for (const q of [...w.ids]) { quitCrew(c, q); tellOne(c, q, w.name, 'This crew was closed.'); } return `closed the crew ${w.name}`; }],
-  cupNow: ['homes', (c) => { if (!Object.values(c.crews).some((w) => crewPoints(w) > 0)) stop('No crew has points yet.'); cup(c); return `finished the crew cup. ${c.cup.name} won`; }],
+  cupNow: ['homes', (c, by, id) => { const w = crew(c, id); if (w.done) stop('That crew has the cup of this week already.'); reach(c, w, true); return `gave ${w.name} the crew cup of this week`; }],
+  crewGoal: ['homes', (c, by, n) => { c.crewEach = int(n, CREW_GOAL_MIN, CREW_GOAL_MAX, 'number of points'); c.fresh.club = true; return `set the weekly goal of crews to ${some(c.crewEach, 'point')} for each member`; }],
+  crewWeek: ['homes', (c) => { newWeek(c, true); return 'started a new week for all crews'; }],
   points: ['homes', (c, by, id, n) => { const r = target(c, by, id); const to = int(n, 0, 1e6, 'number of points'); const s = r.s; if (s.season?.id !== c.season) s.season = { id: c.season, n: 0, cups: 0 }; if (to > s.season.n) season(c, r, to - s.season.n); else s.season.n = to; after(c, r); c.fresh.club = true; return `set ${nameOf(r)} to ${some(to, 'season point')}`; }],
   // Cups that people already won stay, and nobody wins the same cup twice in one month.
   seasonEnd: ['homes', (c) => { if (!ranking(c).length) stop('Nobody has points yet.'); newSeason(c, c.season); for (const id in c.people) { const r = c.people[id]; if (r.s.season?.id === c.season) { r.s.season.n = 0; r.changed(); c.push(r); } } c.fresh.club = true; c.news('trophy', 'A new season starts now. Everybody is back at zero points!'); return 'ended the season, and everybody starts again at zero'; }],
@@ -292,7 +294,7 @@ const VIEWS = {
     people: peopleList(c), homes: allowed(by, 'homes') && { rules: rulesFor(c, by, 'homes'), plots: PLOTS.map((p) => { const o = owner(c, p.id); return { id: p.id, where: plotName(p), price: p.price, owner: o && { id: o.id, name: nameOf(o), size: o.s.house.size } }; }), guests: c.folk().filter((r) => r.s.hotel).map((r) => ({ id: r.id, name: nameOf(r) })), fee: c.shops.hotel.fee, hotel: started(c.shops.hotel), stands: c.folk().filter((r) => r.s.stand).map((r) => ({ id: r.id, name: nameOf(r), words: r.s.stand.words })), stall: c.stall.map((l) => ({ id: l.id, what: goodsName(l.goods), name: l.name, price: l.price })), lots: [...(c.sale ? [{ ...c.sale.lot, now: c.sale.bid }] : []), ...c.lots].map((l) => ({ id: l.id, what: goodsName(l.goods || { items: [l.house] }), name: l.name, start: l.start, now: l.now })), museum: lent(c).map((x) => ({ id: x.by, name: x.name, uid: x.it.uid, what: itemName(x.it) })) },
     city: allowed(by, 'city') && { shops: BIZ_ORDER.map((id) => { const s = c.shops[id]; return { id, name: BIZ[id].name, called: companyName(id, s), owned: started(s), cost: BIZ[id].cost, pool: poolSum(s), broken: s.broken, level: s.level, price: s.price, top: topPrice(id, s), step: BIZ[id].step, worth: Math.round(worthOf(id, s)), last: s.last && s.last.profit, boss: s.boss, shares: Object.entries(s.shares).map(([k, n]) => [k, k === CITY ? 'The city' : nameOf(c.people[k]), n]).sort((a, b) => b[2] - a[2]) }; }), projects: Object.keys(PROJECTS).map((id) => ({ id, name: PROJECTS[id].name, cost: PROJECTS[id].cost, raised: c.projects[id].raised, built: c.projects[id].built })) },
   }),
-  crews: (c, by) => ({ rules: rulesFor(c, by, 'homes'), people: peopleList(c), crews: Object.values(c.crews).map((w) => ({ id: w.id, name: w.name, color: w.color, owner: w.owner, wins: w.wins, n: crewPoints(w), ids: w.ids.map((id) => [id, nameOf(c.people[id])]) })).sort((a, b) => b.n - a.n), cup: c.cup, season: { name: seasonName(c.season), list: ranking(c).slice(0, 20).map((r) => [r.id, nameOf(r), r.s.season.n]), champ: c.champ }, kart: c.lap, work: Object.keys(c.workBest).length }),
+  crews: (c, by) => ({ rules: rulesFor(c, by, 'homes'), people: peopleList(c), crews: Object.values(c.crews).map((w) => ({ id: w.id, name: w.name, color: w.color, owner: w.owner, wins: w.wins, n: crewPoints(w), goal: goalOf(c, w), done: !!w.done, row: w.row, ids: w.ids.map((id) => [id, nameOf(c.people[id]), w.pts[id] || 0]) })).sort((a, b) => a.name.localeCompare(b.name)), each: c.crewEach, most: CREW_MAX, week: weekEnd(c.week), cup: c.cup, season: { name: seasonName(c.season), list: ranking(c).slice(0, 20).map((r) => [r.id, nameOf(r), r.s.season.n]), champ: c.champ }, kart: c.lap, work: Object.keys(c.workBest).length }),
   chat: (c, by) => ({ chat: allowed(by, 'chat') && { rules: rulesFor(c, by, 'chat'), words: c.rules.words, list: [...c.chat].reverse(), muted: Object.values(c.people).filter((r) => r.mute > c.now()).map((r) => ({ id: r.id, name: nameOf(r), left: left(c, r.mute) })) }, log: allowed(by, 'log') && [...c.log].reverse().slice(0, 150).map((l) => hist(c, l)) }),
   accounts: (c) => ({ list: Object.values(c.people).map((r) => ({ ...row(c, r), devices: r.keys.length, joined: r.joined, code: c.codes.some((q) => q.id === r.id && q.until > c.now()) })).sort((a, b) => (b.role === 'owner') - (a.role === 'owner') || !!b.role - !!a.role || a.name.localeCompare(b.name)), roles: Object.values(c.roles).map((r) => ({ ...r, n: Object.values(c.people).filter((q) => q.role === r.id).length })) }),
   prices: (c) => ({ tune: c.tune }),
