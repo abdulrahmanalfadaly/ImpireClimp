@@ -23,8 +23,9 @@ export function tidy(c, id, quiet = false) {
 // Money for somebody who may not be here right now. They hear about it when they come back.
 function payOwner(c, k, n) { if (k === CITY) { c.fund = cents(c.fund + n); return; } const r = c.people[k]; if (!r) return; r.put(n); r.changed(); if (c.on.has(k)) c.push(r); else { r.s.away ||= { days: 0, amount: 0, cost: 0 }; r.s.away.sold = cents((r.s.away.sold || 0) + n); } }
 function emptyPool(c, id, except = null) { const sh = c.shops[id]; for (const k in sh.pool) { const r = c.people[k]; if (r) { r.put(sh.pool[k]); r.changed(); if (k !== except) { tell(c, k, 'poolBack', { id, n: sh.pool[k] }); c.push(r); } } } sh.pool = {}; }
+const gone = (c) => Math.max(0, Math.min(1, (c.minute - DAY_START) / (DAY_END - DAY_START))); // how much of the day is over
 function found(c, id, parts) {
-  const sh = c.shops[id] = { ...newShop(id), shares: split(SHARES, parts) }; for (const k in sh.shares) if (!sh.shares[k]) delete sh.shares[k]; sh.boss = bossOf(sh.shares, null, (k) => !!c.folkById(k)); const l = Object.keys(sh.shares).map((k) => c.people[k]);
+  const sh = c.shops[id] = { ...newShop(id), shares: split(SHARES, parts), late: gone(c) }; for (const k in sh.shares) if (!sh.shares[k]) delete sh.shares[k]; sh.boss = bossOf(sh.shares, null, (k) => !!c.folkById(k)); const l = Object.keys(sh.shares).map((k) => c.people[k]);
   for (const r of l) { r.gainXp(60); r.learn('invest'); r.changed(); c.push(r); } const names = l.map(name); c.news('flag', `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} bought the ${BIZ[id].name}!`, sh.boss); c.all({ t: 'opened', id }); seen(c); c.fresh.people = true;
 }
 // The company goes back to the city, and the sign FOR SALE goes up again.
@@ -52,11 +53,11 @@ function hotelNight(c) {
 export function closeShops(c) {
   const paid = {}; const guests = hotelNight(c);
   for (const id of BIZ_ORDER) {
-    const sh = c.shops[id]; if (!started(sh)) continue; const perks = perksOf(c, id); const wage = wageOf(id, perks); const normal = normalProfit(id, sh); const fees = id === 'hotel' ? sh.fees || 0 : 0; const g = id === 'hotel' ? guests : 0; const extra = cents(sh.extra + (g ? guestsBring(sh, g) : 0));
+    const sh = c.shops[id]; if (!started(sh)) continue; const perks = perksOf(c, id); const open = 1 - (sh.late || 0); const wage = cents(wageOf(id, perks) * open); const normal = normalProfit(id, sh); const fees = id === 'hotel' ? sh.fees || 0 : 0; const g = id === 'hotel' ? guests : 0; const extra = cents(sh.extra + (g ? guestsBring(sh, g) : 0));
     const profit = cents(sh.sales + extra + fees - sh.supplies - wage - sh.wages); const left = cents(profit - sh.debt); let built = 0; let rest = 0;
     if (left > 0) { sh.debt = 0; if (sh.up) { built = Math.min(cents(left * HALF), sh.up.left); sh.up.left = cents(sh.up.left - built); } rest = cents(left - built); } else sh.debt = Math.min(-left, Math.max(0, normal));
     for (const k in sh.shares) { const pay = Math.floor(rest * sh.shares[k]) / SHARES; if (pay <= 0) continue; if (k === CITY) c.fund = cents(c.fund + pay); else (paid[k] ||= []).push({ id, name: nameOf(id, sh), shares: sh.shares[k], pay }); }
-    sh.last = { price: sh.price, sold: sh.sold, sales: sh.sales, supplies: sh.supplies, wage, shifts: sh.wages, extra, guests: g, fees, profit, built, paid: rest, weather: c.weather }; sh.tries = [...sh.tries, { p: sh.price, profit, w: c.weather }].slice(-12); sh.perf = nextPerf(sh.perf, profit, normal);
+    sh.last = { price: sh.price, sold: sh.sold, sales: sh.sales, supplies: sh.supplies, wage, shifts: sh.wages, extra, guests: g, fees, profit, built, paid: rest, weather: c.weather }; if (!sh.late) sh.tries = [...sh.tries, { p: sh.price, profit, w: c.weather }].slice(-12); if (!sh.late) sh.perf = nextPerf(sh.perf, profit, normal); sh.late = 0;
     sh.sold = sh.sales = sh.supplies = sh.wages = sh.extra = sh.fees = 0; if (sh.help) { sh.help.left = sh.help.n; sh.help.kept = {}; } if (sh.up && sh.up.left <= 0) grow(c, id);
     // What broke today and nobody repaired is fixed by its own staff, but that costs double.
     if (sh.broken) { sh.broken = false; sh.supplies = repairCost(id, perks) * 2; } else if (Math.random() < (perks.includes('handy') ? 0.05 : 0.1)) sh.broken = true;
@@ -71,8 +72,9 @@ export function awayNight(c, r, list) {
   const book = structuredClone(s.ledger); s.away.days++; if (total > 0) { r.put(total); s.away.amount = cents(s.away.amount + total); s.week = cents(s.week + total); } s.away.cost = cents((s.away.cost || 0) + r.live()); s.ledger = book; r.changed();
 }
 // The city stands still while nobody is in it. Whoever comes first makes it catch up on the nights that passed.
+// The first night ends the day that had begun, and afterwards today has sold what it would have sold by now.
 export function catchUp(c, nights) {
-  const weather = c.weather; for (let i = 0; i < nights; i++) { c.weather = c.rollWeather(); trade(c, DAY_END - DAY_START); const paid = closeShops(c); for (const id in c.people) if (!c.people[id].out) awayNight(c, c.people[id], paid[id] || []); } c.weather = weather; c.sales = {}; if (nights) seen(c);
+  if (!nights) return; const weather = c.weather; const day = DAY_END - DAY_START; const over = day * gone(c); for (let i = 0; i < nights; i++) { if (i) c.weather = c.rollWeather(); trade(c, i ? day : day - over); const paid = closeShops(c); for (const id in c.people) if (!c.people[id].out) awayNight(c, c.people[id], paid[id] || []); } c.weather = weather; c.sales = {}; trade(c, over); seen(c);
 }
 // ---- somebody who stays away for a week ----
 export function lookAway(c) {

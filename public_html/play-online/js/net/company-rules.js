@@ -17,7 +17,7 @@ export const FEE_MAX = 200;
 export const WORK_BRINGS = 1.6; // a normal shift brings the company this many times the normal wage
 export const NAME_MAX = 20;
 
-export const newShop = (id) => ({ shares: {}, boss: null, name: null, color: null, level: 1, price: BIZ[id].start, sold: 0, sales: 0, supplies: 0, wages: 0, extra: 0, acc: 0, debt: 0, broken: false, last: null, tries: [], help: null, up: null, perf: 1, hist: [], sale: {}, gone: {}, asks: [], pool: {}, fee: BIZ.hotel.fee });
+export const newShop = (id) => ({ shares: {}, boss: null, name: null, color: null, level: 1, price: BIZ[id].start, sold: 0, sales: 0, supplies: 0, wages: 0, extra: 0, acc: 0, debt: 0, broken: false, last: null, tries: [], help: null, up: null, perf: 1, hist: [], late: 0, sale: {}, gone: {}, asks: [], pool: {}, fee: BIZ.hotel.fee });
 
 // ---- who has it ----
 export const started = (sh) => Object.keys(sh.shares).length > 0; // somebody owns it
