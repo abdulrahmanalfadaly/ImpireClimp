@@ -38,3 +38,9 @@ export const BASE = 2; // how wide a statue stands, from the middle
 export const PARTY = 150; // seconds
 export const PARTY_AT = [-4.6, 20.4]; // where Teleport brings you: beside the statue, clear of the pier sign
 export const isLegend = (r) => r.topRank() >= LEGEND;
+
+// ---- moving somebody up from the dashboard ----
+export const RANK_LEVEL = [1, 3, 6, 10, 15, 20]; // the level that goes with a rank. At 15 there is a choice for every perk.
+export const deedsUpTo = (rank) => RANKS.slice(0, rank + 1).flatMap((r) => r.deeds || []);
+// What somebody at this rank should be worth: a bit more than it takes, so the first bills do not cost them the rank again, but not enough for the next one.
+export const worthFor = (rank) => { const { at } = RANKS[rank]; const next = RANKS[rank + 1]?.at ?? Infinity; return Math.ceil(Math.min(at * 1.2, (at + next) / 2)); };

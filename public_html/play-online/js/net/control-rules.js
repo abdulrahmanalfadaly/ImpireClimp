@@ -13,7 +13,7 @@ export const PERMS = {
   say: ['Send messages', 'To everybody, or to one person'],
   chat: ['Look after the chat', 'Read it, delete messages, block words and mute people'],
   remove: ['Remove people', 'Time-outs, removing somebody and letting them back in'],
-  give: ['Give things', 'Money, items, pets, tickets and more, and undo it'],
+  give: ['Give things', 'Money, items, pets, tickets, a higher rank and more, and undo it'],
   people: ['Fix players', 'Names, levels, trading, and taking things back'],
   money: ['Change prices', 'Every price in the game, trade values, how fast people earn, and loans'],
   city: ['Run the city', 'Weather, time, companies and city projects'],

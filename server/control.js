@@ -10,6 +10,7 @@ import { ENTRIES, useTune, wrongWith, sayPrice, tidyNumber } from '../public_htm
 import { isEgg } from '../public_html/play-online/js/net/pets-rules.js';
 import { BUSY, GOALS_CITY, TITLES, CREW_COLORS, CREW_GOAL_MIN, CREW_GOAL_MAX, CREW_MAX, crewPoints, weekEnd, seasonName, dayOf, titleName } from '../public_html/play-online/js/net/together-rules.js';
 import { PLOTS, HOUSES, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, plotName, houseWorth } from '../public_html/play-online/js/net/homes-rules.js';
+import { LEGEND } from '../public_html/play-online/js/net/climb-rules.js';
 import { DOCK } from '../public_html/play-online/js/net/sea-rules.js';
 import { emptyHouse, taken, owner, plotOf } from './parts/homes.js';
 import { closeDown, setFee, tidy } from './parts/companies.js';
@@ -19,7 +20,7 @@ import { openBig, off, bigEnd } from './parts/sea.js';
 import { callSly } from './parts/rob.js';
 import { openHide, stopHide } from './parts/hide.js';
 import { openFire, stopFire } from './parts/fire.js';
-import { startParty, stopParty } from './parts/climb.js';
+import { startParty, stopParty, lift, unlift } from './parts/climb.js';
 import { newGoal, goalDone, reach, newWeek, setPoints, goalOf, crewOf, quitCrew, ranking, newSeason, season, sums } from './parts/together.js';
 
 class Stop extends Error {}
@@ -102,6 +103,9 @@ const takeCash = (r, n) => { const s = r.s; const a = Math.min(Math.max(0, s.cas
 const after = (c, r) => { const t = c.tradeOf(r.id); if (t) c.endTrade(t, 'The trade was stopped'); r.changed(); c.push(r); c.fresh.people = c.fresh.square = true; };
 const tellOne = (c, id, title, body) => c.send(id, { t: 'fx', type: 'notice', data: { title, text: body } });
 
+// The newest time somebody was moved up, while it can still be undone.
+const lifted = (c, id) => c.log.findLast((l) => l.undo?.some((u) => u.id === id && u.lift));
+
 const shop = (c, id) => { one(BIZ, id, 'a company'); c.fresh.city = true; return c.shops[id]; };
 const owned = (c, id) => { const s = shop(c, id); return started(s) ? s : stop('Nobody owns that company yet.'); };
 const call = (c, id) => c.shops[id].name || `the ${BIZ[id].name}`; // a name somebody made up stands on its own
@@ -153,11 +157,17 @@ const CONTROLS = {
 
   // ---- giving ----
   give: ['give', (c, by, who, kind, args, note) => hand(c, by, who, String(kind), Array.isArray(args) ? args.slice(0, 3) : [], note)],
+  // Up to a higher rank in one click, with everything that belongs to it.
+  rankUp: ['give', (c, by, id, n) => {
+    const r = target(c, by, id); if (r.out) stop('They are removed from the city.'); const rank = int(n, 1, LEGEND, 'rank'); if (rank <= r.rankIndex()) stop(`${nameOf(r)} is already ${an(RANKS[r.rankIndex()].name).replace(/^a The/, 'The')}.`); const u = lift(r, rank); after(c, r);
+    const got = [u.cash && `${fmt(u.cash)} on their card`, u.levels && `level ${r.s.level}`, u.deeds.length && some(u.deeds.length, 'finished deed')].filter(Boolean); return { log: `moved ${nameOf(r)} up to ${RANKS[r.rankIndex()].name}`, more: `${got.length ? `They got ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}` : got[0]}.` : ''}${c.on.has(id) ? '' : ' They see it when they come back.'}`.trim(), undo: [{ id, lift: u }] };
+  }],
   undo: ['give', (c, by, at) => {
     const e = c.log.find((x) => x.at === at && x.undo) || stop('That cannot be undone any more.'); if (!by.owner && e.by !== by.id) stop('You can only undo what you gave yourself.');
-    for (const u of e.undo) { const r = has(c.people, u.id) && c.people[u.id]; if (!r) continue; if (u.gift && dropBy(c.gifts, (g) => g.id === u.gift)) { c.push(r); continue; }
+    let spent = 0; const up = e.undo.find((u) => u.lift); if (up && lifted(c, up.id) !== e) stop('They were moved up again after that. Undo the newest one first.');
+    for (const u of e.undo) { const r = has(c.people, u.id) && c.people[u.id]; if (!r) continue; if (u.gift && dropBy(c.gifts, (g) => g.id === u.gift)) { c.push(r); continue; } if (u.lift) { spent = unlift(c, r, u.lift); after(c, r); continue; }
       if (u.cash) takeCash(r, u.cash); for (const x of u.items || []) takeItem(r.s, x); for (const x of u.pets || []) takePet(r, x); for (const x of u.style || []) takeStyle(r.s, x); for (const x of u.rides || []) takeRide(c, r, x); for (const x of u.fur || []) takeFur(c, r, x); r.s.tickets = Math.max(0, r.s.tickets - (u.tickets || 0)); r.s.maps = Math.max(0, r.s.maps - (u.maps || 0)); after(c, r); }
-    delete e.undo; e.undone = true; return `took back what ${e.by === by.id ? 'was given' : `${e.who} gave`}: ${e.text}`;
+    delete e.undo; e.undone = true; return { log: up ? `took it back: ${e.text}` : `took back what ${e.by === by.id ? 'was given' : `${e.who} gave`}: ${e.text}`, more: spent ? `${fmt(spent)} of the money was already spent.` : '' };
   }],
 
   // ---- fixing players ----
@@ -295,7 +305,7 @@ const VIEWS = {
   players: (c) => ({ list: Object.values(c.people).map((r) => row(c, r)).sort((a, b) => b.on - a.on || !!a.out - !!b.out || b.seen - a.seen) }),
   person: (c, by, id) => {
     const r = person(c, id); const s = r.s; const w = crewOf(c, id); const thing = (it) => ({ uid: it.uid, name: itemName(it), stars: it.stars, value: thingValue(it) }); const count = {}; for (const f of [...s.home.store, ...s.home.items.map((i) => i.id), ...(s.house?.garden || []).map((i) => i.id)]) count[f] = (count[f] || 0) + 1;
-    return { ...row(c, r), rank: RANKS[r.rankIndex()].name, cash: s.cash, savings: s.savings, loan: s.loan, shares: Math.round(r.sharesValue()), home: r.home(), leave: s.leave > c.now() ? s.leave : 0, tickets: s.tickets, maps: s.maps, hearts: s.hearts, title: titleName(s.title), joined: r.joined, crew: w && { id: w.id, name: w.name }, house: s.house && { where: plotName(plotOf(s.house.plot)), size: HOUSES[s.house.size].name }, stand: !!s.stand, season: s.season?.id === c.season ? s.season.n : 0, gifts: c.gifts.filter((g) => g.to === id).length,
+    return { ...row(c, r), rank: RANKS[r.rankIndex()].name, rankNow: r.rankIndex(), lifted: ((l) => (l && (by.owner || l.by === by.id) ? { at: l.at, text: l.text } : null))(lifted(c, id)), cash: s.cash, savings: s.savings, loan: s.loan, shares: Math.round(r.sharesValue()), home: r.home(), leave: s.leave > c.now() ? s.leave : 0, tickets: s.tickets, maps: s.maps, hearts: s.hearts, title: titleName(s.title), joined: r.joined, crew: w && { id: w.id, name: w.name }, house: s.house && { where: plotName(plotOf(s.house.plot)), size: HOUSES[s.house.size].name }, stand: !!s.stand, season: s.season?.id === c.season ? s.season.n : 0, gifts: c.gifts.filter((g) => g.to === id).length,
       items: [...s.shelf, ...s.show, ...s.lent].map(thing), pets: s.pals.map((p) => ({ uid: p.uid, name: petTitle(p) })), style: s.style.map((k) => [k, STYLE[k].name]), rides: s.rides.map((k) => [k, RIDES[k].name]), fur: Object.entries(count).map(([k, n]) => [k, FURNITURE[k].name, n]), companies: BIZ_ORDER.filter((k) => c.shops[k].shares[id]).map((k) => [companyName(k, c.shops[k]), c.shops[k].shares[id]]), debts: s.debts.map((d) => ({ mine: d.mine, who: d.who, left: d.left })),
       log: allowed(by, 'log') ? c.log.filter((l) => about(l, id)).slice(-25).reverse().map((l) => hist(c, l)) : null, safe: by.owner || (!r.role && r.id !== by.id) };
   },

@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { City } from '../city.js';
-import { control } from '../control.js';
+import { control, view } from '../control.js';
 import { RANKS, ITEMS, PART_NAMES } from '../../public_html/play-online/js/data.js';
-import { JOB_PAY, PROJECTS } from '../../public_html/play-online/js/content.js';
+import { JOB_PAY, JOBS, PROJECTS } from '../../public_html/play-online/js/content.js';
+import { nice } from '../../public_html/play-online/js/state.js';
 import { VALUES } from '../../public_html/play-online/js/net/values.js';
 import { fairPrice } from '../../public_html/play-online/js/net/truck-rules.js';
-import { DEEDS, LEGEND, PARTY, SPOTS, deedsFor, helpFor } from '../../public_html/play-online/js/net/climb-rules.js';
+import { DEEDS, LEGEND, PARTY, SPOTS, RANK_LEVEL, deedsFor, deedsUpTo, helpFor, worthFor } from '../../public_html/play-online/js/net/climb-rules.js';
 
 const town = (...names) => { let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); return e.r; }); return { c, r, sent, wait: (ms) => { t += ms; c.tick(1); }, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data), news: () => sent.filter(([, m]) => m.t === 'news').map(([, m]) => m) }; };
 const ok = (x) => { assert.ok(!x.err, x.err); return x; };
@@ -39,3 +40,23 @@ test('a city project can still be helped after it is built, up to what counts as
   ok(c.act(a.id, 'chip', ['garden', 10])); assert.equal(deedsFor(a, LEGEND)[0].n, 1, 'ten dollars is not enough'); for (const id of ['garden', 'stage', 'light']) ok(c.act(a.id, 'chip', [id, helpFor(id)])); assert.ok(a.s.deeds.includes('projects'));
 });
 test('the dashboard can start and stop a party', () => { const { c, r: [a] } = town('Ana'); const by = { name: 'Boss', owner: true }; const x = control(c, by, 'party', []); assert.ok(!x.err, x.err); assert.ok(c.party); assert.ok(control(c, by, 'party', []).err); assert.ok(!control(c, by, 'end', ['party']).err); assert.equal(c.party, null); assert.ok(a); });
+const OWNER = { id: 'owner', name: 'Sami', owner: true, dash: true, can: [] }; const own = (c, name, ...a) => control(c, OWNER, name, a); const seenOn = (c, r) => view(c, OWNER, 'person', r.id);
+test('the dashboard moves somebody up to any rank in one click, and everything goes with it', () => {
+  for (let n = 1; n <= LEGEND; n++) {
+    const { c, r: [a, b], wait, fx } = town('Ana', 'Ben'); wait(1000); const x = ok(own(c, 'rankUp', a.id, n)); assert.match(x.did, new RegExp(`moved Ana up to ${RANKS[n].name}`)); assert.equal(a.rankIndex(), n); assert.equal(a.topRank(), n); assert.equal(seenOn(c, a).rank, RANKS[n].name);
+    assert.ok(a.net() >= RANKS[n].at && a.net() < (RANKS[n + 1]?.at ?? Infinity)); assert.equal(a.s.level, RANK_LEVEL[n]); assert.ok(a.s.picks <= 14); assert.deepEqual([...a.s.deeds].sort(), deedsUpTo(n).sort()); assert.equal(a.jobPay('delivery'), nice(JOB_PAY[n] * (JOBS.delivery.x || 1) * a.rested())); assert.equal(a.s.cash, 50, 'the money is on the card, so nobody can steal it'); assert.equal(a.s.week, 0);
+    wait(1000); assert.deepEqual(fx(a.id, 'ranked').map((d) => d.rank), [n], 'one message, for the rank they got'); assert.equal(fx(a.id, 'deed').length, 0); assert.equal(b.rankIndex(), 0); assert.deepEqual(c.legends, n === LEGEND ? [a.id] : []); assert.equal(!!c.party, n === LEGEND);
+    assert.match(own(c, 'rankUp', a.id, n).err, /already/); const e = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(e.people[a.id].topRank(), n);
+  }
+});
+test('moving up can be taken back, newest first, and leaves what somebody did themselves', () => {
+  const { c, r: [a], wait } = town('Ana'); wait(1000); const start = JSON.stringify([a.net(), a.topRank(), a.s.level, a.s.picks, a.s.deeds, a.s.step, a.s.floors, a.s.cash]); const now = () => JSON.stringify([a.net(), a.topRank(), a.s.level, a.s.picks, a.s.deeds, a.s.step, a.s.floors, a.s.cash]);
+  ok(own(c, 'rankUp', a.id, 1)); const one = seenOn(c, a).lifted.at; wait(1000); const mid = now(); ok(own(c, 'rankUp', a.id, LEGEND)); const two = seenOn(c, a).lifted.at; wait(1000); assert.ok(c.party); a.s.history.push({ day: 1, net: a.net(), profit: 0 });
+  assert.match(own(c, 'undo', one).err, /newest/); ok(own(c, 'undo', two)); assert.equal(now(), mid); assert.deepEqual(c.legends, []); assert.equal(c.party, null); assert.equal(new City(JSON.parse(JSON.stringify(c.pack()))).people[a.id].topRank(), 1, 'also after a restart'); ok(own(c, 'undo', one)); assert.equal(now(), start); assert.equal(seenOn(c, a).lifted, null); wait(1000); assert.equal(now(), start);
+  // Money that was spent on a company stays in the company, and a deed they really did stays done.
+  ok(own(c, 'rankUp', a.id, 3)); for (const id of ['coffee', 'pizza']) ok(c.act(a.id, 'buyCompany', [id])); const x = ok(own(c, 'undo', seenOn(c, a).lifted.at)); assert.match(x.more, /already spent/); assert.deepEqual(a.s.deeds, ['companies']); assert.ok(a.s.savings >= 0 && a.s.cash >= 0 && a.topRank() < 3);
+});
+test('somebody who is away, owes money or is rich already can be moved up too', () => {
+  const { c, r: [a, b, d], wait, fx } = town('Ana', 'Ben', 'Dan'); a.s.loan = 90; c.leave(a.id); assert.match(ok(own(c, 'rankUp', a.id, 2)).more, /come back/); assert.equal(a.rankIndex(), 2); c.connect(a); wait(1000); assert.equal(fx(a.id, 'ranked').at(-1).rank, 2);
+  rich(b, 3e6); wait(1000); assert.equal(b.topRank(), 2); const net = b.net(); ok(own(c, 'rankUp', b.id, 4)); assert.equal(b.net(), net, 'no money for somebody who has enough'); assert.equal(b.rankIndex(), 4); RANKS.forEach((r, i) => assert.ok(!i || worthFor(i) > r.at)); for (const bad of [0, 6, 'x', null, undefined]) assert.ok(own(c, 'rankUp', d.id, bad).err); c.putOut(d); assert.ok(own(c, 'rankUp', d.id, 1).err);
+});
