@@ -1,6 +1,7 @@
 // Companies: eight buildings that are bought once and then belong to whoever has their shares. Used by the server and by the browser.
 import { nice, cents } from '../state.js';
 import { BIZ, BIZ_ORDER, LEVELS, RANKS } from '../data.js';
+import { menuBrings } from './inside-rules.js';
 
 export { BIZ, BIZ_ORDER };
 export const SHARES = 100; // every company has a hundred shares, so one share is one percent
@@ -17,7 +18,7 @@ export const FEE_MAX = 200;
 export const WORK_BRINGS = 1.6; // a normal shift brings the company this many times the normal wage
 export const NAME_MAX = 20;
 
-export const newShop = (id) => ({ shares: {}, boss: null, name: null, color: null, level: 1, price: BIZ[id].start, sold: 0, sales: 0, supplies: 0, wages: 0, extra: 0, acc: 0, debt: 0, broken: false, last: null, tries: [], help: null, up: null, perf: 1, hist: [], late: 0, sale: {}, gone: {}, asks: [], pool: {}, fee: BIZ.hotel.fee });
+export const newShop = (id) => ({ shares: {}, boss: null, name: null, color: null, level: 1, price: BIZ[id].start, sold: 0, sales: 0, supplies: 0, wages: 0, extra: 0, acc: 0, debt: 0, broken: false, last: null, tries: [], help: null, up: null, perf: 1, hist: [], late: 0, sale: {}, gone: {}, asks: [], pool: {}, fee: BIZ.hotel.fee, items: null, store: [], menu: null }); // things inside stay as they came until the boss moves something
 
 // ---- who has it ----
 export const started = (sh) => Object.keys(sh.shares).length > 0; // somebody owns it
@@ -63,7 +64,7 @@ export const unitCost = (id, perks = []) => cents(BIZ[id].unit * (perks.includes
 export const wageOf = (id, perks = []) => Math.round(BIZ[id].wage * (perks.includes('boss') ? 0.9 : 1));
 // How many people would buy over a whole day at this price.
 export function demand(id, sh, { weather = 'sunny', built = 0, perks = [] } = {}, price = sh.price) {
-  const d = BIZ[id]; return d.base * LEVELS[sh.level - 1].base * Math.max(0, 1 - price / topPrice(id, sh)) * d.weather[weather] * (sh.broken ? 0.5 : 1) * (1 + built * 0.04) * (perks.includes('regulars') ? 1.08 : 1);
+  const d = BIZ[id]; return d.base * LEVELS[sh.level - 1].base * Math.max(0, 1 - price / topPrice(id, sh)) * d.weather[weather] * (sh.broken ? 0.5 : 1) * (1 + built * 0.04) * (perks.includes('regulars') ? 1.08 : 1) * (1 + menuBrings(id, sh.menu, weather) / 100);
 }
 // The price that earns the most, and what a well run company of this size earns on a normal day.
 export const bestPrice = (id, sh, perks = []) => (topPrice(id, sh) + unitCost(id, perks)) / 2;

@@ -26,6 +26,7 @@ import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { ShowJob } from './jobs-show.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
 import { Room } from './net/room.js';
+import { Inside } from './net/inside.js';
 import { esc } from './ui.js';
 import { JOBS, JOB_ORDER, RUSH, PROJECTS } from './content.js';
 import { BIZ, BIZ_ORDER, BREAKS, RIDES } from './data.js';
@@ -137,7 +138,7 @@ async function boot() {
   areas = new Areas({ world, me, ui, snd: sound, thumbs, hooks: ui.hooks, others, tags, project });
 
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
-  let scene = null; let room = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
+  let scene = null; let room = null; let shop = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
   const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob, studio: ShowJob }[k](ctx)); };
   const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
@@ -159,10 +160,10 @@ async function boot() {
     });
   }
   function goGarden() { if (scene || held()) return; garden ||= new Garden(ctx); me.homeOpen = 'garden'; enter(garden); const q = me.s.pals.find((p) => p.uid === me.s.pal); garden.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (garden.pet && q) growPal(garden.pet, petStage(q)); }
-  // Into a home, your own or somebody else's. The city says who is there. From one home you can go straight to the next.
+  // Into a home, your own or somebody else's, or into a company. The city says who is there. From one home you can go straight to the next.
   async function goInside(id) {
     if (busy || (scene && !scene.room) || (!scene && held())) return; busy = true; const r = await me.act('visit', id); busy = false; if (r.err) { ui.no(r.err); return; } if (scene?.room) { scene.shut = true; /* the city already knows you went on */ scene.close(); } if (scene) return;
-    const own = id === me.id; if (own) document.querySelectorAll('.toast.bell').forEach((t) => t.remove()); room ||= new Room(ctx); room.show(r); enter(room); room.start(() => { leave(); ui.hud(); });
+    const own = id === me.id; if (own) document.querySelectorAll('.toast.bell').forEach((t) => t.remove()); const go = r.company ? (shop ||= new Inside(ctx)) : (room ||= new Room(ctx)); go.show(r); enter(go); go.start(() => { leave(); ui.hud(); });
   }
   me.on('homebad', () => { if (scene && (scene === garden || (scene === room && room.own))) { scene.pick(null); scene.build(); scene.fill(); scene.stand(); ui.toast('home', '', 'That could not be saved, so it went back to how it was.'); } });
 

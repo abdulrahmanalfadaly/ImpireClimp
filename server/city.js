@@ -131,7 +131,7 @@ export class City {
   total() { return Object.values(this.people).reduce((a, r) => a + r.s.best, 0); }
   view() {
     const total = this.total(); const floors = towerFloors(total);
-    const shops = {}; for (const id of BIZ_ORDER) { const { acc, ...rest } = this.shops[id]; shops[id] = rest; }
+    const shops = {}; for (const id of BIZ_ORDER) { const { acc, items, store, ...rest } = this.shops[id]; shops[id] = rest; }
     return { name: this.name, day: this.day, minute: this.minute, paused: this.rules.pause, off: Object.keys(this.rules).filter((k) => this.rules[k] === false), money: { fee: this.rules.fee, share: this.rules.share, keep: this.rules.keep }, weather: this.weather, forecast: this.forecast, trend: this.trend, shops, projects: this.projects, fund: Math.round(this.fund), stall: this.stall, feed: this.feed.slice(-30), tower: { floors, total: Math.round(total), next: towerNext(total) } };
   }
   // What each part wants everybody to know, by name.
@@ -327,7 +327,7 @@ const ACTIONS = {
   pet(c, r, uid) { r.s.pal = r.s.pals.some((p) => p.uid === uid) ? uid : null; r.syncPets(); },
   care(c, r, uid, what) { const p = r.s.pals.find((x) => x.uid === uid); if (!p) return no('That is not your pet.'); if (what !== 'feed' && what !== 'play') return no('Take it for a walk outside.'); if (p.did[what] === c.day) return no('Once a day is enough.'); const x = r.care(uid, what); if (!x) return no('Not enough money yet.'); c.grew(r, p, x); return {}; },
   namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p || isEgg(p.kind)) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
-  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough money yet.'); },
+  buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && !FURNITURE[id].biz && r.buyFurniture(id) ? {} : no('Not enough money yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
   home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); c.roomChanged(r); return {}; },
   // showing off

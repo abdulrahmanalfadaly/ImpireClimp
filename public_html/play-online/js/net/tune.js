@@ -8,6 +8,7 @@ import { RATES } from './money-rules.js';
 import { PRIZES } from './park-rules.js';
 import { SITE_COST, setSiteCost } from './course-rules.js';
 import { LOT_FEE, setLotFee } from './square-rules.js';
+import { MENU } from './inside-rules.js';
 import * as club from './together-rules.js';
 
 const MOST = 1e9; const TIMES = '×';
@@ -41,7 +42,7 @@ export const GROUPS = {
   gifts: { title: 'Gift shop', rows: costs('fur', FURNITURE, (f) => sold(f) && f.gift) },
   prizes: { title: 'Fun Park prizes', note: 'These are paid with tickets, not with money.', rows: PRIZES.map((p) => one(`tix.${p[1]}`, PRIZE[p[0]][p[1]].name, p, 2, 1, 1e6, 'tickets')) },
   projects: { title: 'City projects', rows: costs('project', PROJECTS) },
-  other: { title: 'Bank and other fees', rows: [one('bank.saving', 'Savings grow every night, up to $10,000', RATES, 'saving', 0, 20, '%'), one('bank.loan', 'A bank loan costs every night', RATES, 'loan', 0, 50, '%'), one('fee.lot', 'The auction house keeps', held(() => Math.round(LOT_FEE * 1e4) / 100, (n) => setLotFee(n / 100)), 'n', 0, 50, '%'), one('fee.course', 'Your own jumping course', held(() => SITE_COST, setSiteCost), 'n', 1), ...(club.setCrewCost ? [one('fee.crew', 'Starting a crew', held(() => club.CREW_COST, club.setCrewCost), 'n', 1)] : [])] },
+  other: { title: 'Bank and other fees', rows: [one('menu.best', 'A company sells something that fits today\'s weather: more customers', MENU, 'best', 0, 50, '%'), one('menu.daily', 'A company sells something that is good every day: more customers', MENU, 'daily', 0, 50, '%'), one('bank.saving', 'Savings grow every night, up to $10,000', RATES, 'saving', 0, 20, '%'), one('bank.loan', 'A bank loan costs every night', RATES, 'loan', 0, 50, '%'), one('fee.lot', 'The auction house keeps', held(() => Math.round(LOT_FEE * 1e4) / 100, (n) => setLotFee(n / 100)), 'n', 0, 50, '%'), one('fee.course', 'Your own jumping course', held(() => SITE_COST, setSiteCost), 'n', 1), ...(club.setCrewCost ? [one('fee.crew', 'Starting a crew', held(() => club.CREW_COST, club.setCrewCost), 'n', 1)] : [])] },
 };
 export const ENTRIES = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, { rows }]) => rows.flatMap((r) => r.cells || [r]).filter(Boolean).map((e) => [e.key, Object.assign(e, { group: g, normal: e.obj[e.prop] })])));
 const ASK = Object.fromEntries(Object.keys(ITEMS).map((k) => [k, { ask: ITEMS[k].ask, parts: ITEMS[k].parts, value: ITEMS[k].value }]));

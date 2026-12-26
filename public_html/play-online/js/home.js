@@ -13,6 +13,7 @@ export class Home {
   // What is being arranged, and where. The garden uses the same tools with its own answers.
   get list() { return this.game.s.home.items; }
   fits(it, skip) { return this.game.fits(it, skip); }
+  get full() { return 'Put something away first. A bigger house has a bigger room.'; }
   model(it) { return it.id; }
   mine(id) { return !FURNITURE[id].out; }
   measure() { this.n = this.m = this.game.roomSize(); }
@@ -50,7 +51,7 @@ export class Home {
   h_ok() { this.pick(null); }
   h_place(id) {
     const { n, m } = this; const h = this.game.s.home; const [w, d] = FURNITURE[id].size; let it = null; const mid = (n - 1) / 2; const cells = []; for (let r = 0; r < 2; r++) for (let x = 0; x < n; x++) for (let z = 0; z < m; z++) cells.push([x, z, r]); const far = FURNITURE[id].flat ? (c) => Math.hypot(c[0] + w / 2 - mid, c[1] + d / 2 - mid) : (c) => Math.min(c[0], c[1]) * 4 + c[0] + c[1]; cells.sort((a, b) => a[2] - b[2] || far(a) - far(b));
-    for (const [x, z, r] of cells) if (this.fits({ id, x, z, r })) { it = { id, x, z, r }; break; } if (!it) { this.snd.play('no'); this.ui().toast('home', 'No room for that', 'Put something away first. A bigger house has a bigger room.'); return; }
+    for (const [x, z, r] of cells) if (this.fits({ id, x, z, r })) { it = { id, x, z, r }; break; } if (!it) { this.snd.play('no'); this.ui().toast('home', 'No room for that', this.full); return; }
     h.store.splice(h.store.indexOf(id), 1); this.list.push(it); const o = this.add(it); this.snd.play('snap'); this.bits.burst(o.position.clone().setY(0.4), ['#ffc83d', '#ffffff'], 16, 5); this.game.changed(); this.pick(o); this.stand(); this.game.save();
   }
   h_turn() { const { it } = this.sel.userData; const was = it.r; for (let i = 1; i < 4; i++) { it.r = (was + i) % 4; const c = this.clamp(it, it.x, it.z); const { x, z } = it; Object.assign(it, c); if (this.fits(it, it)) { this.set(this.sel); this.snd.play('ratchet'); this.stand(); this.game.save(); return; } it.x = x; it.z = z; } it.r = was; this.snd.play('no'); }

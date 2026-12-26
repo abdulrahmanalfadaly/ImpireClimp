@@ -107,9 +107,10 @@ export class Room extends Home {
   async again() { const r = await this.real.act('visit', this.who.id); if (this.el.hidden) return; if (r.err) { this.shut = true; this.close(); return; } this.on = r.on; this.sent = null; this.sync(r.people); this.flip(); }
 
   // ---- things you can do ----
+  taken() { return new Set([...this.folk.values()].filter((a) => a.seat).map((a) => a.seat.join())); }
   // What is close enough to use. A thing whose seats are all taken does not count.
   find(x, z) {
-    let best = null; const taken = new Set([...this.folk.values()].filter((a) => a.seat).map((a) => a.seat.join())); this.list.forEach((it, i) => {
+    let best = null; const taken = this.taken(); this.list.forEach((it, i) => {
       const u = USES[it.id]; if (!u) return; const p = spotOf(it, this.n); const d = Math.hypot(Math.max(0, Math.abs(x - p.x) - p.a / 2), Math.max(0, Math.abs(z - p.z) - p.b / 2)); if (d > 0.75) return; let k = null; let q = d;
       if (u.seats) { let bd = 1e9; u.seats.forEach((_, j) => { if (taken.has(`${i},${j}`)) return; const s = seatAt(it, j, this.n); const e = Math.hypot(s.x - x, s.z - z); if (e < bd) { bd = e; k = j; } }); if (k === null) return; q += Math.min(1, bd) * 0.2; }
       if (!best || q < best.q) best = { i, k, q, say: u.off && this.on[keyOf(it)] ? u.off : u.say };
@@ -146,7 +147,7 @@ export class Room extends Home {
     const a = this.my; if (!a) return; if (hit && USES[hit.it.id]) { const i = this.list.indexOf(hit.it); if (a.seat?.[0] === i) { this.rise(); return; } const q = this.pickSeat(i, hit.point); if (!q) { this.ui().no('Somebody is already there.'); return; } if (a.seat) this.rise(); this.want = q; const s = q.k === null ? { x: hit.point.x, z: hit.point.z } : seatAt(hit.it, q.k, this.n); this.go(s.x, s.z); return; }
     const p = this.ground(e); if (!p) return; if (a.seat) this.rise(); this.want = null; this.go(p.x, p.z);
   }
-  pickSeat(i, at) { const it = this.list[i]; const u = USES[it.id]; if (!u.seats) return { i, k: null }; const taken = new Set([...this.folk.values()].filter((a) => a.seat).map((a) => a.seat.join())); let best = null; let bd = 1e9; u.seats.forEach((_, k) => { if (taken.has(`${i},${k}`)) return; const s = seatAt(it, k, this.n); const d = Math.hypot(s.x - at.x, s.z - at.z); if (d < bd) { bd = d; best = { i, k }; } }); return best; }
+  pickSeat(i, at) { const it = this.list[i]; const u = USES[it.id]; if (!u.seats) return { i, k: null }; const taken = this.taken(); let best = null; let bd = 1e9; u.seats.forEach((_, k) => { if (taken.has(`${i},${k}`)) return; const s = seatAt(it, k, this.n); const d = Math.hypot(s.x - at.x, s.z - at.z); if (d < bd) { bd = d; best = { i, k }; } }); return best; }
   go(x, z) { const a = this.my; const h = this.n / 2; this.path = this.floor.route(a.x, a.z, Math.max(-h, Math.min(h, x)), Math.max(-h, Math.min(h, z))); }
   key(e, on) {
     if (!on) return; if (this.snap) { if (e.repeat) return; if (e.code === 'Escape') this.snap.leave(); else if (e.code === 'Space' || e.code === 'Enter') this.snap.shoot(); return; } if (this.deco) { if (e.code === 'Escape') { if (this.sel) this.pick(null); else this.h_done(); } else super.key(e, on); return; } if (e.repeat) return; if (e.code === 'Escape') { if (this.my?.seat) this.rise(); else this.close(); return; } if (e.code === 'KeyE' || e.code === 'Enter') { this.h_use(); return; } const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (n) this.hit(+n[1] - 1);

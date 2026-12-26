@@ -13,6 +13,8 @@ export const USES = {
   mattress: { say: 'Lie down', seats: [[0, 0.4, 0.92, 0, 'lie']] },
   bed: { say: 'Lie down', seats: [[-0.42, 0.84, 0.86, 0, 'lie'], [0.42, 0.84, 0.86, 0, 'lie']] },
   sofa: { say: 'Sit down', seats: [[-0.55, 0.2, 0.26, 0, 'sit'], [0.55, 0.2, 0.26, 0, 'sit']] },
+  guests: { say: 'Sit down', seats: [[-0.86, 0.06, 0, PI / 2, 'sit'], [0.86, 0.06, 0, -PI / 2, 'sit']] },
+  hay: { say: 'Sit down', seats: [[-0.45, 0.04, 0.12, 0, 'sit'], [0.45, 0.04, 0.12, 0, 'sit']] },
   beanbag: { say: 'Sit down', seats: [[0, 0.02, 0.12, 0, 'sit']] },
   desk: { say: 'Sit at the desk', seats: [[0, 0.1, 0.5, PI, 'type']] },
   setup: { say: 'Play a game', seats: [[0.1, 0.12, 0.56, PI, 'type']] },
@@ -42,9 +44,9 @@ export const seatsIn = (items) => items.flatMap((it, i) => (USES[it.id]?.seats |
 export const same = (a, b) => !!a && !!b && a.id === b.id && a.x === b.x && a.z === b.z && a.r === b.r;
 export const keyOf = (it) => `${it.id}/${it.x}/${it.z}`; // what a switched thing is called, so it forgets when it is moved away
 
-// ---- walking. `floor` knows which spots are free, and finds the way around the furniture. ----
+// ---- walking. `solid` are squares of the building itself, as [x, z, wide, deep]. `floor` knows which spots are free, and finds the way around the furniture. ----
 export class Floor {
-  constructor(items, n) { this.n = n; this.boxes = items.filter((it) => !FURNITURE[it.id].flat).map((it) => { const p = spotOf(it, n); const a = p.a / 2 - 0.06; const b = p.b / 2 - 0.06; return [[p.x - a, p.x + a], [p.z - b, p.z + b]]; }); }
+  constructor(items, n, solid = []) { this.n = n; this.boxes = items.filter((it) => !FURNITURE[it.id].flat).map((it) => { const p = spotOf(it, n); const a = p.a / 2 - 0.06; const b = p.b / 2 - 0.06; return [[p.x - a, p.x + a], [p.z - b, p.z + b]]; }); for (const [x, z, w, d] of solid) this.boxes.push([[x - n / 2, x + w - n / 2], [z - n / 2, z + d - n / 2]]); }
   free(x, z, r = BODY) { const h = this.n / 2 - r; return Math.abs(x) <= h && Math.abs(z) <= h && !this.boxes.some(([bx, bz]) => inside(x, [bx[0] - r, bx[1] + r]) && inside(z, [bz[0] - r, bz[1] + r])); }
   // Whether you can walk straight from one spot to the other.
   clear(x0, z0, x1, z1) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.12)); for (let i = 1; i <= n; i++) if (!this.free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false; return true; }
@@ -64,4 +66,4 @@ export class Floor {
   step(x, z, dx, dz) { if (!this.free(x, z)) { const q = this.nearest(x, z); return q ? [x + (q.x - x) * 0.3, z + (q.z - z) * 0.3] : [x, z]; } if (this.free(x + dx, z + dz)) return [x + dx, z + dz]; if (this.free(x + dx, z)) return [x + dx, z]; if (this.free(x, z + dz)) return [x, z + dz]; return [x, z]; }
 }
 // Where you stand when you come in: the free spot nearest to the front corner, not on top of somebody else.
-export function entry(items, n, people = []) { const f = new Floor(items, n); const h = n / 2 - 1.4; for (let i = 0; i < 8; i++) { const q = f.nearest(h - i * 0.8, h - ((i * 3) % 4) * 0.7); if (q && !people.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.6)) return [q.x, q.z]; } const q = f.nearest(h, h); return q ? [q.x, q.z] : [h, h]; }
+export function entry(items, n, people = [], solid = []) { const f = new Floor(items, n, solid); const h = n / 2 - 1.4; for (let i = 0; i < 8; i++) { const q = f.nearest(h - i * 0.8, h - ((i * 3) % 4) * 0.7); if (q && !people.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.6)) return [q.x, q.z]; } const q = f.nearest(h, h); return q ? [q.x, q.z] : [h, h]; }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mats } from './kit.js';
 import { Fine, loft, tube, sheet, lock, shade, ring, S, N } from './loft.js';
+import { drawTable, drawHay } from './insides.js';
 import { makeFish, makePet } from './pets.js';
 import { mural } from './murals.js';
 import { makePlayer } from './people.js';
@@ -35,6 +36,8 @@ const heart = (R, d) => { const q = new THREE.Shape(); q.moveTo(0, -R); q.bezier
 const clear = (geo, color, opacity, y = 0) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.06, depthWrite: false })); m.userData.ownMaterial = true; m.position.y = y; return m; };
 
 const F = {
+  // For companies: the table takes the colour of the company there.
+  guests(k) { drawTable(k); }, hay(k) { drawHay(k); },
   mattress(k) {
     k.add(loft([[0, 0.8, 1.24], [0.04, 0.855, 1.29], [0.22, 0.86, 1.3], [0.27, 0.82, 1.255]], { seg: 32, n: 9, steps: 2 }), '#e9e4da'); for (const y of [0.035, 0.235]) k.add(tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * PI * 2; const f = (v) => Math.sign(v) * Math.abs(v) ** 0.24; return [f(Math.sin(a)) * 0.858, y, f(Math.cos(a)) * 1.298]; }), 0.014, { seg: 60, sides: 5, closed: true }), '#b9c4da'); for (let i = 0; i < 7; i++) k.box(1.66, 0.006, 0.045, '#b9c4da', 0, 0.266, -1.08 + i * 0.17); for (let i = 0; i < 10; i++) k.ball(0.022, '#8fa0c4', -0.6 + (i % 5) * 0.3, 0.272, i < 5 ? -1.02 : -0.55, { s: [1, 0.4, 1], seg: 8, rows: 5 });
     // A patch, a flat pillow, and a crumpled blanket hanging over one side.

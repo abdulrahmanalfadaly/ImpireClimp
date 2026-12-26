@@ -1,6 +1,7 @@
 // Companies: buying them alone or together, shares, what they earn every night, upgrades, and working in them.
 import { no, has, amt } from '../tools.js';
 import { badName } from '../control.js';
+import { clearUp, roomFor } from './inside.js';
 import { DAY_START, DAY_END, COMPANY_COLORS } from '../../public_html/play-online/js/data.js';
 import { PROJECTS } from '../../public_html/play-online/js/content.js';
 import {
@@ -29,7 +30,7 @@ function found(c, id, parts) {
   for (const r of l) { r.gainXp(60); r.learn('invest'); r.changed(); c.push(r); } const names = l.map(name); c.news('flag', `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} bought the ${BIZ[id].name}!`, sh.boss); c.all({ t: 'opened', id }); seen(c); c.fresh.people = true;
 }
 // The company goes back to the city, and the sign FOR SALE goes up again.
-export function closeDown(c, id) { emptyPool(c, id); c.shops[id] = newShop(id); if (id === 'hotel') for (const r of Object.values(c.people)) if (r.s.hotel) c.checkOut(r, 'closed'); seen(c); c.fresh.people = true; }
+export function closeDown(c, id) { emptyPool(c, id); c.shops[id] = newShop(id); if (id === 'hotel') for (const r of Object.values(c.people)) if (r.s.hotel) c.checkOut(r, 'closed'); seen(c); c.fresh.people = true; c.roomChanged?.(roomFor(id)); }
 const capped = (r) => { const n = r.runs(); return n < companiesMax(r.topRank()) ? null : `You already run ${n} ${n === 1 ? 'company' : 'companies'}. ${noMore(r.topRank()) ? 'That is the most anybody can run.' : 'You can run one more with the next rank.'}`; };
 
 // ---- a day of business ----
@@ -67,7 +68,7 @@ export function closeShops(c) {
   }
   return paid;
 }
-function grow(c, id) { const sh = c.shops[id]; sh.up = null; sh.level++; c.news('up', `${nameOf(id, sh)} got something new: ${BIZ[id].upgrades[sh.level - 2].toLowerCase()}`, sh.boss); for (const k in sh.shares) if (c.on.has(k)) tell(c, k, 'upgraded', { id }); seen(c); }
+function grow(c, id) { const sh = c.shops[id]; sh.up = null; sh.level++; clearUp(c, id); c.roomChanged(roomFor(id)); c.news('up', `${nameOf(id, sh)} got something new: ${BIZ[id].upgrades[sh.level - 2].toLowerCase()}`, sh.boss); for (const k in sh.shares) if (c.on.has(k)) tell(c, k, 'upgraded', { id }); seen(c); }
 // One night for somebody who is not here: their companies pay them, and their house costs money.
 export function awayNight(c, r, list) {
   const s = r.s; const total = cents(list.reduce((a, p) => a + p.pay, 0)); s.away ||= { days: 0, amount: 0, cost: 0 }; if (!counts(c, r)) { c.fund = cents(c.fund + total); return; }

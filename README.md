@@ -6,6 +6,7 @@ A 3D browser game for many players. Everyone lives in one shared city, where you
 
 - **City centre:** repair and sell things, do street jobs, buy companies, and reach a weekly goal with a crew of two or three friends to get the cup. Jump off the city tower with a glider and fly through golden rings to a target: the wind changes every ten minutes, and a taller tower gives a longer flight.
 - **Companies:** eight buildings with a FOR SALE sign, from a cafe for $3,000 to the Skyline Studio for $2,000,000. You buy one once, alone or together with others, and give it your own name and colour. It earns by itself every night, and more when players work there. Each company has 100 shares: sell them, give them away, or buy into somebody else's company. The price of a share follows how well the company does. Whoever has the most shares is the boss. Everybody can run one company at first, and one more with each rank.
+- **Inside your company:** walk into any company that somebody owns and see its customers. The boss can decorate it and choose three things to sell. A menu that fits the weather brings up to 10% more customers, and a bad one costs nothing.
 - **Homes:** everybody starts homeless, which costs nothing, but tired people earn 10% less. A room in the hotel is open once a player owns the hotel, and its guests earn 10% more. A house of your own can be decorated and visited, and collects likes, and its living costs climb with your rank.
 - **Sounds:** every area has its own music, you hear footsteps, and the settings have a slider for the music and one for the sounds.
 - **A collection book:** every rare thing, pet, outfit, fish and mural you ever found, with empty places for the rest and a golden trophy for each full page.
@@ -91,6 +92,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `server/dashboard.js`: signing in to the dashboard
 - `public_html/play-online/js/admin/`: the pages of the dashboard
 - `server/parts/companies.js`, `js/net/company-rules.js` and `js/net/company.js`: companies, shares and hiring
+- `server/parts/inside.js`, `js/net/inside-rules.js`, `js/net/inside.js`, `js/insides.js` and `js/sells.js`: the insides of companies, their customers and their menus
 - `server/migrate.js`: turns a city saved before there were companies into one with companies
 - `pictures/`: makes new pictures for the game with an AI picture service, only while building it. See its own README.
 - `server/parts/`: one file for each area of the city. Each has matching files in `js/net/`: its rules, and how it looks.

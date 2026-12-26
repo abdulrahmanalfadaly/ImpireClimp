@@ -114,6 +114,8 @@ export const FURNITURE = {
   hottub: { name: 'Hot tub', cost: 16000, size: [3, 3], comfort: 12 },
   robot: { name: 'Robot butler', cost: 30000, size: [1, 1], comfort: 14 },
   statue: { name: 'Golden you', cost: 75000, size: [1, 1], comfort: 18, note: 'A solid gold statue of the boss.' },
+  // Only for companies. `biz` means they are not sold for a home.
+  guests: { name: 'Table for two', cost: 90, size: [3, 1], comfort: 0, biz: true }, hay: { name: 'Hay bale', cost: 25, size: [2, 1], comfort: 0, biz: true },
   // From the gift shop. `gift` means you can only buy them for somebody else.
   bouquet: { name: 'Flower bouquet', cost: 20, size: [1, 1], comfort: 2, gift: true },
   balloons: { name: 'Bunch of balloons', cost: 30, size: [1, 1], comfort: 2, gift: true },
