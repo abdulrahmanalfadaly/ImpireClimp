@@ -5,12 +5,12 @@ import { whole } from './loft.js';
 
 class Studio {
   constructor() {
-    const r = this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(220, 220); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping;
+    const r = this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(220, 220); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(26, 1, 0.1, 400); const l = new THREE.DirectionalLight('#fff4e0', 3); l.position.set(3, 5, 6); this.scene.add(l, new THREE.HemisphereLight('#eaf3ff', '#a08a70', 1.6));
   }
-  // `ry` and `rx` turn the model and lift the camera, and a small `fit` comes closer.
-  shoot(o, ry = -0.5, rx = 0.32, fit = 1) {
-    const { cam, scene, r } = this; const p = new THREE.Group(); p.add(o); p.rotation.set(0, ry, 0); scene.add(p); const s = new THREE.Box3().setFromObject(p).getBoundingSphere(new THREE.Sphere()); const d = (s.radius * fit) / Math.sin((13 * Math.PI) / 180);
+  // `ry` and `rx` turn the model and lift the camera, and a small `fit` comes closer. `size` is how many dots wide the picture gets.
+  shoot(o, ry = -0.5, rx = 0.32, fit = 1, size = 220) {
+    const { cam, scene, r } = this; if (r.domElement.width !== size) r.setSize(size, size); const p = new THREE.Group(); p.add(o); p.rotation.set(0, ry, 0); scene.add(p); const s = new THREE.Box3().setFromObject(p).getBoundingSphere(new THREE.Sphere()); const d = (s.radius * fit) / Math.sin((13 * Math.PI) / 180);
     cam.position.set(s.center.x, s.center.y + Math.sin(rx) * d, s.center.z + Math.cos(rx) * d); cam.lookAt(s.center); r.render(scene, cam); free(p);
   }
   url(type = 'image/png') { return this.r.domElement.toDataURL(type, 0.9); }

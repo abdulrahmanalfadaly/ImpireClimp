@@ -16,7 +16,6 @@ export const MINUTE_RATE = (DAY_END - DAY_START) / DAY_SECONDS;
 export const SAVINGS_CAP = 10000; // interest is only paid on this much, so money keeps moving
 export const SHOW_MAX = 3; // things on your stand
 export const STALL_MAX = 4; // things you can have for sale at the market
-export const HAIR_LIST = ['short', 'long', 'curly', 'cap', 'hijab'];
 export const PHRASES = ['Hi!', 'Follow me!', 'Want to trade?', 'Nice one!', 'Want to work for me?', 'Look at my stand!', 'Good game!', 'Thank you!', 'Race you!', 'Brb'];
 export const EMOTES = { wave: 'Wave', dance: 'Dance', cheer: 'Cheer', spin: 'Spin', love: 'Heart', laugh: 'Laugh' };
 
@@ -249,10 +248,6 @@ export function saneHome(r, h) {
   const ok = items.every((i) => !FURNITURE[i.id].out && r.fits(i, i));
   if (!ok) { r.s.home = old; return null; }
   return next;
-}
-export function saneLook(l) {
-  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
-  return { skin: Math.max(0, Math.min(4, Math.round(+l?.skin) || 0)), shirt: hex(l?.shirt, '#ff5d47'), hair: HAIR_LIST.includes(l?.hair) ? l.hair : 'short', hairColor: hex(l?.hairColor, '#3a2417') };
 }
 export const saneText = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export const paintOk = (id) => PAINTS.some((p) => p.id === id);

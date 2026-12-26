@@ -36,7 +36,7 @@ function fresh() {
     stats: { flips: 0, bestFlip: 0, sold: 0, saved: 0, interest: 0 }, settings: { music: true, sfx: true },
     best: 50, xp: 0, level: 1, perks: [], picks: 0, today: {}, goals: [], jobs: { used: {}, best: {}, stars: {}, done: 0 }, told: [],
     home: { items: [{ id: 'mattress', x: 0, z: 0, r: 0 }], store: [], wall: 0, floor: 0 },
-    style: [], wear: {}, pets: [], pet: null, projects: [], fish: {}, murals: [], orders: [],
+    style: [], wear: {}, outfits: [], pets: [], pet: null, projects: [], fish: {}, murals: [], orders: [],
   };
 }
 

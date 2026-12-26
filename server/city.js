@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   Resident, STEPS, MINUTE_RATE, SHOW_MAX, STALL_MAX, PHRASES, EMOTES, FINISH, DAY_SECONDS, NIGHTS, BIZ_ORDER, newShop, started, towerFloors, towerNext, sharesOf, DESKS,
-  cleanOffer, offerCount, offerValue, thingValue, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, inWords, goodsValue, sanePayout, saneHome, saneLook, saneText, paintOk, itemName, cents,
+  cleanOffer, offerCount, offerValue, thingValue, petStage, petValue, PET_MAX, cannotTake, useValues, emptyOffer, goodsName, inWords, goodsValue, sanePayout, saneHome, saneText, paintOk, itemName, cents,
   fmt, nice, ITEMS, PROJECTS, DAY_START, DAY_END,
 } from '../public_html/play-online/js/net/rules.js';
 import { useTune } from '../public_html/play-online/js/net/tune.js';
@@ -14,6 +14,7 @@ import { gate, tidyWords, badName, roleOf, control, view } from './control.js';
 import { parcel } from './parts/square.js';
 import { trade, closeShops, awayNight, catchUp, forgetOwner, tidy, takeShift, giveBack, shiftPay, shiftDone } from './parts/companies.js';
 import { PLAN, migrate } from './migrate.js';
+import { OUTFITS, saneLook, outfitOf, sameOutfit, wearOf } from '../public_html/play-online/js/net/look-rules.js';
 import { STAND_EXTRA } from '../public_html/play-online/js/net/square-rules.js';
 import { helped, helpFor, isLegend } from '../public_html/play-online/js/net/climb-rules.js';
 import { isEgg, forSale } from '../public_html/play-online/js/net/pets-rules.js';
@@ -313,6 +314,10 @@ const ACTIONS = {
   },
   // looks, pets, home
   buyStyle(c, r, id) { return has(STYLE, id) && !STYLE[id].tix && !STYLE[id].chest && r.buyStyle(id) ? (r.learn('want'), {}) : no('Not enough money yet.'); },
+  look(c, r, l) { r.s.player.look = saneLook(l); },
+  outfitSave(c, r) { const l = r.s.outfits; if (l.length >= OUTFITS) return no(`You can keep ${OUTFITS} outfits. Remove one first.`); const o = outfitOf(r.s); if (l.some((x) => sameOutfit(x, o))) return no('You already saved this outfit.'); l.push(o); },
+  outfitWear(c, r, i) { const o = r.s.outfits[i]; if (!Number.isInteger(i) || !o) return no('That outfit is gone.'); const { wear, ...look } = o; r.s.player.look = saneLook({ ...look, skin: r.s.player.look.skin }); r.s.wear = wearOf(o, r.s.style); },
+  outfitDrop(c, r, i) { if (!Number.isInteger(i) || !r.s.outfits[i]) return no('That outfit is gone.'); r.s.outfits.splice(i, 1); },
   wear(c, r, id) { if (!has(STYLE, id) || !r.s.style.includes(id)) return no('You do not own that.'); const { slot } = STYLE[id]; if (r.s.wear[slot] === id) delete r.s.wear[slot]; else r.s.wear[slot] = id; },
   // What the Admin button in the game shows and does. A role decides what is allowed, see control.js.
   control(c, r, name, ...args) { return control(c, roleOf(c, r), name, args); },

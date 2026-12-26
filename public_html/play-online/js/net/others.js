@@ -49,7 +49,7 @@ function buildMarket() {
   const g = k.build(); const s = sign('MARKET', { w: 3, h: 0.62, bg: '#1b2747' }); s.position.set(0, 2.55, 1.16); g.add(s); return g;
 }
 
-export const fullLook = (p) => ({ ...p.look, shoes: '#ffffff', extras: Object.values(p.wear || {}) });
+export const fullLook = (p) => ({ ...p.look, extras: Object.values(p.wear || {}) });
 // A model of a thing somebody owns, in its paint or its rare finish.
 export const makeThing = (it) => (FINISH[it.finish] ? finished(it.type, it.finish) : makeItem(it.type, PAINTS.find((p) => p.id === it.paint)?.hex));
 export function restEmote(person, on) { person.rotation.set(0, 0, 0); person.userData.armL.rotation.z = person.userData.armR.rotation.z = 0; putOn(person, on); }

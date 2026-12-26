@@ -21,7 +21,7 @@ export class Home {
     this.el.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; this.snd.play('tap'); this[`h_${b.dataset.h}`](b.dataset.v); }; this.el.onpointerdown = (e) => { this.snd.wake(); if (!e.target.closest('.homebar, .job-top')) this.down(e); }; this.el.onpointermove = (e) => this.move(e); this.el.onpointerup = this.el.onpointercancel = (e) => this.up(e);
     this.people(); this.build(); this.fill(); this.stand(); this.draw();
   }
-  people() { const { s } = this.game; this.me = makePlayer({ ...s.player.look, shoes: s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); }
+  people() { const { s } = this.game; this.me = makePlayer({ ...s.player.look, shoes: s.gold ? '#ffc83d' : s.player.look.shoes || '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); }
   empty() { free(this.me); if (this.pet) free(this.pet); }
   build() {
     [...this.shell.children].forEach(free); const n = this.n; const s = this.game.s.home; const k = new Kit(); const fl = FLOORINGS[s.floor]; const wall = WALLS[s.wall]; const h = 3.6; const c = new THREE.Color(fl); const dark = c.clone().multiplyScalar(0.92).getStyle();

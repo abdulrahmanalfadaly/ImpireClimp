@@ -51,7 +51,7 @@ export class ShowJob extends Job {
   spot(i) { return (i - 1.5) * 3.9; }
   // You sing. The others are always the same three people.
   cast() {
-    const p = this.game.s?.player?.look || LOOKS[0]; const look = { ...p, shoes: '#ffffff', extras: Object.values(this.game.s?.wear || {}) }; const key = JSON.stringify(look); if (key === this.worn) return; this.worn = key; const all = [LOOKS[7], look, LOOKS[5], LOOKS[6]];
+    const p = this.game.s?.player?.look || LOOKS[0]; const look = { ...p, extras: Object.values(this.game.s?.wear || {}) }; const key = JSON.stringify(look); if (key === this.worn) return; this.worn = key; const all = [LOOKS[7], look, LOOKS[5], LOOKS[6]];
     all.forEach((l, i) => { if (this.band[i]) { if (i !== 1) return; free(this.band[i]); } const g = new THREE.Group(); const who = makePlayer(l); who.scale.setScalar(BIG); g.add(who, this.gear(i)); g.position.set(this.spot(i), DECK + 0.52, BACK); g.userData = { who, hop: 0 }; this.scene.add(g); this.band[i] = g; });
   }
   gear(i) {
