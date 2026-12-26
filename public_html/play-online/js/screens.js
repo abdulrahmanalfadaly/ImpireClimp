@@ -1,9 +1,8 @@
-// Pages of the phone that only need your own things: goals, perks, the album and the money moves.
+// Pages of the phone that only need your own things: goals, perks and the money moves.
 import { UI, icon, lessonBox } from './ui.js';
 import { fmt } from './state.js';
 import { LESSONS } from './data.js';
-import { JOBS, PERKS, xpFor, FISH, MURALS } from './content.js';
-import { muralUrl } from './murals.js';
+import { JOBS, PERKS, xpFor } from './content.js';
 
 export class GameUI extends UI {
   constructor(game, sound, thumbs, hooks) {
@@ -20,10 +19,6 @@ export class GameUI extends UI {
   perkCards() { return `<p class="lab">Pick one to keep</p><div class="perks">${this.g.perkChoices().map((k) => `<button data-a="perk" data-v="${k}">${icon('perk')}<b>${PERKS[k][0]}</b><span>${PERKS[k][1]}</span></button>`).join('')}</div>`; }
   perks() { this.perkDue = false; if (!this.g.s.picks) return; this.show(`<header><div><h2>Level ${this.g.s.level}!</h2><p>You are getting good at this.</p></div></header><div class="stack">${this.perkCards()}<button class="btn ghost wide" data-a="close">Decide later</button></div>`, { perk: (v) => this.takePerk(v, () => (this.g.s.picks ? this.perks() : this.close())) }); }
   look() { const s = this.g.s; return { ...s.player.look, shoes: s.gold ? '#ffc83d' : s.player.look.shoes || '#ffffff', extras: Object.values(s.wear) }; }
-  app_album() {
-    const s = this.g.s; const fish = Object.keys(FISH); const got = fish.filter((f) => s.fish[f]).length; const hint = (f) => (FISH[f].night ? 'Comes out after 6 pm' : FISH[f].rain ? 'Loves the rain' : FISH[f].far > 0.6 ? 'Lives far out' : 'Not caught yet');
-    return { html: `<h3>Murals, ${s.murals.length} of ${MURALS.length}</h3><div class="murals">${MURALS.map((m, i) => (s.murals.includes(i) ? `<figure><img src="${muralUrl(i)}" alt=""><figcaption>${m}</figcaption></figure>` : '')).join('')}${s.murals.length < MURALS.length ? `<figure class="hid"><div></div><figcaption>${MURALS.length - s.murals.length} still under the dirt</figcaption></figure>` : ''}</div><h3>Catches, ${got} of ${fish.length}</h3><div class="fishes">${fish.map((f) => `<figure class="${s.fish[f] ? '' : 'hid'}">${this.img(`fish-${f}`)}<figcaption>${s.fish[f] ? `${FISH[f].name}<small>Caught ${s.fish[f]}</small>` : `???<small>${hint(f)}</small>`}</figcaption></figure>`).join('')}</div>` };
-  }
   app_moves() { const s = this.g.s; return { html: `<p class="muted">You have picked up ${s.lessons.length} of ${Object.keys(LESSONS).length}. They all work outside the game too.</p>${s.lessons.map(lessonBox).join('') || '<p class="talk">Sell your first repair to earn one.</p>'}` }; }
 
 }

@@ -116,7 +116,7 @@ export class WashJob extends Job {
     if (this.full) for (const m of [this.dirt, this.hard]) m.material.opacity = Math.max(0, m.material.opacity - dt * 2.4);
     this.hintT = Math.max(0, this.hintT - dt); this.hint.visible = this.hintT > 0; this.hint.material.opacity = 0.35 + Math.sin(this.t * 14) * 0.3; this.bits.update(dt); this.stats(['Clean', `${Math.min(100, Math.floor(this.pct * 101.5))}%`], ['Time', Math.max(0, Math.ceil(this.time)), this.time < 10 ? 'hot' : '']);
   }
-  result() { return { q: this.full ? 0.87 + 0.13 * Math.min(1, this.time / 22) : 0.84 * Math.max(0, this.pct) ** 1.6, score: Math.round(this.pct * 100), note: this.full ? (this.first ? `New mural for your album: ${MURALS[this.index]}` : `You cleaned "${MURALS[this.index]}"`) : `${Math.floor(this.pct * 100)}% clean`, mural: this.full ? this.index : null }; }
+  result() { return { q: this.full ? 0.87 + 0.13 * Math.min(1, this.time / 22) : 0.84 * Math.max(0, this.pct) ** 1.6, score: Math.round(this.pct * 100), note: this.full ? (this.first ? `New mural for your collection book: ${MURALS[this.index]}` : `You cleaned "${MURALS[this.index]}"`) : `${Math.floor(this.pct * 100)}% clean`, mural: this.full ? this.index : null }; }
 }
 
 // ------------------------------------------------------------------ Tower Crane
