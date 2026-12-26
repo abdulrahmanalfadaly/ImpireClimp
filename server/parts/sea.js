@@ -21,6 +21,8 @@ function bigEnd(c, won) {
   if (won && l.length) c.news('trophy', `${l.map(([id]) => name(c.people[id])).join(', ')} pulled up a giant tuna!`);
 }
 // A giant fish, big enough for everybody who is near it.
+// A giant fish close to the dock, for everybody.
+export function giant(c) { const s = [...c.shoals].sort((a, b) => Math.hypot(a.x - DOCK.x, a.z - DOCK.z1) - Math.hypot(b.x - DOCK.x, b.z - DOCK.z1))[0]; s.until = Math.max(s.until, c.now() + 12e4); openBig(c, s.x, s.z, null, 90); }
 export function openBig(c, x, z, who, time = BIG_TIME) { const n = who ? [...c.on.keys()].filter((q) => boatOf(c, q) && near(c, c.people[q], x, z, BIG_R)).length : Math.min(5, c.on.size); c.big = { x, z, max: bigSize(n), hp: bigSize(n), until: c.now() + time * 1000, by: {} }; c.news('star', who ? 'A giant fish is on the line! Everyone nearby, pull!' : 'A giant fish is out at sea! Take a boat and pull it up together!', who, who ? null : BOATHOUSE); seen(c); }
 export { off, bigEnd };
 function openChest(c, r, spot) {

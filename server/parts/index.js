@@ -25,5 +25,6 @@ import glide from './glide.js';
 import course from './course.js';
 import climb from './climb.js';
 import fire from './fire.js';
+import evening from './evening.js';
 
-export const PARTS = [rules, companies, homes, rooms, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire];
+export const PARTS = [rules, companies, homes, rooms, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire, evening];

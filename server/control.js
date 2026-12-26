@@ -11,15 +11,16 @@ import { isEgg } from '../public_html/play-online/js/net/pets-rules.js';
 import { BUSY, GOALS_CITY, TITLES, CREW_COLORS, CREW_GOAL_MIN, CREW_GOAL_MAX, CREW_MAX, crewPoints, weekEnd, seasonName, dayOf, titleName } from '../public_html/play-online/js/net/together-rules.js';
 import { PLOTS, HOUSES, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, plotName, houseWorth } from '../public_html/play-online/js/net/homes-rules.js';
 import { LEGEND } from '../public_html/play-online/js/net/climb-rules.js';
-import { DOCK } from '../public_html/play-online/js/net/sea-rules.js';
 import { emptyHouse, taken, owner, plotOf } from './parts/homes.js';
 import { closeDown, setFee, tidy } from './parts/companies.js';
 import { lent, refund } from './parts/square.js';
 import { openRace, openFloor, openQuiz, stopPark } from './parts/park.js';
-import { openBig, off, bigEnd } from './parts/sea.js';
+import { giant, off, bigEnd } from './parts/sea.js';
 import { callSly } from './parts/rob.js';
 import { openHide, stopHide } from './parts/hide.js';
 import { openFire, stopFire } from './parts/fire.js';
+import { startEvening, setEvening, eveningNow } from './parts/evening.js';
+import { EVENINGS, MIX, okTime } from '../public_html/play-online/js/net/evening-rules.js';
 import { startParty, stopParty, lift, unlift } from './parts/climb.js';
 import { newGoal, goalDone, reach, newWeek, setPoints, goalOf, crewOf, quitCrew, ranking, newSeason, season, sums } from './parts/together.js';
 
@@ -128,9 +129,11 @@ const CONTROLS = {
   hide: ['events', (c) => { here(c); if (c.hide) stop('Hide and seek is already on.'); openHide(c); return 'started hide and seek'; }],
   fire: ['events', (c) => { here(c); if (c.fire) stop('Something is burning already.'); if (!openFire(c)) stop('People are working everywhere right now. Try again in a minute.'); return 'started a fire in the city'; }],
   party: ['events', (c) => { here(c); if (c.party) stop('There is a party already.'); startParty(c); return 'started a party at the fountain'; }],
-  giant: ['events', (c) => { here(c); if (c.big) stop('A giant fish is already there.'); const s = [...c.shoals].sort((a, b) => Math.hypot(a.x - DOCK.x, a.z - DOCK.z1) - Math.hypot(b.x - DOCK.x, b.z - DOCK.z1))[0]; s.until = Math.max(s.until, c.now() + 12e4); openBig(c, s.x, s.z, null, 90); return 'sent a giant fish'; }],
+  giant: ['events', (c) => { here(c); if (c.big) stop('A giant fish is already there.'); giant(c); return 'sent a giant fish'; }],
   auction: ['events', (c, by, type, finish) => { one(ITEMS, type, 'an item'); one(FINISH, finish, 'a finish'); const value = thingValue({ type, finish, stars: 3 }); c.lots.unshift({ id: `l${c.nextId++}`, by: null, name: 'The auction house', house: { type, finish }, value, start: nice(value * 0.5) }); if (!c.sale) c.nextSale = 0; c.fresh.square = true; return { log: `put ${an(`${FINISH[finish].name} ${ITEMS[type].name}`.toLowerCase())} in the auction`, more: c.on.size < 2 ? 'It starts when two people are in the city.' : '' }; }],
   busy: ['events', (c, by, id, min) => { one(BUSY, id); const m = int(min || 4, 1, 60, 'number of minutes'); c.busy = { id, until: c.now() + m * 6e4 }; c.lastBusy = id; c.fresh.club = true; c.news(BUSY[id].icon, `${BUSY[id].name}! ${BUSY[id].note} for ${some(m, 'minute')}.`); return `started ${BUSY[id].name} for ${some(m, 'minute')}`; }],
+  evening: ['events', (c, by, at, what) => { if (!okTime(at)) stop('Type a time like 20:00.'); if (what !== MIX) one(EVENINGS, what); setEvening(c, at, what); return `set the evening event to ${at}, ${what === MIX ? 'another one every day' : `always ${EVENINGS[what][0].toLowerCase()}`}`; }],
+  eveningNow: ['events', (c) => { here(c); if (c.eve) stop('The evening event is already on.'); const name = startEvening(c, false) || stop('That event is on already, or cannot start right now. Try again in a minute.'); return `started the evening event: ${name.toLowerCase()}`; }],
   end: ['events', (c, by, what) => { if (!one(EVENTS, what)(c)) stop('That is already over.'); if (what === 'live') c.endLive(true); else if (what === 'big') bigEnd(c, false); else if (what === 'busy') { c.busy = null; c.nextBusy = c.now() + 3e5; c.fresh.club = true; } else if (what === 'hide') stopHide(c); else if (what === 'fire') stopFire(c); else if (what === 'party') stopParty(c); else stopPark(c, what); return `stopped ${EVENT_NAMES[what]}`; }],
   goal: ['events', (c, by, key, n) => { const g = GOALS_CITY.find((x) => x.key === key) || stop('Pick a goal first.'); newGoal(c, null, key); if (n) c.goal.max = int(n, 1, 5000); c.fresh.club = true; c.news('trophy', `A new city goal: ${g.name(c.goal.max).toLowerCase()}`); return `picked a new city goal: ${g.name(c.goal.max).toLowerCase()}`; }],
   goalDone: ['events', (c) => { goalDone(c); return 'finished the city goal, and everybody who helped got the prize'; }],
@@ -301,7 +304,7 @@ const VIEWS = {
   city: (c, by) => ({ weather: c.weather, forecast: c.forecast, minute: c.minute, pause: c.rules.pause, money: Math.round(c.folk().reduce((a, r) => a + r.net(), 0)), goal: { text: GOALS_CITY.find((g) => g.key === c.goal.key).name(c.goal.max), n: Math.round(c.goal.n) }, hello: c.rules.hello, invite: c.code, feed: c.feed.slice(-8).reverse().map((f) => ({ at: f.at, text: f.text })) }),
   events: (c, by) => ({
     now: Object.keys(EVENTS).filter((k) => EVENTS[k](c)).map((k) => ({ id: k, name: k === 'live' ? { rain: 'Coin rain', race: 'Street race' }[c.live.kind] || 'Auction' : k === 'busy' ? BUSY[c.busy.id].name : { race: 'Kart race', floor: 'Colour floor', quiz: 'Money quiz', big: 'Giant fish', hide: 'Hide and seek', fire: 'City fire', party: 'City party' }[k], left: left(c, k === 'live' ? c.live.end : EVENTS[k](c).until) })), sale: c.sale && { name: goodsName(c.sale.lot.goods || { items: [c.sale.lot.house] }), bid: c.sale.bid }, waiting: c.lots.length,
-    goal: { key: c.goal.key, text: GOALS_CITY.find((g) => g.key === c.goal.key).name(c.goal.max), n: Math.round(c.goal.n), max: c.goal.max }, rules: rulesFor(c, by, 'events'), calm: !c.events,
+    goal: { key: c.goal.key, text: GOALS_CITY.find((g) => g.key === c.goal.key).name(c.goal.max), n: Math.round(c.goal.n), max: c.goal.max }, rules: rulesFor(c, by, 'events'), calm: !c.events, evening: eveningNow(c),
   }),
   players: (c) => ({ list: Object.values(c.people).map((r) => row(c, r)).sort((a, b) => b.on - a.on || !!a.out - !!b.out || b.seen - a.seen) }),
   person: (c, by, id) => {

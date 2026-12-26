@@ -10,6 +10,7 @@ import { BUSY, GOALS_CITY, TITLES, CREW_COLORS } from '../net/together-rules.js'
 import { HOUSES, HOME_NAMES } from '../net/homes-rules.js';
 import { GROUPS, ENTRIES, useTune, wrongWith, earns, sayPrice, tidyNumber } from '../net/tune.js';
 import { backAgain, timeLeft } from '../net/restart.js';
+import { EVENINGS, MIX, whichOn } from '../net/evening-rules.js';
 
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
@@ -91,6 +92,7 @@ export class Panel {
   events(d) {
     const go = [['rain', 'Coin rain'], ['street', 'Street race'], ['kart', 'Kart race'], ['floor', 'Colour floor'], ['quiz', 'Money quiz'], ['hide', 'Hide and seek'], ['fire', 'City fire'], ['party', 'City party'], ['giant', 'Giant fish'], ['sly', 'Sly the raccoon']];
     return card('Start now', `<div class="r">${go.map(([k, n]) => this.btn(n, k, [], { cls: 'gold' })).join('')}</div>${d.calm ? '<p class="m">Things do not start by themselves while the city runs in calm mode.</p>' : ''}`, 'It starts right away, and everybody hears about it.')
+      + card('The evening event', this.form(this.field('eveAt', 'Every day at', { type: 'time', value: d.evening.at }), this.pick('eveWhat', 'What', [[MIX, 'Another one every day'], ...Object.keys(EVENINGS).map((k) => [k, EVENINGS[k][0]])], d.evening.what), this.btn('Save', 'evening', ['$eveAt', '$eveWhat'], { cls: 'gold' })) + `<div class="r">${this.btn('Start it now', 'eveningNow', [])}</div>`, `${d.evening.on ? 'It is on right now.' : d.rules.evening ? `Next: ${EVENINGS[whichOn(d.evening.next, d.evening.what)][0]}, ${new Date(d.evening.next).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : 'It is switched off below.'} One big event for everybody, and then a party at the fountain with a prize for all who are there.`)
       + card('Going on', rows([...d.now.map((e) => `${line(esc(e.name), e.left ? `${wait(e.left)} left` : '')}${this.btn('Stop', 'end', [e.id])}`), ...(d.sale ? [line(`Auction: ${esc(d.sale.name)}`, `Next bid ${fmt(d.sale.bid)}`)] : [])], 'Nothing right now.') + (d.waiting ? `<p class="m">${plural(d.waiting, 'auction')} waiting.</p>` : ''))
       + card('Busy hours', this.form(this.pick('busy', 'Which', Object.keys(BUSY).map((k) => [k, `${BUSY[k].name}. ${BUSY[k].note}`])), this.field('mins', 'How many minutes', { type: 'number', value: 4, min: 1 }), this.btn('Start', 'busy', ['$busy', '$mins'], { cls: 'gold' })))
       + card('Put something rare in the auction', this.form(this.pick('at', 'What', names(ITEMS)), this.pick('af', 'Finish', names(FINISH)), this.btn('Put it in the auction', 'auction', ['$at', '$af'], { cls: 'gold' })), 'People bid for it at Market Square.')

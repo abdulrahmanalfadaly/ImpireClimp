@@ -197,12 +197,13 @@ export class City {
   }
 
   // ---- things happening for everyone at once ----
-  startLive(kind) {
+  // `big` is the coin storm of the evening event.
+  startLive(kind, big = false) {
     const list = ['rain', 'race']; kind ||= list[this.liveCount++ % 2]; const t = this.now(); const on = [...this.on.keys()].map((id) => this.people[id]); if (!on.length) return;
     if (kind === 'rain') {
       const zone = [[-55, 60, -4.2, 4.2], [-55, 60, 6, 8], [-9, 9, 22.5, 27]]; const share = Object.values(this.projects).every((p) => p.built) ? Math.floor(this.fund / 40) : 0; if (share) this.fund = cents(this.fund - share * 40);
-      const coins = Array.from({ length: 40 }, (_, i) => { const z = zone[i % 4 === 3 ? 2 : i % 2]; return [Math.round(rand(z[0], z[1]) * 10) / 10, Math.round(rand(z[2], z[3]) * 10) / 10, i % 10 === 0 ? 1 : 0]; });
-      this.live = { kind, start: t + 5000, end: t + 50000, coins, taken: {}, got: {}, share };
+      const coins = Array.from({ length: big ? 120 : 40 }, (_, i) => { const z = zone[i % 4 === 3 ? 2 : i % 2]; return [Math.round(rand(z[0], z[1]) * 10) / 10, Math.round(rand(z[2], z[3]) * 10) / 10, i % 10 === 0 ? 1 : 0]; });
+      this.live = { kind, start: t + 5000, end: t + (big ? 95000 : 50000), big, coins, taken: {}, got: {}, share };
     } else if (kind === 'auction') {
       const who = pick(on); const type = pick(who.unlockedItems().slice(-3)); const u = Math.random(); const finish = u < 0.62 ? 'gold' : u < 0.92 ? 'crystal' : 'galaxy'; const value = nice(ITEMS[type].value * 1.12 * 1.2 * FINISH[finish].x);
       this.live = { kind, start: t, end: t + 45000, lot: { type, finish }, value, bid: nice(value * 0.25), top: null, topName: null, limit: value * rand(0.3, 0.75), rival: t + rand(6000, 12000), bids: 0 };
