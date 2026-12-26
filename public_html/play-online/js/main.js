@@ -9,6 +9,7 @@ import { Live } from './net/live.js';
 import { Areas } from './net/areas.js';
 import { Teleport } from './net/teleport.js';
 import { Restart, cameBack } from './net/restart.js';
+import { Steps, soilAt } from './net/steps.js';
 import { cityPhoto } from './net/photo.js';
 import { Garden } from './net/homes.js';
 import { useValues, PET_STAGES, petStage, started, nameOf, poolSum, topPrice, TEAMS } from './net/rules.js';
@@ -243,7 +244,7 @@ async function boot() {
   const use = (n) => { sound.play('tap'); if (n.go) { n.go(); return; } ({ garage: () => ui.garage(), scrap: () => ui.scrap(), bank: () => ui.bank(), tower: () => ui.tower(), style: () => ui.style(), market: () => areas.get('square').market() }[n.id] || (jobAt[n.id] ? () => ui.job(jobAt[n.id]) : PROJECTS[n.id] ? () => ui.project(n.id) : () => ui.biz(n.id)))(); };
 
   // ---- controls ----
-  const keys = new Set(); const stick = { x: 0, y: 0 }; let holding = false; let holdT = 0; let near = null; let nearKey = null; let going = null;
+  const steps = new Steps(sound); const keys = new Set(); const stick = { x: 0, y: 0 }; let holding = false; let holdT = 0; let near = null; let nearKey = null; let going = null;
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return; sound.wake();
     const talks = e.code === 'KeyT' || e.code === 'Slash' || e.key === '/'; if (scene?.chat && talks && !ui.open) { e.preventDefault(); ui.talk(); return; }
@@ -264,7 +265,7 @@ async function boot() {
 
   // Jumping. In a game the button does what the space key does there.
   const hop = () => { if (scene?.jump) scene.jump(); else if (!scene && playing && !ui.open && !busy && !fix.active && !holding) world.jump(); };
-  const jb = $('#jump'); jb.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); hop(); }); world.onJump = (what, pos) => { if (what === 'jump') sound.play('jump'); else if (what === 'land' && !scene) world.burst(V(pos.x, pos.y + 0.05, pos.z), ['#efe6d6', '#ffffff'], 5, { speed: 1.8, up: 1, life: 0.35, size: 0.11 }); };
+  const jb = $('#jump'); jb.addEventListener('pointerdown', (e) => { e.preventDefault(); sound.wake(); hop(); }); world.onJump = (what, pos) => { if (what === 'jump') sound.play('jump'); else if (what === 'land') sound.step(soilAt(pos.x, pos.z, world.pads), 1.5); if (what === 'land' && !scene) world.burst(V(pos.x, pos.y + 0.05, pos.z), ['#efe6d6', '#ffffff'], 5, { speed: 1.8, up: 1, life: 0.35, size: 0.11 }); };
 
   const view = $('#view'); const ptr = new Map(); let dragged = 0; let pinch = 0; const ray = new THREE.Raycaster(); const ground = new THREE.Plane(V(0, 1, 0), 0);
   view.addEventListener('pointerdown', (e) => { sound.wake(); view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; pinch = 0; });
@@ -309,10 +310,10 @@ async function boot() {
     me.advance(dt); tell(dt); live.update(dt);
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing; jb.hidden = !touch || !playing || (scene ? !scene.jump : ui.open || world.fly || ['car', 'kart', 'truck'].includes(world.player?.rideId));
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = !now.chat || !now.inWorld || scene !== now; if (now.inWorld) { others.update(dt, !!now.chat); areas.update(dt); if (now.chat) { drawMe(); drawTags(); } } return; }
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = !now.chat || !now.inWorld || scene !== now; if (now.inWorld) { steps.street(dt, world, others, false); others.update(dt, !!now.chat); areas.update(dt); if (now.chat) { drawMe(); drawTags(); } } return; }
     if (ui.perkDue && playing && !ui.open && !ui.talking && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
-    world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t); areas.update(dt);
+    world.update(dt, mv, stop || holding, playing ? target() : null); steps.street(dt, world, others, !playing || fix.active); others.update(dt, playing); avenue.update(world.t); areas.update(dt);
     if (playing && world.player) {
       drawMe();
       const p = world.player.root.position; near = stop ? null : nearby(); const key = near ? near.key + near.label : null;

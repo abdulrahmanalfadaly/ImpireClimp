@@ -107,7 +107,7 @@ export class ShowJob extends Job {
   play() {
     const { snd, song, step } = this; const c = snd.ctx; if (!c) return; const { sfx, music } = snd.set;
     if (!this.bus) { this.bus = c.createGain(); this.bus.connect(snd.out); const src = c.createBufferSource(); const f = c.createBiquadFilter(); const gain = c.createGain(); src.buffer = snd.noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 750; f.Q.value = 0.6; gain.gain.value = 0; src.connect(f).connect(gain).connect(snd.fx); src.start(); this.hum = { src, gain }; }
-    this.bus.gain.value = music ? 0.4 : sfx ? 0.14 : 0; // without music there is still a soft beat to play to
+    this.bus.gain.value = music ? 0.4 * snd.loud('music') : sfx ? 0.14 * snd.loud('sfx') : 0; // without music there is still a soft beat to play to
     this.hum.gain.gain.setTargetAtTime(0.012 + this.mood ** 2 * 0.1, c.currentTime, 0.3); const late = Math.min(0.25, c.outputLatency || c.baseLatency || 0);
     while (this.next * step < this.pos + 0.12 + late && this.next < song.bars.length * 8) this.beat(this.next++, Math.max(0, (this.next - 1) * step - this.pos - late));
   }

@@ -9,11 +9,12 @@ import { free } from '../kit.js';
 import { esc, icon } from '../ui.js';
 import { Me } from './net.js';
 import { Bubbles, fullLook, makePal, overHead, poseEmote, restEmote, NAME_GAP } from './others.js';
+import { Steps } from './steps.js';
 import { nameTag } from './nametag.js';
 import { Screen } from './room-tv.js';
 import { USES, NOTES, Floor, seatAt, seatsIn, spotOf, keyOf, same } from './room-rules.js';
 
-const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z); const PACE = 3.7; const REACH = 1.5; // how close you have to be to use something
+const PI = Math.PI; const V = (x, y, z) => new THREE.Vector3(x, y, z); const PACE = 3.7; const wood = () => 'wood'; const REACH = 1.5; // how close you have to be to use something
 const turnTo = (a, b) => { let d = b - a; while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; return d; };
 // Songs everybody knows, on the eight keys. A dot is a rest.
 const SONGS = [['Twinkle, twinkle', '00445545.33221100.44332211.44332211.00445545.33221100', 300], ['Ode to joy', '2234432100122.112234432100121.00', 290], ['Row your boat', '0.00122.21234.777444222000.43210', 260]];
@@ -34,7 +35,7 @@ const POSES = {
 };
 
 export class Room extends Home {
-  constructor(ctx) { super(ctx); this.real = ctx.game; this.chat = true; this.room = true; this.folk = new Map(); this.screens = new Map(); this.zoom = 1; this.cam = null; this.ptr = new Map(); this.v = V(0, 0, 0); }
+  constructor(ctx) { super(ctx); this.real = ctx.game; this.chat = true; this.room = true; this.folk = new Map(); this.screens = new Map(); this.zoom = 1; this.cam = null; this.ptr = new Map(); this.feet = new Steps(ctx.snd); this.v = V(0, 0, 0); }
   get my() { return this.folk.get(this.real.id); }
   get own() { return this.who?.id === this.real.id; }
   // `d` is what the city said when you went in.
@@ -165,7 +166,7 @@ export class Room extends Home {
     let busy = false; for (const a of this.folk.values()) {
       if (!busy) { const was = a.sig; this.dress(a); busy = !!a.job || was !== a.sig; } const mine = a.id === this.real.id; const s = a.seat && this.list[a.seat[0]] && seatAt(this.list[a.seat[0]], a.seat[1], this.n);
       if (!mine && !s) { const k = Math.min(1, dt * 9); const px = a.x; const pz = a.z; a.x += (a.to.x - a.x) * k; a.z += (a.to.z - a.z) * k; a.f += turnTo(a.f, a.to.f) * k; a.v += (Math.min(Math.hypot(a.x - px, a.z - pz) / Math.max(dt, 0.001), 5) - a.v) * Math.min(1, dt * 10); } if (s) { a.x = s.x; a.z = s.z; a.f = s.f; a.v = 0; } if (!a.root) continue;
-      const pose = s ? s.pose : null; const p = a.person; if (pose !== a.pose || a.emote || pose) restEmote(p, null); a.pose = pose; a.root.position.set(a.x, s ? s.y : 0, a.z); a.root.rotation.y = a.f; if (pose) POSES[pose](p.userData, p, t, a.hit, a.side); else posePerson(p, t, a.v < 0.15 ? 0 : a.v); if (a.emote) { if (t < a.emote.until) { if (pose !== 'lie') poseEmote(p, a.emote, t); } else a.emote = null; }
+      const pose = s ? s.pose : null; const p = a.person; if (pose !== a.pose || a.emote || pose) restEmote(p, null); a.pose = pose; a.root.position.set(a.x, s ? s.y : 0, a.z); a.root.rotation.y = a.f; if (pose) POSES[pose](p.userData, p, t, a.hit, a.side); else { posePerson(p, t, a.v < 0.15 ? 0 : a.v); this.feet.walk(a.id, t, a.v, wood, mine ? 0.8 : 0.4); } if (a.emote) { if (t < a.emote.until) { if (pose !== 'lie') poseEmote(p, a.emote, t); } else a.emote = null; }
       if (pose === 'lie' && Math.random() < dt * 0.9) this.bits.add(V(a.x, s.y + 0.6, a.z), V(0.15, 0.55, 0), '#ffffff', 0.07, 1.6, 0); if (a.pet) this.heel(a, dt, t); this.label(a, mine, t);
     }
     if (this.bot) { const b = this.bot; b.el ||= this.tagEl(b.talk); const on = b.talk.tick(t) && b.o.parent; b.el.hidden = !on; if (on) this.put(b.el, this.v.copy(b.o.position).setY(2.1)); }
