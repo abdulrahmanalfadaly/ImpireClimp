@@ -13,6 +13,7 @@ export class Home {
   // What is being arranged, and where. The garden uses the same tools with its own answers.
   get list() { return this.game.s.home.items; }
   fits(it, skip) { return this.game.fits(it, skip); }
+  model(it) { return it.id; }
   mine(id) { return !FURNITURE[id].out; }
   measure() { this.n = this.m = this.game.roomSize(); }
   frame(tall) { return { dist: tall ? Math.max(this.n * 3.5 + 5, (this.n * 2.45 + 1.3) * (innerHeight / innerWidth)) : this.n * 1.9 + 5, /* on a narrow phone every corner has to be in view */ y: 0.62, look: tall ? -0.6 : -0.5 }; }
@@ -30,7 +31,7 @@ export class Home {
   }
   spot(it) { const [w, d] = FURNITURE[it.id].size; const [a, b] = it.r % 2 ? [d, w] : [w, d]; return { x: it.x + a / 2 - this.n / 2, z: it.z + b / 2 - this.m / 2, a, b }; }
   fill() { [...this.things.children].forEach(free); this.list.forEach((it) => this.add(it)); }
-  add(it) { const o = makeFurniture(it.id, this.game.s); o.userData.it = it; const p = this.spot(it); o.position.set(p.x, 0, p.z); o.rotation.y = -it.r * (Math.PI / 2); this.things.add(o); return o; }
+  add(it) { const o = makeFurniture(this.model(it), this.game.s); o.userData.it = it; const p = this.spot(it); o.position.set(p.x, 0, p.z); o.rotation.y = -it.r * (Math.PI / 2); this.things.add(o); return o; }
   // The nearest free floor to the front corner, for you to stand on.
   stand() { const n = this.n; const ok = (x, z) => this.game.fits({ id: 'crate', x, z, r: 0 }); let best = [n - 1, n - 1]; let bd = 99; for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) { const d = (n - 1 - x) + (n - 1 - z); if (ok(x, z) && d < bd) { bd = d; best = [x, z]; } } this.at = V(best[0] + 0.5 - n / 2, 0, best[1] + 0.5 - n / 2); this.me.position.copy(this.at); if (this.pet) { let q = null; let qd = 99; for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) { const d = Math.hypot(x - best[0], z - best[1]); if (d > 0.5 && ok(x, z) && d < qd) { qd = d; q = [x, z]; } } this.pet.visible = !!q; if (q) this.pet.position.set(q[0] + 0.5 - n / 2, 0, q[1] + 0.5 - n / 2); } }
   draw() {

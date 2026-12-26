@@ -131,6 +131,10 @@ export const FURNITURE = {
   chestbox: { name: 'Treasure chest', cost: 1500, size: [1, 1], comfort: 7, chest: true }, anchor: { name: 'Golden anchor', cost: 2400, size: [1, 1], comfort: 8, chest: true }, shipwheel: { name: 'Ship wheel', cost: 3200, size: [1, 1], comfort: 9, chest: true }, pearl: { name: 'Giant pearl', cost: 8000, size: [1, 1], comfort: 13, chest: true },
   // Things for the garden. `out` means they only go outside.
   tulips: { name: 'Tulips', cost: 6, size: [1, 1], comfort: 1, out: true },
+  // These grow in real hours, also while you are away. `grow` is how many, and `crop` is what they bring, compared with a street job.
+  berry: { name: 'Strawberries', cost: 45, size: [1, 1], comfort: 1, out: true, grow: 3, crop: 0.5, note: 'Ready to pick every 3 real hours' },
+  sunflower: { name: 'Sunflowers', cost: 120, size: [1, 1], comfort: 2, out: true, grow: 8, crop: 1.2, note: 'Ready to pick every 8 real hours' },
+  pumpkin: { name: 'Pumpkins', cost: 300, size: [2, 2], comfort: 3, out: true, grow: 22, crop: 2.5, note: 'Ready to pick every 22 real hours' },
   bush: { name: 'Round bush', cost: 12, size: [1, 1], comfort: 1, out: true },
   gnome: { name: 'Garden gnome', cost: 28, size: [1, 1], comfort: 2, out: true },
   bench: { name: 'Garden bench', cost: 35, size: [2, 1], comfort: 2, out: true },

@@ -8,28 +8,32 @@ import { FURNITURE } from '../content.js';
 import { posePet } from '../pets.js';
 import { makePal } from './others.js';
 import { simple } from '../loft.js';
-import { buildGarden, buildHouse, buildYard, PADS, gardenSpot, HOUSE_SIZE } from '../garden.js';
-import { PLOTS, plotAt, plotName, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, FEES, moving, houseBack, homeOf, GARDEN, gardenFits, charm } from './homes-rules.js';
+import { buildGarden, buildHouse, buildYard, PADS, HOUSE_SIZE } from '../garden.js';
+import { PLOTS, plotAt, plotName, gateOf, HOUSES, HOUSE_ORDER, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, HOUSE_NOTES, FEES, gardenSpot, moving, houseBack, homeOf, GARDEN, gardenFits, charm } from './homes-rules.js';
 import { NIGHTS, started } from './rules.js';
+import { isPlant, stageOf, leftOf, waitWords, plantsIn, PLANT_MAX, RIPE } from './plant-rules.js';
 
+const CROP = { berry: ['#f0302f', '#3fa35b'], sunflower: ['#ffc83d', '#6b4326'], pumpkin: ['#ff8a1f', '#3f8f4d'] };
 const FAR = 125; const CLEAR = 19; /* from here on gardens are drawn with less detail */ const PASSING = 11; /* the same, while you fly over them */ const HIGH = { cabin: 5.6, family: 8.2, villa: 7.3, mansion: 10 };
 
 export class Garden extends Home {
   get list() { return this.game.s.house.garden; }
   fits(it, skip) { return gardenFits(this.list, it, skip); }
   mine(id) { return !!FURNITURE[id].out; }
+  model(it) { return isPlant(it.id) ? it.id + stageOf(it, Date.now()) : it.id; }
   measure() { this.n = GARDEN.w; this.m = GARDEN.d; }
   build() { [...this.shell.children].forEach(free); const k = new Kit(); k.at(0, 0, -6.9); buildYard(k); k.box(16, 0.4, 20, '#93d877', 0, -0.42, 3); buildHouse(k, this.game.s.house); k.at(); this.shell.add(k.build()); }
   // The path is always free, so you stand there.
   stand() { this.me.position.set(-0.1, 0.12, 2.3); if (this.pet) this.pet.position.set(0.75, 0.12, 2.7); }
   draw() { this.statEl.innerHTML = `<div><small>Charm</small><b>${charm(this.game.s.house)}</b></div>`; this.tray('Get garden things', ''); }
   h_shop() { this.ui().homeShop(true); }
+  h_place(id) { if (isPlant(id) && plantsIn(this.list) >= PLANT_MAX) { this.snd.play('no'); this.ui().toast('home', `${PLANT_MAX} plants is the most`, 'You cannot look after more than that.'); return; } super.h_place(id); }
   frame(tall) { return { dist: tall ? Math.max(34, 27 * (innerHeight / innerWidth)) : 20, y: 0.6, look: -1.2 }; }
 }
 
 export class Homes {
   constructor(ctx) {
-    Object.assign(this, ctx); this.name = 'homes'; this.view = 'homes'; this.data = { open: null, list: [] }; this.all = []; this.built = {}; this.todo = []; const { ui, me } = ctx;
+    Object.assign(this, ctx); this.name = 'homes'; this.view = 'homes'; this.data = { open: null, list: [] }; this.all = []; this.built = {}; this.todo = []; this.told = new Set(); const { ui, me } = ctx; me.on('watered', (d) => { this.snd.play('message'); ui.toast('heart', `${d.name} watered your plants`, `The ${FURNITURE[d.id].name.toLowerCase()} will be ready sooner.`); });
     ui.addApp('homes', ['Homes', 'home', '#12a871'], () => this.app()); me.on('liked', (d) => { this.snd.play('perfect'); ui.toast('heart', `${d.name} likes your house`, `"${HOUSE_NOTES[d.note]}"${d.tip ? ` The city adds ${fmt(d.tip)} for your open house.` : ''}`); });
     // Two gate signs by the street say where the homes begin.
     const k = new Kit(); for (const z of [-7, 7]) { for (const s of [-1.5, 1.5]) { k.box(0.4, 3.4, 0.4, '#ffffff', -65.6, 0, z + s, { round: 0.06 }); k.ball(0.28, '#ffc83d', -65.6, 3.6, z + s, { g: 'shiny', seg: 10, rows: 8 }); } k.box(0.3, 1.2, 2.8, '#12a871', -65.6, 2, z, { round: 0.06 }); } const g = k.build();
@@ -69,13 +73,23 @@ export class Homes {
     }
   }
   update(dt) {
+    if ((this.askT = (this.askT || 0) - dt) < 0) { this.askT = 1; this.ripe(); }
     // Building a house takes a moment, so only one is built each frame, the closest first.
     const f = this.world.focus; if (this.todo.length) { const d = (id) => { const p = plotAt(id); return Math.hypot(p.x - f.x, p.z - f.z); }; this.todo = [...new Set(this.todo)].sort((a, b) => d(b) - d(a)); if (d(this.todo.at(-1)) < FAR + 20) this.build(this.todo.pop()); } const cam = this.world.camera.position; for (const id in this.built) { const { g, p, garden } = this.built[id]; g.visible = Math.hypot(p.x - f.x, p.z - f.z) < FAR; const d = Math.hypot(Math.max(0, Math.abs(p.x - cam.x) - 6), cam.y, Math.max(0, Math.abs(p.z + 7 - cam.z) - 3)); const clear = this.world.fly ? PASSING : CLEAR; simple(garden, d > (garden.userData.simple ? clear : clear + 2)); this.pen(this.built[id], this.house(id), f, dt); } if (this.party) this.party.g.position.y = Math.sin(this.world.t * 1.6) * 0.12;
   }
   ready() { while (this.todo.length) this.build(this.todo.pop()); }
   solid() { return Object.values(this.built).map((b) => b.g); }
+  // The plants somebody can do something with: pick your own, or water those of others.
+  plant(x, z) {
+    let best = null; for (const h of this.all) { const p = plotAt(h.plot); if (Math.abs(p.x - x) > 9 || Math.abs(p.z + 7 - z) > 7) continue; const own = h.id === this.me.id; for (const it of h.garden) { if (!isPlant(it.id)) continue; const ripe = it.g >= RIPE; if (!own && (ripe || it.w)) continue; const q = gardenSpot(it); const d = Math.hypot(p.x + q.x - x, p.z + q.z - z) - q.a / 2; if (d > 1.1 || (best && best.d <= d)) continue; const name = FURNITURE[it.id].name;
+      best = { d, id: `plant-${h.plot}-${it.x}-${it.z}`, label: !own ? `Water ${esc(h.name)}'s ${name.toLowerCase()}` : ripe ? `Pick the ${name.toLowerCase()}` : `${name}: ready in ${waitWords(leftOf(it, Date.now()))}`, go: () => (own ? ripe && this.pick(it, p, q) : this.water(h, it, p, q)) }; } } return best;
+  }
+  async pick(it, p, q) { const r = await this.ui.ask('pick', it.x, it.z); if (!r) return; this.snd.play('coins'); this.world.burst(new THREE.Vector3(p.x + q.x, 0.8, p.z + q.z), CROP[it.id], 22, { up: 6 }); this.ui.toast('coin', `You picked the ${FURNITURE[it.id].name.toLowerCase()}`, `${fmt(r.pay)} for your cash. They grow again by themselves.`); }
+  async water(h, it, p, q) { const r = await this.ui.ask('water', h.id, it.x, it.z); if (!r) return; this.snd.play('splash'); this.world.burst(new THREE.Vector3(p.x + q.x, 1, p.z + q.z), ['#7fd4ff', '#ffffff', '#2e9bff'], 24, { up: 5 }); this.ui.toast('heart', '', `${h.name}'s ${FURNITURE[it.id].name.toLowerCase()} will be ready sooner. You get ${plural(r.tickets, 'ticket')}.`); }
+  // Says once when something in your garden is ready.
+  ripe() { const h = this.mine(); if (!h || !this.hooks.canMeet()) return; const l = h.garden.filter((i) => isPlant(i.id) && i.g >= RIPE); const fresh = l.filter((i) => !this.told.has(`${i.id}${i.t}`)); if (!fresh.length) return; for (const i of l) this.told.add(`${i.id}${i.t}`); const kinds = [...new Set(fresh.map((i) => FURNITURE[i.id].name.toLowerCase()))]; this.ui.toast('home', 'Your garden is ready', `Pick your ${kinds.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, this.hooks.teleport.to(gateOf(plotAt(h.plot)))); }
   near(x, z) {
-    let best = null; for (const p of PLOTS) { const h = this.house(p.id); const own = h?.id === this.me.id; if (h && Math.abs(x - p.x) < 1.7 && z > p.z + 3.4 && z < p.z + 9.4) return { d: 0, id: `door-${p.id}`, label: own ? 'Go inside' : `Go inside ${esc(h.name)}'s house`, go: () => (own ? this.hooks.home() : this.ui.visit(h.id)) }; const [gx, gz] = gateOf(p); const d = Math.hypot(gx - x, gz - z); if (d < 2.7 && (!best || d < best.d)) best = { d, id: `plot-${p.id}`, label: own ? 'Your house' : h ? `${esc(h.name)}'s house` : `Look at ${plotName(p)}`, go: () => this.open(p.id) }; } return best;
+    const grows = this.plant(x, z); if (grows) return grows; let best = null; for (const p of PLOTS) { const h = this.house(p.id); const own = h?.id === this.me.id; if (h && Math.abs(x - p.x) < 1.7 && z > p.z + 3.4 && z < p.z + 9.4) return { d: 0, id: `door-${p.id}`, label: own ? 'Go inside' : `Go inside ${esc(h.name)}'s house`, go: () => (own ? this.hooks.home() : this.ui.visit(h.id)) }; const [gx, gz] = gateOf(p); const d = Math.hypot(gx - x, gz - z); if (d < 2.7 && (!best || d < best.d)) best = { d, id: `plot-${p.id}`, label: own ? 'Your house' : h ? `${esc(h.name)}'s house` : `Look at ${plotName(p)}`, go: () => this.open(p.id) }; } return best;
   }
   hit(ray) { let best = null; for (const id in this.built) { const { g } = this.built[id]; const q = g.visible && ray.intersectObject(g, true)[0]; if (q && (!best || q.distance < best.d)) { const p = plotAt(id); best = q.point.z > p.z + 4.2 && q.point.z < p.z + 9.8 ? { d: q.distance } : { d: q.distance, at: gateOf(p), id: `plot-${id}` }; } } return best; }
   spot(id) { if (id !== 'homes') return null; const p = this.free().sort((a, b) => a.price - b.price || b.x - a.x)[0]; return p ? [gateOf(p)[0], gateOf(p)[1]] : [-64, -6.8]; }

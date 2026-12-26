@@ -36,7 +36,7 @@ export const FOUNTAIN = [0, 18];
 export const SPOTS = [[-6.9, 14.2], [6.9, 14.2], [-10.2, 20.8], [10.2, 20.8], [-7, 29.8]]; // one place stays free for whoever is next, until all are taken
 export const BASE = 2; // how wide a statue stands, from the middle
 export const PARTY = 150; // seconds
-export const PARTY_AT = [-4.6, 20.4]; // where Teleport brings you: beside the statue, clear of the pier sign
+export const PARTY_AT = [4.1, 22.4]; // where Teleport brings you: between the pier sign and the crew cup, with the present on the other side
 export const isLegend = (r) => r.topRank() >= LEGEND;
 
 // ---- moving somebody up from the dashboard ----

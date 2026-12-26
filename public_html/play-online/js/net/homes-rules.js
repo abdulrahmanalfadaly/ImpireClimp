@@ -1,6 +1,7 @@
 // Homes: where the houses stand, what they cost, and what fits in a garden. Used by the server and by the browser.
 import { nice } from '../state.js';
 import { JOB_PAY, FURNITURE } from '../content.js';
+import { isPlant, plantsIn, PLANT_MAX } from './plant-rules.js';
 
 // Four streets of five houses each. z is the middle of the house; the garden lies in front of it, towards +z.
 // What a place on each street costs. It can be changed on the dashboard, so it is always read from here.
@@ -24,14 +25,18 @@ export const GARDEN = { w: 12, d: 6, path: [5, 7] };
 const box = (o) => { const [w, d] = FURNITURE[o.id].size; return o.r % 2 ? [d, w] : [w, d]; };
 export function gardenFits(items, it, skip = null) {
   const [w, d] = box(it); if (!FURNITURE[it.id].out || it.x < 0 || it.z < 0 || it.x + w > GARDEN.w || it.z + d > GARDEN.d || (it.x < GARDEN.path[1] && it.x + w > GARDEN.path[0])) return false;
-  return !items.some((o) => { if (o === skip || o === it) return false; const [a, b] = box(o); return it.x < o.x + a && it.x + w > o.x && it.z < o.z + b && it.z + d > o.z; });
+  if (isPlant(it.id) && plantsIn(items.filter((o) => o !== skip && o !== it)) >= PLANT_MAX) return false; return !items.some((o) => { if (o === skip || o === it) return false; const [a, b] = box(o); return it.x < o.x + a && it.x + w > o.x && it.z < o.z + b && it.z + d > o.z; });
 }
+// Where a garden thing stands, seen from the middle of the house.
+export const gardenSpot = (it) => { const [w, d] = FURNITURE[it.id].size; const [a, b] = it.r % 2 ? [d, w] : [w, d]; return { x: it.x + a / 2 - GARDEN.w / 2, z: it.z + b / 2 + 3.9, a, b }; };
 export const charm = (house) => (house?.garden || []).reduce((a, i) => a + FURNITURE[i.id].comfort, 0);
 // Takes over a garden somebody arranged in their browser, but only if it holds exactly the things they own.
-export function saneGarden(r, raw) {
+// Plants go on growing, also when they are moved. Only what comes out of storage starts from the beginning.
+export function saneGarden(r, raw, now) {
   const h = r.s.house; if (!h || !raw || !Array.isArray(raw.garden) || !Array.isArray(raw.store) || raw.garden.length > 72) return false; const ids = (g, s) => JSON.stringify([...g.map((i) => String(i?.id)), ...s.map(String)].sort());
   const next = raw.garden.map((i) => ({ id: String(i?.id), x: Math.round(+i?.x) || 0, z: Math.round(+i?.z) || 0, r: ((Math.round(+i?.r) || 0) % 4 + 4) % 4 })); if (ids(next, raw.store) !== ids(h.garden, r.s.home.store) || !next.every((i) => gardenFits(next, i, i))) return false;
-  h.garden = next; r.s.home.store = raw.store.map(String); return true;
+  const old = h.garden.filter((i) => isPlant(i.id)); const take = (ok) => { const k = old.findIndex(ok); return k < 0 ? null : old.splice(k, 1)[0]; }; const plants = next.filter((i) => isPlant(i.id)); const grow = (i, o) => { if (o) { i.t = o.t; if (o.w) i.w = true; } };
+  for (const i of plants) grow(i, take((o) => o.id === i.id && o.x === i.x && o.z === i.z)); for (const i of plants) { if (!i.t) grow(i, take((o) => o.id === i.id)); i.t ||= now; } h.garden = next; r.s.home.store = raw.store.map(String); return true;
 }
 // ---- where you live: without a home, in the hotel, or in a house of your own ----
 export const FEES = { move: 60, tired: 10, rested: 10 }; // the moving van in dollars, and how many percent less and more you earn

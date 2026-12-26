@@ -10,6 +10,7 @@ import { TEAMS } from './net/company-rules.js';
 import { makeFood } from './foodtruck.js';
 import { FOODS } from './net/truck-rules.js';
 import { makePet, makeFish } from './pets.js';
+import { makePresent } from './net/present.js';
 import { makeFurniture } from './furniture.js';
 import { bustOfPlayer } from './people.js';
 import { makeIngredient } from './jobs.js';
@@ -34,7 +35,7 @@ const recipes = () => {
     ...Object.keys(FURNITURE).map((id) => [`fur-${id}`, () => makeFurniture(id), -0.5, 0.3, 0.9]), ...Object.keys(PETS).map((id) => [`pet-${id}`, () => makePet(id), 0.6, 0.18, 0.86]), ...Object.keys(FISH).map((id) => [`fish-${id}`, () => makeFish(FISH[id]), Math.PI / 2 - 0.5, 0.15, 0.85]),
     ...Object.keys(STYLE).map((id, i) => { const { slot } = STYLE[id]; const near = slot === 'hat' || slot === 'face'; return [`style-${id}`, () => bustOfPlayer({ ...LOOKS[[1, 4, 0, 5, 3, 7, 6, 2, 1, 4][i % 10]], hair: near ? 'short' : LOOKS[i % 8].hair, extras: [id] }, near), slot === 'back' ? Math.PI - 0.5 : 0.35, 0.1, near ? 1 : 0.92]; }),
     ...Object.keys(WORK_PICS).map((id) => [`work-${id}`, () => workThing(WORK_PICS[id]), -0.5, 0.45, 0.85]),
-    ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]), ...cityPics(),
+    ...Object.keys(INGREDIENTS).map((id) => [`ing-${id}`, () => makeIngredient(id), -0.5, 0.4, 0.85]), ...cityPics(), ['present', () => makePresent(6), -0.5, 0.22, 0.86],
   ];
 };
 

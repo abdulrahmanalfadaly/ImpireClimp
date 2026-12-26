@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Fine, coarse, isCoarse, loft, lock, ring, rough, shade, sheet, tube, twoWay } from './loft.js';
 import { mergeGeometries } from './../vendor/BufferGeometryUtils.js';
 import { FURNITURE } from './content.js';
-import { GARDEN, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS } from './net/homes-rules.js';
+import { gardenSpot, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS } from './net/homes-rules.js';
 
 const PI = Math.PI; const GOLD = '#ffc83d'; const WOOD = '#b97a45'; const DARK = '#8a5a33'; const STONE = '#e8edf6';
 // A roof: a box base `w` by `d` that comes together in a ridge `rl` long.
@@ -40,6 +40,34 @@ const FLAT = [PI / 2, 0, 0]; const ON_X = [0, 0, PI / 2]; const RED = '#ff5d47';
 const crown = (k, r, c, x, y, z, n = 16) => { const big = isCoarse() ? 1.35 : 1; n = Math.round(n / big ** 3); k.rock(r, c, x, y, z, { detail: 1 }); for (let i = 0; i < n; i++) { const v = 1 - ((i + 0.5) / n) * 1.7; const a = i * 2.4; const e = Math.sqrt(Math.max(0, 1 - v * v)); k.rock(big * r * (0.3 + (i * 7 % 5) * 0.03), i % 3 ? c : shade(c, 0.05), x + Math.cos(a) * e * r * 0.82, y + v * r * 0.82, z + Math.sin(a) * e * r * 0.82, { r: [i, a, 0] }); } };
 const bar = (k, a, b, r, c, o = {}) => k.add(tube([a, b], r, { seg: 1, sides: 7 }), c, o);
 const grass = (k, x, z, s = 1) => { for (let i = 0; i < 4; i++) k.add(new THREE.ConeGeometry(0.02 * s, 0.2 * s, 4), i % 2 ? '#3fa35b' : '#55bd72', { p: [x + Math.sin(i * 1.7) * 0.05 * s, 0.09 * s, z + Math.cos(i * 1.7) * 0.05 * s], r: [Math.cos(i * 1.7) * 0.35, 0, -Math.sin(i * 1.7) * 0.35] }); };
+// ---- plants, with four looks: just planted, small, in flower and ready to pick ----
+const LEAF = ['#3fa35b', '#55bd72', '#4bb067'];
+const planter = (k) => { k.box(0.98, 0.17, 0.9, WOOD, 0, 0, 0, { round: 0.03 }); for (const x of [-0.45, 0.45]) k.box(0.06, 0.2, 0.92, DARK, x, 0, 0, { round: 0.012 }); k.box(0.86, 0.03, 0.8, '#5b3a29', 0, 0.155, 0); for (let i = 0; i < 9; i++) k.rock(0.032, '#7a4f2e', Math.sin(i * 2.4) * 0.36, 0.185, Math.cos(i * 2.4) * 0.31); };
+const leaf = (k, x, y, z, a, len, c, up = 0.5) => { const dx = Math.sin(a); const dz = Math.cos(a); k.add(lock([[x, y, z], [x + dx * len * 0.5, y + len * up, z + dz * len * 0.5], [x + dx * len, y + len * up * 0.72, z + dz * len]], len * 0.2, { seg: 5, sides: 5, start: 0.35 }), c); };
+const sprout = (k, x, z, s = 1) => { k.add(tube([[x, 0.16, z], [x + 0.01, 0.16 + 0.1 * s, z]], 0.012, { seg: 2, sides: 5 }), '#8fdc7a'); for (const a of [0.8, 0.8 + PI]) leaf(k, x, 0.16 + 0.09 * s, z, a, 0.1 * s, '#7ed069', 0.6); };
+function strawberry(k, x, y, z, r) { k.add(loft([[-1.25 * r, 0.12 * r, 0.12 * r], [-0.8 * r, 0.62 * r, 0.62 * r], [0, r, r], [0.4 * r, 0.8 * r, 0.8 * r], [0.55 * r, 0.3 * r, 0.3 * r]], { seg: 12 }), '#f0302f', { p: [x, y, z], g: 'shiny' }); for (let i = 0; i < 5; i++) leaf(k, x, y + 0.5 * r, z, i * 1.257, r * 0.95, '#3fa35b', 0.12); if (!isCoarse()) for (let i = 0; i < 8; i++) { const a = i * 2.4; const v = -0.75 + (i / 8) * 0.95; const e = v > 0 ? 0.97 : 0.97 + v * 0.42; k.ball(r * 0.075, GOLD, x + Math.sin(a) * e * r, y + v * r, z + Math.cos(a) * e * r, { seg: 5, rows: 4 }); } }
+function berry(k, stage) {
+  planter(k); const at = [[-0.27, -0.2], [0.02, 0.17], [0.28, -0.16]]; if (!stage) { for (const [x, z] of [...at, [-0.2, 0.22], [0.3, 0.2]]) sprout(k, x, z, 1.1); return; }
+  const n = [0, 5, 9, 9][stage]; const len = [0, 0.17, 0.27, 0.29][stage]; at.forEach(([x, z], q) => { for (let i = 0; i < n; i++) leaf(k, x, 0.17, z, i * 2.4 + q, len * (0.75 + (i % 3) * 0.17), LEAF[(i + q) % 3], 0.95 - (i % 3) * 0.24); });
+  if (stage === 2) for (let i = 0; i < 6; i++) { const [x, z] = at[i % 3]; const a = i * 2.1; const X = x + Math.sin(a) * 0.12; const Z = z + Math.cos(a) * 0.12; const y = 0.45 + (i % 2) * 0.05; for (let p = 0; p < 5; p++) k.ball(0.03, '#ffffff', X + Math.sin(p * 1.257) * 0.034, y, Z + Math.cos(p * 1.257) * 0.034, { s: [1, 0.45, 1], seg: 6, rows: 4 }); k.ball(0.02, GOLD, X, y + 0.014, Z, { seg: 6, rows: 4 }); }
+  if (stage === 3) for (const [x, y, z, r] of [[-0.36, 0.36, 0.1, 0.095], [-0.1, 0.4, -0.02, 0.1], [0.16, 0.35, 0.36, 0.1], [0.38, 0.37, 0.05, 0.095], [-0.18, 0.33, 0.4, 0.09], [0.1, 0.48, -0.22, 0.085], [-0.4, 0.4, -0.3, 0.085], [0.4, 0.36, -0.34, 0.085]]) strawberry(k, x, y, z, r);
+}
+function sunflower(k, stage) {
+  planter(k); const at = [[-0.28, 0.12, 1], [0.04, -0.18, 1.18], [0.3, 0.14, 0.88]]; if (!stage) { for (const [x, z] of at) sprout(k, x, z, 1.5); return; }
+  at.forEach(([x, z, big], q) => {
+    const h = [0, 0.45, 0.95, 1.2][stage] * big; const b = (q - 1) * 0.05; k.add(tube([[x, 0.16, z], [x + b * 0.3, 0.16 + h * 0.5, z], [x + b, 0.16 + h, z + 0.02]], 0.024, { seg: 5, sides: 6 }), '#3fa35b'); for (let i = 0; i < stage + 2; i++) leaf(k, x + b * 0.4, 0.2 + h * (0.12 + i * 0.17), z, i * 2.6 + q, 0.2 + stage * 0.02, LEAF[i % 3], 0.45);
+    if (stage === 1) { for (const a of [0.5, 0.5 + PI]) leaf(k, x + b, 0.15 + h, z, a, 0.13, '#7ed069', 0.6); return; }
+    k.put([x + b, 0.2 + h, z + 0.05], (p) => { if (stage === 2) { p.ball(0.095, '#55bd72', 0, 0, 0, { seg: 9, rows: 7 }); for (let i = 0; i < 7; i++) p.ball(0.045, i % 2 ? GOLD : '#7ed069', Math.sin(i * 0.9) * 0.06, Math.cos(i * 0.9) * 0.06, 0.06, { s: [0.8, 1.2, 0.7], seg: 6, rows: 5 }); return; } const n = isCoarse() ? 9 : 15; for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; p.ball(0.085, i % 2 ? GOLD : '#ffb01f', Math.sin(a) * 0.2, Math.cos(a) * 0.2, i % 2 ? 0 : 0.015, { s: [0.55, 1.35, 0.22], r: [0, 0, -a], seg: 7, rows: 5 }); } p.ball(0.155, '#6b4326', 0, 0, 0.012, { s: [1, 1, 0.36], seg: 14, rows: 8 }); p.ball(0.085, '#8f5c33', 0, 0, 0.04, { s: [1, 1, 0.36], seg: 10, rows: 6 }); });
+  });
+}
+function gourd(k, x, z, r, c) { const n = isCoarse() ? 7 : 10; const y = 0.1 + r * 0.72; for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; k.ball(r * 0.56, i % 2 ? c : shade(c, 0.05), x + Math.sin(a) * r * 0.5, y, z + Math.cos(a) * r * 0.5, { s: [0.72, 1.38, 1.02], r: [0, a, 0], seg: 10, rows: 9 }); } k.add(tube([[x, y + r * 0.66, z], [x + r * 0.05, y + r * 0.92, z], [x + r * 0.24, y + r * 1.06, z + r * 0.05]], r * 0.095, { seg: 5, sides: 7 }), '#4f8a3a'); }
+function pumpkin(k, stage) {
+  k.add(loft([[0, 0.96, 0.96], [0.07, 0.94, 0.94], [0.13, 0.8, 0.8], [0.15, 0.4, 0.4]], { seg: 26 }), '#6b4430'); for (let i = 0; i < 12; i++) k.rock(0.05, '#7a4f2e', Math.sin(i * 2.4) * (0.3 + (i % 4) * 0.17), 0.12, Math.cos(i * 2.4) * (0.3 + (i % 4) * 0.17)); if (!stage) { for (const [x, z] of [[-0.35, -0.2], [0.3, 0.3], [0.2, -0.4]]) sprout(k, x, z, 2); return; }
+  // Vines that crawl over the ground, with big leaves on them.
+  const arms = 2 + stage; for (let i = 0; i < arms; i++) { const a = (i / arms) * PI * 2 + 0.4; const L = [0, 0.45, 0.78, 0.86][stage]; const pt = (u) => { const b = a + u * 1.1; return [Math.sin(b) * L * u, 0.13 + Math.sin(u * PI) * 0.1, Math.cos(b) * L * u]; }; k.add(tube([pt(0), pt(0.35), pt(0.7), pt(1)], 0.028, { seg: 9, sides: 6 }), '#3f8f4d'); for (const u of [0.45, 0.75, 1]) { const [x, y, z] = pt(u); const r = 0.13 + stage * 0.022; k.ball(r, LEAF[(i + Math.round(u * 4)) % 3], x, y + 0.1, z, { s: [1.15, 0.2, 1], r: [0.35 * Math.sin(i * 2), a, 0.3 * Math.cos(i * 3)], seg: 9, rows: 6 }); } }
+  if (stage === 2) { gourd(k, 0, 0.05, 0.2, '#7ab648'); for (const [x, z] of [[-0.5, 0.35], [0.5, -0.3]]) { for (let p = 0; p < 5; p++) k.ball(0.06, GOLD, x + Math.sin(p * 1.257) * 0.06, 0.3, z + Math.cos(p * 1.257) * 0.06, { s: [1, 0.5, 1], seg: 7, rows: 5 }); k.ball(0.035, '#ff9d2e', x, 0.33, z, { seg: 6, rows: 5 }); } }
+  if (stage === 3) { gourd(k, -0.12, -0.1, 0.52, '#ff8a1f'); gourd(k, 0.56, 0.42, 0.27, '#ff9d2e'); gourd(k, -0.52, 0.58, 0.21, '#ff7a1a'); }
+}
 // Everything for a garden, drawn into the kit it is given: a small one for a picture, or the one a whole house is drawn in.
 const DRAW = {
   tulips(k) {
@@ -47,6 +75,7 @@ const DRAW = {
     for (let i = 0; i < 8; i++) { const x = -0.33 + (i % 4) * 0.22 + (i > 3 ? 0.05 : 0); const z = i < 4 ? -0.2 : 0.18; const h = 0.44 + (i * 7 % 5) * 0.035; const c = [RED, GOLD, '#ff7eb6', '#ffffff'][i % 4]; const b = (i % 3 - 1) * 0.04; k.add(tube([[x, 0.13, z], [x + b * 0.5, h * 0.6, z], [x + b, h, z]], 0.014, { seg: 3, sides: 5 }), '#3fa35b'); k.add(loft([[-0.07, 0.03, 0.03], [-0.03, 0.08, 0.08], [0.04, 0.085, 0.085], [0.09, 0.062, 0.062]], { seg: 10, steps: 1 }), c, { p: [x + b, h + 0.06, z] }); for (let q = 0; q < 3; q++) { const a = q * 2.09 + i; k.ball(0.055, shade(c, q % 2 ? 0.05 : -0.05), x + b + Math.sin(a) * 0.045, h + 0.1, z + Math.cos(a) * 0.045, { s: [0.9, 1.5, 0.45], r: [0, a, 0], seg: 7, rows: 5 }); } for (const s of [-1, 1]) k.add(lock([[x, 0.13, z], [x + s * 0.06, 0.27, z + 0.02], [x + s * 0.13, 0.33, z + 0.03]], 0.028, { seg: 4, sides: 4 }), s > 0 ? '#55bd72' : '#3fa35b'); }
     k.cyl(0.012, 0.012, 0.32, '#f3ead9', 0.4, 0.1, 0.3, { seg: 5 }); k.box(0.17, 0.11, 0.014, '#f3ead9', 0.4, 0.34, 0.305, { r: [0, 0.1, 0] }); k.ball(0.03, RED, 0.4, 0.395, 0.316, { s: [1, 1, 0.3], seg: 7, rows: 5 });
   },
+  ...Object.fromEntries([0, 1, 2, 3].flatMap((s) => [[`berry${s}`, (k) => berry(k, s)], [`sunflower${s}`, (k) => sunflower(k, s)], [`pumpkin${s}`, (k) => pumpkin(k, s)]])), berry: (k) => berry(k, 3), sunflower: (k) => sunflower(k, 3), pumpkin: (k) => pumpkin(k, 3),
   bush(k) { crown(k, 0.44, '#3fa35b', 0, 0.42, 0, 26); crown(k, 0.28, '#55bd72', 0.17, 0.72, 0.1, 14); crown(k, 0.24, '#4bb067', -0.24, 0.62, 0.12, 10); for (let i = 0; i < 9; i++) { const a = i * 2.4; const y = 0.34 + (i % 4) * 0.14; const e = i % 4 === 3 ? 0.36 : 0.46; k.put([Math.cos(a) * e, y, Math.sin(a) * e], (q) => { if (isCoarse()) q.ball(0.075, '#ff7eb6', 0, 0, 0, { s: [1, 0.5, 1], seg: 6, rows: 4 }); else ring(5, (b) => q.ball(0.036, '#ff7eb6', Math.sin(b) * 0.04, 0, Math.cos(b) * 0.04, { s: [1, 0.5, 1], seg: 6, rows: 4 })); q.ball(0.026, GOLD, 0, 0.012, 0, { seg: 6, rows: 4 }); }, { r: [Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2] }); } for (let i = 0; i < 4; i++) grass(k, Math.sin(i * 1.6 + 0.4) * 0.45, Math.cos(i * 1.6 + 0.4) * 0.45); },
   gnome(k) {
     k.cyl(0.3, 0.32, 0.05, '#55bd72', 0, 0, 0, { seg: 16 }); for (const s of [-1, 1]) { k.ball(0.085, '#5b3a29', s * 0.09, 0.1, 0.09, { s: [0.85, 0.8, 1.4], seg: 10, rows: 7 }); k.add(tube([[s * 0.19, 0.46, 0.02], [s * 0.29, 0.34, 0.08], [s * 0.2, 0.3, 0.2]], 0.05, { seg: 5, sides: 7 }), '#2468d8'); k.ball(0.05, '#fff3d6', s * 0.2, 0.3, 0.21, { seg: 8, rows: 6 }); k.ball(0.024, '#20222b', s * 0.065, 0.7, 0.172, { s: [0.8, 1.1, 0.5], seg: 7, rows: 5 }); k.ball(0.04, '#f0a48a', s * 0.115, 0.635, 0.145, { s: [1, 0.8, 0.5], seg: 7, rows: 5 }); k.ball(0.045, '#f0b98d', s * 0.185, 0.67, 0, { s: [0.6, 1, 0.8], seg: 8, rows: 6 }); }
@@ -122,10 +151,9 @@ const drawn = {};
 function piece(id, far) { return (drawn[id + far] ||= (() => { const k = new Fine(); if (far) coarse(0.07, () => DRAW[id](k)); else rough(() => DRAW[id](k)); return Object.entries(k.parts).flatMap(([g, l]) => [true, false].map((big) => l.filter((o) => !!o.userData.big === big)).filter((q) => q.length).map((q) => { const o = mergeGeometries(q); o.userData = { big: !!q[0].userData.big }; return [g, o]; })); })()); }
 export function buildGarden(list) {
   const both = [new Fine(), new Fine()]; const m = new THREE.Matrix4();
-  for (const it of list) { const q = gardenSpot(it); m.makeRotationY(-it.r * (PI / 2)).setPosition(q.x, 0.1, q.z); both.forEach((k, far) => { for (const [g, geo] of piece(it.id, far)) (k.parts[g] ||= []).push(geo.clone().applyMatrix4(m)); }); }
+  for (const it of list) { const q = gardenSpot(it); m.makeRotationY(-it.r * (PI / 2)).setPosition(q.x, 0.1, q.z); both.forEach((k, far) => { for (const [g, geo] of piece(it.id + (it.g ?? ''), far)) (k.parts[g] ||= []).push(geo.clone().applyMatrix4(m)); }); }
   return twoWay(...both);
 }
 // Things you walk on instead of into, with how high you stand on them.
-export const PADS = { trampoline: (t) => 0.8 + Math.abs(Math.sin(t * 4.6)) * 1.7, pool: (t) => -0.5 + Math.sin(t * 2) * 0.06, sandbox: () => 0.25, tulips: null };
-// Where a garden thing stands, seen from the middle of the house.
-export const gardenSpot = (it) => { const [w, d] = FURNITURE[it.id].size; const [a, b] = it.r % 2 ? [d, w] : [w, d]; return { x: it.x + a / 2 - GARDEN.w / 2, z: it.z + b / 2 + 3.9, a, b }; };
+export const PADS = { trampoline: (t) => 0.8 + Math.abs(Math.sin(t * 4.6)) * 1.7, pool: (t) => -0.5 + Math.sin(t * 2) * 0.06, sandbox: () => 0.25, tulips: null, berry: null, sunflower: null, pumpkin: null };
+export { gardenSpot };
