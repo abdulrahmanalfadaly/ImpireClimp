@@ -18,7 +18,9 @@ import * as realPlan from '../plan.js';
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const KEY = 'AQ.pretend_key-0123456789abcdefghij';
 const SK = 'sk-proj-pretend_key-0123456789abcdefghij';
-const plan = { ...realPlan, LIMIT_USD: 5, ITEMS: { cafe: realPlan.ITEMS.cafe, star: { kind: 'icon', ask: 'A golden star.' } } };
+// Something with a picture in the game today and words on it, and something without either.
+const plan = { ...realPlan, LIMIT_USD: 5, KINDS: { ...realPlan.KINDS, building: { shape: '1:1', game: [440, 440], kb: 40, clear: true, frame: 'A single building on its own small piece of pavement, the whole building in view and centred, seen from the same corner and height as in the picture of the building today. Nothing else around it, no ground shadow outside the pavement.' } },
+  ITEMS: { cafe: { kind: 'building', like: 'place-coffee-1', words: ['CORNER CAFE'], ask: 'A small, cosy street cafe with cream walls, a green and white striped awning, a big window, a giant coffee cup on the roof, and a little wooden terrace with a parasol, a table and plants.' }, star: { kind: 'icon', on: '#e0559b', today: 'net/cityui.js gift', ask: 'A golden star.' } } };
 // A red house on see-through ground, a little different every time.
 let count = 0;
 const house = (clear = true) => sharp({ create: { width: 1024, height: 1024, channels: 4, background: clear ? { r: 0, g: 0, b: 0, alpha: 0 } : '#ffffff' } }).composite([{ input: { create: { width: 500 + ++count, height: 400, channels: 4, background: '#d33333' } }, left: 200, top: 300 }]).png().toBuffer();
@@ -26,7 +28,7 @@ const answer = (png) => ({ id: 'v1_x', status: 'completed', model: google.MODEL,
 
 async function world(t, { key = true, reply, ...more } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-')); const dir = path.join(root, 'pictures'); fs.mkdirSync(dir); fs.writeFileSync(path.join(root, '.gitignore'), '*.local.php\n'); spawnSync('git', ['init', '-q', root]);
-  const tex = path.join(root, 'public_html/play-online/tex'); fs.mkdirSync(path.join(tex, 't'), { recursive: true }); fs.copyFileSync(path.join(REPO, 'public_html/play-online/tex/t/place-coffee-1.webp'), path.join(tex, 't/place-coffee-1.webp'));
+  const tex = path.join(root, 'public_html/play-online/tex'); fs.mkdirSync(path.join(tex, 't'), { recursive: true }); fs.copyFileSync(path.join(REPO, 'public_html/play-online/tex/t/place-coffee-1.webp'), path.join(tex, 't/place-coffee-1.webp')); fs.mkdirSync(path.join(tex, '../js/net'), { recursive: true }); fs.copyFileSync(path.join(REPO, 'public_html/play-online/js/net/cityui.js'), path.join(tex, '../js/net/cityui.js'));
   const asked = []; const said = [];
   const server = http.createServer(async (req, res) => {
     let text = ''; for await (const c of req) text += c; asked.push({ method: req.method, url: req.url, key: req.headers['x-goog-api-key'], auth: req.headers.authorization, body: text && JSON.parse(text) });
@@ -93,7 +95,7 @@ test('words that Google makes no picture for do not stop the other pictures', as
   const w = await world(t, { reply: (n, req) => req.method === 'POST' && n === 1 && [200, { status: 'completed', steps: [] }] }); await w.go('make', 'all', '--count', '1'); assert.equal(w.asked.length, 2); assert.equal(w.state().made.star.length, 1);
 });
 test('everything in the plan fits together', () => {
-  for (const [id, it] of Object.entries(realPlan.ITEMS)) { assert.match(id, /^[a-z0-9-]+$/); assert.ok(realPlan.KINDS[it.kind], id); if (it.like) assert.ok(fs.existsSync(path.join(REPO, 'public_html/play-online/tex/t', `${it.like}.webp`)), it.like); }
+  for (const [id, it] of Object.entries(realPlan.ITEMS)) { assert.match(id, /^[a-z0-9-]+$/); assert.ok(realPlan.KINDS[it.kind], id); if (it.today) { const [file, name] = it.today.split(' '); assert.match(fs.readFileSync(path.join(REPO, 'public_html/play-online/js', file), 'utf8'), new RegExp(`\\b${name}: '<`)); } if (it.like) assert.ok(fs.existsSync(path.join(REPO, 'public_html/play-online/tex/t', `${it.like}.webp`)), it.like); }
 });
 
 // OpenAI
@@ -110,6 +112,10 @@ test('OpenAI: cheap versions come in one request, and only the chosen one is mad
   assert.deepEqual(rest, { model: 'gpt-image-2.5-flare', quality: 'low', size: '1024x1024', background: 'transparent', output_format: 'png', n: 2, store: false }); assert.equal(images.length, 1); assert.match(images[0].image_url, /^data:image\/png;base64,/); assert.match(prompt, /CORNER CAFE/); assert.ok(!JSON.stringify(w.asked[0].body).includes(SK));
   assert.ok(Math.abs(w.state().spent[0].usd - 0.022) < 1e-9); await w.go('pick', 'cafe', '2'); await w.go('finish', 'cafe'); assert.equal(w.asked[1].body.model, 'gpt-image-2.6-sunburst'); assert.equal(w.asked[1].body.quality, 'high'); assert.equal(w.asked[1].body.n, 1); assert.match(w.asked[1].body.prompt, /draft that was chosen/);
   await w.go('finish', 'cafe'); assert.equal(w.asked.length, 2, 'not paid for twice'); await w.go('pick', 'cafe', '3'); await assert.rejects(w.go('finish', 'cafe'), /finished already/); await w.go('put', 'cafe');
+});
+test('OpenAI: without an example picture it asks at the other address, for a price that is known better', async (t) => {
+  const w = await open(t); await w.go('make', 'star', '--dry'); assert.match(w.said.join(), /at most about \$0\.015/); await w.go('make', 'star'); assert.equal(w.asked[0].url, '/v1beta/images/generations'); assert.deepEqual(Object.keys(w.asked[0].body).sort(), ['background', 'model', 'n', 'output_format', 'prompt', 'quality', 'size']);
+  await w.go('sheet', 'star'); assert.equal((await sharp(path.join(w.dir, 'work/sheet.jpg')).metadata()).width, 3 * 340);
 });
 test('OpenAI: the limit holds with careful guesses first and real prices later', async (t) => {
   const none = await open(t, { plan: { ...plan, LIMIT_USD: 0.05 } }); await assert.rejects(none.go('make', 'cafe'), /Stopped/); assert.equal(none.asked.length, 0);

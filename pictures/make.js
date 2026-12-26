@@ -33,9 +33,9 @@ export async function run(argv, { root = path.join(here, '..'), dir = here, say 
   // made: every version of each picture, with its number. picked: the chosen number. spent: what every try cost.
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { made: {}, picked: {}, spent: [] };
   const save = () => write(stateFile, JSON.stringify(state, null, 1));
-  const mine = (step) => state.spent.filter((s) => s.maker === maker.NAME && (!step || (s.ok && s.step === step))); const spent = () => mine().reduce((sum, s) => sum + s.usd, 0);
+  const mine = () => state.spent.filter((s) => s.maker === maker.NAME); const spent = () => mine().reduce((sum, s) => sum + s.usd, 0);
   // About what a request will cost: the service's own guess at first, and later what the last ones really cost.
-  const guess = (step, count) => { const last = mine(step).slice(-4); return last.length ? Math.max(...last.map((s) => s.usd / s.count)) * count * 1.1 : maker.guess(step, count); };
+  const guess = ({ step, images }, count) => { const looks = images.length > 0; const last = mine().filter((s) => s.ok && s.step === step && s.looks === looks).slice(-4); return last.length ? Math.max(...last.map((s) => s.usd / s.count)) * count * 1.1 : maker.guess(step, count, looks); };
   const fileOf = (id, v) => path.join(work, `${id}-${v.n}.png`);
   const item = (id) => { if (!Object.hasOwn(p.ITEMS, id ?? '')) throw new Error(`There is no "${id ?? ''}" in plan.js. There are: ${Object.keys(p.ITEMS).join(', ')}`); return { ...p.ITEMS[id], ...p.KINDS[p.ITEMS[id].kind] }; };
   const pickedOf = (id) => { item(id); const v = (state.made[id] || []).find((m) => m.n === state.picked[id]); if (!v) throw new Error(`No version of ${id} is picked yet.`); return v; };
@@ -58,12 +58,12 @@ export async function run(argv, { root = path.join(here, '..'), dir = here, say 
   async function produce(id, w, count, note) {
     const have = (state.made[id] || []).filter((v) => v.mark === w.mark); const missing = Math.max(0, count - have.length);
     if (have.length) say(`${id}: ${have.length} already made (${have.map((v) => `number ${v.n}`).join(', ')}), not paid for again.`);
-    if (opt.dry) { const usd = missing && guess(w.step, missing); say(`${id}: would make ${missing}, at most about ${money(usd)}. The words:\n\n${w.prompt}\n`); return usd; }
+    if (opt.dry) { const usd = missing && guess(w, missing); say(`${id}: would make ${missing}, at most about ${money(usd)}. The words:\n\n${w.prompt}\n`); return usd; }
     for (let left = missing; left > 0;) {
       const now = Math.min(left, maker.ATONCE);
-      if (spent() + guess(w.step, now) > p.LIMIT_USD) throw new Error(`Stopped: ${money(spent())} is spent, and the next pictures could go over the limit of ${money(p.LIMIT_USD)} in plan.js.`);
-      let made; const log = (usd, ok, n) => { state.spent.push({ at: new Date().toISOString(), maker: maker.NAME, step: w.step, id, count: n, usd, ok }); save(); };
-      try { made = await maker.make(theKey(), w, now, net); } catch (e) { if (e.paid) log(e.usd || guess(w.step, now), false, now); if (e.stop === false) { say(`${id}: ${e.message}`); return 0; } throw e; }
+      if (spent() + guess(w, now) > p.LIMIT_USD) throw new Error(`Stopped: ${money(spent())} is spent, and the next pictures could go over the limit of ${money(p.LIMIT_USD)} in plan.js.`);
+      let made; const log = (usd, ok, n) => { state.spent.push({ at: new Date().toISOString(), maker: maker.NAME, step: w.step, looks: w.images.length > 0, id, count: n, usd, ok }); save(); };
+      try { made = await maker.make(theKey(), w, now, net); } catch (e) { if (e.paid) log(e.usd || guess(w, now), false, now); if (e.stop === false) { say(`${id}: ${e.message}`); return 0; } throw e; }
       const { isClear } = await import('./image.js'); const each = made.usd / made.pictures.length;
       // First written down, then looked at: a paid picture is never lost.
       const fresh = made.pictures.map((bytes) => { const v = { n: Math.max(0, ...(state.made[id] || []).map((m) => m.n)) + 1, mark: w.mark, step: w.step, note }; write(fileOf(id, v), bytes); (state.made[id] ||= []).push(v); return [v, bytes]; }); log(made.usd, true, fresh.length);
@@ -90,11 +90,13 @@ export async function run(argv, { root = path.join(here, '..'), dir = here, say 
       for (const id of ids) total += await produce(id, await wish(id, 'draft'), count);
       say(opt.dry ? `Together at most about ${money(total)}. Nothing was made.` : `Spent so far: ${money(spent())} of ${money(p.LIMIT_USD)}.`);
     },
-    async change() { const what = rest.join(' ').trim(); if (!what) throw new Error('Say what to change, for example: change pizza "a blue roof"'); await produce(name, await wish(name, 'draft', what), 1, what); },
+    async change() { const what = rest.join(' ').trim(); if (!what) throw new Error('Say what to change, for example: change presents "a blue ribbon"'); await produce(name, await wish(name, 'draft', what), 1, what); },
     async finish() { if (!maker.STEPS.finish) throw new Error(`${maker.NAME} has only one quality, so there is nothing to finish.`); const v = pickedOf(name); if (v.step === 'finish') throw new Error(`Number ${v.n} of ${name} is finished already.`); await produce(name, await wish(name, 'finish'), 1); },
     async sheet() {
       const { sheet } = await import('./image.js'); const ids = (name ? [name] : Object.keys(p.ITEMS)).filter((id) => { item(id); return state.made[id]?.length; }); if (!ids.length) throw new Error('Nothing is made yet.');
-      const rows = ids.map((id) => ({ title: id, cells: [...(p.ITEMS[id].like ? [{ label: 'in the game now', bytes: fs.readFileSync(path.join(game, 't', `${p.ITEMS[id].like}.webp`)) }] : []), ...state.made[id].map((v) => ({ label: `number ${v.n}${v.step === 'finish' ? ', finished' : ''}${v.bad ? ' (does not fit)' : ''}`, bytes: fs.readFileSync(fileOf(id, v)), picked: state.picked[id] === v.n }))] }));
+      const lines = (where) => { const [file, id] = where.split(' '); return fs.readFileSync(path.join(game, '../js', file), 'utf8').match(new RegExp(`\\b${id}: '(<[^']+)'`))?.[1]; };
+      const today = ({ today: d, on }) => (d && lines(d) ? [{ label: 'in the game now', on, part: 0.586, bytes: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 24 24" fill="none" stroke="#1b2747" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${lines(d)}</svg>`) }] : []);
+      const rows = ids.map((id) => ({ title: id, cells: [...today(p.ITEMS[id]), ...(p.ITEMS[id].like ? [{ label: 'in the game now', bytes: fs.readFileSync(path.join(game, 't', `${p.ITEMS[id].like}.webp`)) }] : []), ...state.made[id].map((v) => ({ label: `number ${v.n}${v.step === 'finish' ? ', finished' : ''}${v.bad ? ' (does not fit)' : ''}`, on: p.ITEMS[id].on, bytes: fs.readFileSync(fileOf(id, v)), picked: state.picked[id] === v.n }))] }));
       const file = path.join(work, 'sheet.jpg'); write(file, await sheet(rows)); say(file);
     },
     pick() { item(name); const n = Number(rest[0]); const v = (state.made[name] || []).find((m) => m.n === n); if (!v) throw new Error(`There is no number ${rest[0] ?? ''} of ${name}.`); if (v.bad) throw new Error(`Number ${n} does not fit: ${v.bad}.`); state.picked[name] = n; save(); say(`${name}: number ${n} is picked.`); },

@@ -10,9 +10,9 @@ export const STEPS = { draft: { model: 'gpt-image-2.5-flare', quality: 'low' }, 
 export const ATONCE = 10; // pictures in one request
 const USD = { words: 5e-6, look: 8e-6, picture: 30e-6 };
 // About what one square picture costs, plus what it may cost that the model looks at pictures and reads the words.
-// OpenAI does not list how much looking costs, so that part is a careful guess. After the first picture, make.js uses what it really cost.
-const PICTURE = { draft: 0.006, finish: 0.053 }; const LOOK = 0.06;
-export const guess = (step, count) => PICTURE[step] * count + LOOK;
+// OpenAI does not list how much looking costs, so that part is a careful guess. After the first one, make.js uses what it really cost.
+const PICTURE = { draft: 0.006, finish: 0.053 }; const LOOK = 0.06; const WORDS = 0.003;
+export const guess = (step, count, looks = true) => PICTURE[step] * count + WORDS + (looks ? LOOK : 0);
 const SIZES = { '1:1': '1024x1024', '16:9': '1536x864' };
 
 export function costOf(usage) {
@@ -42,12 +42,13 @@ const ask = (path, options, key, { base = BASE, ...more }) => call(base + path, 
 export const check = async (key, net = {}) => { for (const { model } of Object.values(STEPS)) await ask(`/models/${model}`, { method: 'GET' }, key, { timeout: 30000, ...net }); };
 
 export function body({ prompt, images, shape, clear, step }, count) {
-  return { ...STEPS[step], prompt, images: images.map((b) => ({ image_url: `data:image/png;base64,${b.toString('base64')}` })), size: SIZES[shape], background: clear ? 'transparent' : 'opaque', output_format: 'png', n: count, store: false };
+  const look = images.length ? { images: images.map((b) => ({ image_url: `data:image/png;base64,${b.toString('base64')}` })), store: false } : {};
+  return { ...STEPS[step], prompt, ...look, size: SIZES[shape], background: clear ? 'transparent' : 'opaque', output_format: 'png', n: count };
 }
 // Asks for all of them at once, so the words and pictures to look at are sent only once.
 export async function make(key, wish, count, net = {}) {
-  const a = await ask('/images/edits', { method: 'POST', body: JSON.stringify(body(wish, count)) }, key, net);
-  const usd = costOf(a.usage) ?? guess(wish.step, count); const pictures = (a.data || []).filter((d) => d.b64_json).map((d) => Buffer.from(d.b64_json, 'base64'));
+  const a = await ask(wish.images.length ? '/images/edits' : '/images/generations', { method: 'POST', body: JSON.stringify(body(wish, count)) }, key, net);
+  const usd = costOf(a.usage) ?? guess(wish.step, count, wish.images.length > 0); const pictures = (a.data || []).filter((d) => d.b64_json).map((d) => Buffer.from(d.b64_json, 'base64'));
   if (!pictures.length) throw new MakerError('OpenAI made no picture for these words. Change the words in plan.js and try again.', { stop: false, paid: true, usd });
   return { pictures, usd };
 }

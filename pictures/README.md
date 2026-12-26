@@ -18,10 +18,10 @@ Run `npm ci` in this folder once. Then, from the main folder:
 1. `node pictures/make.js make all --dry` shows the words and about what it will cost, and makes nothing.
 2. `node pictures/make.js make all` makes two cheap versions of everything in `plan.js`.
 3. `node pictures/make.js sheet` puts them next to today's pictures, in `pictures/work/sheet.jpg`.
-4. `node pictures/make.js pick pizza 2` chooses one. `change pizza "a blue roof"` makes a new version of it with one thing changed.
-5. `node pictures/make.js finish pizza` makes the chosen one again in good quality, as a new version. Pick that one if it is good.
-6. `node pictures/make.js style pizza` makes every new picture copy the style of that one. Commit `pictures/style.png`.
-7. `node pictures/make.js put pizza` writes the small file into the game's folder, `public_html/play-online/tex/art/`. The game does not use these files by itself yet. Agree on the look first.
+4. `node pictures/make.js pick presents 2` chooses one. `change presents "a blue ribbon"` makes a new version of it with one thing changed.
+5. `node pictures/make.js finish presents` makes the chosen one again in good quality, as a new version. Pick that one if it is good.
+6. `node pictures/make.js style presents` makes every new picture copy the style of that one. Commit `pictures/style.png`.
+7. `node pictures/make.js put presents` writes the small file into the game's folder, `public_html/play-online/tex/art/`. The game does not use these files by itself yet. Agree on the look first.
 
 `node pictures/make.js list` shows how far everything is and what was spent.
 
@@ -30,7 +30,7 @@ Run `npm ci` in this folder once. Then, from the main folder:
 - Versions to choose from are made with a cheap model, and only the chosen one in good quality: about $0.006 and $0.05 with OpenAI, plus what it costs to look at the example pictures. Prices were checked on 2026-12-26.
 - The same request is never paid for twice. Only a changed request, or a higher `--count`, makes something new.
 - It stops at `LIMIT_USD` in `plan.js`, which counts everything made with the same service from this folder. `list` shows the page with the exact number.
-- A picture for the game is cut, made small and pressed until it fits the most that its kind may weigh, such as 40 KB for a building.
+- A picture for the game is cut, made small and pressed until it fits the most that its kind may weigh, such as 16 KB for an icon.
 
 ## Files
 
