@@ -1,6 +1,9 @@
 // Everything that happens to a picture after it is made: checking it, making it small for the game, and the sheet to choose from.
 import sharp from 'sharp';
 
+// Otherwise it keeps files open after reading them, and Windows does not let open files be replaced or removed.
+sharp.cache(false);
+
 // What the picture model gets to look at. Small pictures from the game are shown larger, on see-through ground.
 export const toLookAt = (file) => sharp(file).resize(768, 768, { fit: 'inside' }).png().toBuffer();
 
