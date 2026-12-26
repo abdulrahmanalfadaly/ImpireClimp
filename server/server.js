@@ -19,6 +19,7 @@ import { accept } from './ws.js';
 import { Dashboard, atHome } from './dashboard.js';
 import { roleOf } from './control.js';
 import { Fresh } from './fresh.js';
+import rooms from './parts/rooms.js';
 import { saneText } from '../public_html/play-online/js/net/rules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -125,13 +126,14 @@ server.on('upgrade', (req, socket) => {
     }
     if (!me || peers.get(me.id) !== peer) return;
     if (m.t === 'at') city.move(me.id, m.p);
+    else if (m.t === 'in') rooms.walk(city, me.id, m.p);
     else if (m.t === 'act') { let r; try { r = city.act(me.id, m.do, m.a); } catch (e) { console.error(`Action ${String(m.do).slice(0, 30)} failed`, e); r = { err: 'Something went wrong. Nothing was changed on purpose, please try again.' }; } reply({ t: 'done', n: m.n, r }); }
   };
 });
 
 let then = Date.now();
 setInterval(() => { const t = Date.now(); const dt = Math.min(3, (t - then) / 1000); then = t; try { city.tick(dt); } catch (e) { console.error('The city skipped a beat', e); } }, 500);
-setInterval(() => { const list = city.positions(); if (list.length) { const text = JSON.stringify({ t: 'at', p: list }); for (const p of peers.values()) p.send(text); } }, 100);
+setInterval(() => { const list = city.positions(); if (list.length) { const text = JSON.stringify({ t: 'at', p: list }); for (const p of peers.values()) p.send(text); } rooms.steps(city); }, 100);
 setInterval(() => { for (const p of live) p.ping(); }, 20000);
 setInterval(() => { if (city.dirty) try { save(); } catch (e) { console.error('Could not save the city', e); } }, 10000);
 let closing = false; const bye = (why = 'closed', code = why === 'update' ? AGAIN : 0) => { if (closing) return; closing = true; try { save(); } catch (e) { console.error(e); } for (const p of live) p.close(1001, why); setTimeout(() => process.exit(code), 300); };

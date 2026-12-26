@@ -24,8 +24,7 @@ import { Kit, free } from './kit.js';
 import { WashJob, CraneJob, RushJob, AuctionJob } from './jobs.js';
 import { ShowJob } from './jobs-show.js';
 import { DeliveryJob, FishingJob } from './jobs-street.js';
-import { Home } from './home.js';
-import { Tour } from './net/tour.js';
+import { Room } from './net/room.js';
 import { esc } from './ui.js';
 import { JOBS, JOB_ORDER, RUSH, PROJECTS } from './content.js';
 import { BIZ, BIZ_ORDER, BREAKS, RIDES } from './data.js';
@@ -102,13 +101,13 @@ async function boot() {
   const jumpTo = (x, z) => { const p = world.player; p.path = []; p.target = null; p.root.position.set(x, 0.14, z); world.focus.set(x, 1.6, z); world.snap = true; if (world.pet) world.pet.m.position.set(x - 1, 0.14, z + 0.5); };
   const ui = new CityUI(game, sound, thumbs, {
     fix(item) { if (!item) return; document.body.classList.add('fixing'); fix.start(item, me.s.trend, async (r) => { document.body.classList.remove('fixing'); if (!r) { ui.garage(); return; } const out = await me.act('finishFix', item.uid, r.stars, r.paint); if (out.err) { ui.no(out.err); return; } if (out.lucky) { sound.play('big'); cheer(); ui.toast('star', 'It turned out golden!', 'That is very rare. Put it on your stand, or trade it for something big.'); } ui.thing(item.uid); }); },
-    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goHome(), visit: (who) => goVisit(who), portrait, face, pictures, cheer: () => cheer(), invite,
-    placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goHome(true), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z), teleport: null,
+    ride: () => world.setRide(), dress: () => dress(), pet: () => world.setPet(), play, home: () => goInside(me.id), visit: (id) => goInside(id), portrait, face, pictures, cheer: () => cheer(), invite,
+    placed: (id) => scene?.h_place?.(id), pins: () => areas.pins(), garden: () => goGarden(), pets: () => areas.get('pets'), enter: (s) => enter(s), leave: () => leave(), jump: (x, z) => jumpTo(x, z), sell: (o, back) => areas.get('square').price('list', back, o, 0), walkTo: (x, z, id) => { going = id || null; world.walkTo(x, z); }, busTo: (x, z) => takeBus(x, z), teleport: null,
     lookAtTarget() { const t = target(); if (t && world.player && !ui.open) { going = null; world.walkTo(t.x, t.z); } else if (!t) { const st = me.step(); if (st && !st.spot) ui.talk(); else ui.phone(st?.big ? 'jobs' : 'today'); } }, // the only step without a place is saying hello
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen && !o.masked) { going = null; world.walkTo(o.x, o.z); } },
     shift: (id) => areas.get('work').begin(id), where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, photo: () => photo(), spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3 && !o.masked).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
-    settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
+    settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, canTalk: () => playing && (!scene || (scene.room && !scene.deco)) && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
   const held = () => { const why = areas.blocked(); if (why) ui.no(why); return !!why; };
   const takeBus = (x, z) => { if (held()) return; if (live.racing) { ui.no('No buses during a race.'); return; } travel(x, z); };
@@ -132,7 +131,7 @@ async function boot() {
   areas = new Areas({ world, me, ui, snd: sound, thumbs, hooks: ui.hooks, others, tags, project });
 
   // ---- mini games, your room and other people's rooms: each one takes over the screen until it is done ----
-  let scene = null; let home = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
+  let scene = null; let room = null; let garden = null; const made = {}; const ctx = { el: $('#job'), snd: sound, thumbs, game, getWorld: () => world, ui: () => ui };
   const getJob = (id) => { const k = RUSH[id] ? 'rush' : id; return (made[k] ||= new { delivery: DeliveryJob, wash: WashJob, fishing: FishingJob, auction: AuctionJob, crane: CraneJob, rush: RushJob, studio: ShowJob }[k](ctx)); };
   const enter = (s) => { ui.hush(); scene = s; near = null; nearKey = null; $('#prompt').hidden = true; keys.clear(); dropStick(); document.body.classList.add('in-job'); document.body.classList.toggle('in-home', !!s.shell); document.body.classList.toggle('in-street', s.inWorld === true && !s.usesPointer); document.body.classList.toggle('can-chat', !!s.chat); };
   const leave = () => { scene = null; keys.clear(); dropStick(); document.body.classList.remove('in-job', 'in-street', 'in-home', 'can-chat'); nearKey = null; };
@@ -153,22 +152,27 @@ async function boot() {
       if (!practice) { busy = true; r = await me.act('finishJob', 'bikes', { q, score: 0, bonus: 0, log: {} }); busy = false; if (r.err) { ui.no(r.err); return; } } ui.hud(); if (res || !practice) ui.jobDone('bikes', { q, note: res ? 'The customer got their bike back.' : 'The customer took the bike back as it was.' }, r);
     });
   }
-  function goHome(out = false) { if (scene || held()) return; const h = out ? garden ||= new Garden(ctx) : home ||= new Home(ctx); me.homeOpen = out ? 'garden' : 'room'; enter(h); const q = me.s.pals.find((p) => p.uid === me.s.pal); h.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (h.pet && q) growPal(h.pet, petStage(q)); }
-  me.on('homebad', () => { if (scene && (scene === home || scene === garden)) { scene.pick(null); scene.build(); scene.fill(); scene.stand(); ui.toast('home', '', 'That could not be saved, so it went back to how it was.'); } });
-  let tour = null; function goVisit(who) { if (scene || held()) return; tour ||= new Tour(ctx); tour.show(who); enter(tour); tour.start(leave); if (tour.pet) growPal(tour.pet, who.petStage || 0); }
+  function goGarden() { if (scene || held()) return; garden ||= new Garden(ctx); me.homeOpen = 'garden'; enter(garden); const q = me.s.pals.find((p) => p.uid === me.s.pal); garden.start(() => { leave(); me.sendHome().finally(() => { me.homeOpen = false; }); ui.hud(); }); if (garden.pet && q) growPal(garden.pet, petStage(q)); }
+  // Into a home, your own or somebody else's. The city says who is there. From one home you can go straight to the next.
+  async function goInside(id) {
+    if (busy || (scene && !scene.room) || (!scene && held())) return; busy = true; const r = await me.act('visit', id); busy = false; if (r.err) { ui.no(r.err); return; } if (scene?.room) { scene.shut = true; /* the city already knows you went on */ scene.close(); } if (scene) return;
+    const own = id === me.id; if (own) document.querySelectorAll('.toast.bell').forEach((t) => t.remove()); room ||= new Room(ctx); room.show(r); enter(room); room.start(() => { leave(); ui.hud(); });
+  }
+  me.on('homebad', () => { if (scene && (scene === garden || (scene === room && room.own))) { scene.pick(null); scene.build(); scene.fill(); scene.stand(); ui.toast('home', '', 'That could not be saved, so it went back to how it was.'); } });
 
   let dirty = true;
   me.on('change', () => { dirty = true; }); me.on('tickchange', () => { dirty = true; });
   me.on('grown', (d) => { sound.play('big'); cheer(); ui.toast('paw', `${d.name} grew up`, `${d.name} is now a ${PET_STAGES[d.stage][0].toLowerCase()} pet, worth about ${fmt(d.value)}.`); });
   me.on('walked', (d) => { sound.play('perfect'); ui.toast('paw', '', `${d.name} enjoyed the walk.`); });
-  me.on('floor', (n) => { if (!me.s.house) return; /* without a house there is no place that could grow */ sound.play('big'); ui.toast('home', 'You are climbing', `Your place is now ${n} floor${n === 1 ? '' : 's'} up, so there is more room.`); });
+  me.on('floor', (n) => { if (!me.s.house) return; /* without a house there is no place that could grow */ sound.play('big'); ui.toast('home', 'You are climbing', 'You are worth more, so your home has more room inside now.'); });
   world.onVisit = (id, pos) => { const b = me.city?.shops[id]; if (!b?.open || !playing || scene) return; const over = b.price / topPrice(id, b); if (over > 0.72 && Math.random() < 0.6) pop(pos.clone().add(V(0, 2.4, 0)), 'Too pricey', 'bad'); else if (over < 0.3 && Math.random() < 0.4) pop(pos.clone().add(V(0, 2.4, 0)), 'So cheap!', 'good'); };
 
   // ---- what the city tells us ----
   // Real people take the place of the made-up ones, so a full city is no slower than a quiet one.
   const thinOut = () => { const want = Math.max(4, FOLK[quality] - online.length); while (world.people.length > want) { const p = world.people.pop(); p.m.visible = false; spareFolk.push(p); } while (world.people.length < want && spareFolk.length) { const p = spareFolk.pop(); p.m.visible = true; world.people.push(p); } };
+  const greeted = new Map(); const greet = (list) => { const was = new Set(online.map((p) => p.id)); for (const p of list) if (p.online && p.id !== me.id && !was.has(p.id) && performance.now() - (greeted.get(p.id) ?? -1e9) > 12e4) { greeted.set(p.id, performance.now()); sound.play('message'); ui.toast('people', '', `${p.name} is in the city now.`); } };
   const setPeople = (list) => {
-    ui.people = list; online = list.filter((p) => p.online && p.id !== me.id); others.setPeople(list); avenue.set(list, me.id);
+    if (playing && ui.people.length) greet(list); ui.people = list; online = list.filter((p) => p.online && p.id !== me.id); others.setPeople(list); avenue.set(list, me.id);
     thinOut(); ui.refresh();
   };
   const setCity = (city) => { me.setCity(city); areas.city(); world.refresh(); ui.refresh(); dirty = true; }; let joining = false;
@@ -187,7 +191,7 @@ async function boot() {
     if (world.player) { if (old.ride !== me.s.ride || me.s.ride === 'truck') world.setRide(); world.setPet(); dress(); } ui.refresh();
   });
   function begin(how, m) {
-    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (me.s.changed) ui.whatsNew(m.back && !back ? () => ui.welcome(m) : null); else if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back?.amount) ui.toast('up', '', `Your companies made ${fmt(m.back.amount)} meanwhile.`); back = null; } else dress();
+    if (how === 'first') { ui.close(); world.setPlayer(me.s.player.look); worn = lookKey(); world.cine = null; world.snap = true; playing = true; $('#hud').hidden = false; sound.wake(); if (back?.x !== undefined) { jumpTo(back.x, back.z); world.player.face = back.face; Object.assign(world, { yaw: back.yaw, pitch: back.pitch, dist: back.dist }); } if (me.s.changed) ui.whatsNew(m.back && !back ? () => ui.welcome(m) : null); else if (m.isNew || (m.back && !back)) ui.welcome(m); else if (m.back?.amount) ui.toast('up', '', `Your companies made ${fmt(m.back.amount)} meanwhile.`); back = null; } else { dress(); if (scene?.room) scene.again(); }
     world.refresh(); setPeople(m.people); others.at(m.at); ui.clockKey = null; ui.hud();
   }
   net.on('nope', (m) => { joining = false; if (m.need === 'out') { if (playing) { location.reload(); return; } title(m.err); return; } if (m.need === 'code') ui.badCode = true; if (m.had && m.need) known = null; if (playing) { location.reload(); return; } title(m.had && m.need ? (urlCode ? 'This city does not know this device yet. Make a character to move in.' : m.err) : m.err); });
@@ -204,8 +208,10 @@ async function boot() {
   net.on('clock', (m) => { me.clock(m); if (!playing || scene || fix.active) return; const p = world.player.root.position; let rang = false; for (const id in m.sales || {}) if (Math.hypot(p.x - lot(id).x, p.z - lot(id).z) < 24) { pop(at(id, 2.6).add(V((Math.random() - 0.5) * 4, 0, 1)), `+${fmt(m.sales[id].amount)}`, 'good'); rang = true; } if (rang) sound.play('sale'); });
   net.on('day', (m) => { if (!scene && !fix.active && !ui.open) { $('#fade').classList.add('on'); setTimeout(() => $('#fade').classList.remove('on'), 500); } ui.dayDone(m); });
   net.on('fx', (m) => me.emit(m.type, m.data)); net.on('news', (m) => { if (me.city) { me.city.feed.push(m); if (me.city.feed.length > 30) me.city.feed.shift(); } if (playing && m.who !== me.id && !scene && !fix.active && !(m.icon === 'shield' && areas.get('rob').knows())) ui.toast(m.icon, '', m.text, teleport.to(m.go)); });
-  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene || scene.chat) sound.play('tap'); } });
-  net.on('emote', (m) => { if (m.id === me.id) mine.emote = { e: m.e, until: world.t + (m.e === 'sneak' ? 2 : 2.6) }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
+  net.on('say', (m) => { ui.heard(m); if (!me.s.settings.chat) return; if (scene?.room) scene.say(m); if (m.id === me.id) mine.talk.say(m.text, world.t); else { others.say(m.id, m.text); if (!scene || scene.chat) sound.play('tap'); } });
+  net.on('emote', (m) => { if (scene?.room) scene.emote(m); if (m.id === me.id) mine.emote = { e: m.e, until: world.t + (m.e === 'sneak' ? 2 : 2.6) }; else others.emote(m.id, m.e); if (m.e === 'love') { const o = m.id === me.id ? world.player?.root.position : others.who.get(m.id); if (o) world.burst(V(o.x, 2.4, o.z), ['#ff5d47', '#ff7eb6'], 12, { up: 5, speed: 2, size: 0.18 }); } });
+  net.on('room', (m) => scene?.room && scene.heard(m)); net.on('in', (m) => scene?.room && scene.steps(m)); net.on('note', (m) => scene?.room && scene.note(m));
+  me.on('doorbell', (d) => { sound.play('doorbell'); ui.toast('home', d.home ? `${d.name} came in` : `${d.name} is at your home`, d.home ? '' : 'They rang the doorbell and went inside.', d.home ? null : { label: 'Go home', go: () => { if (scene && !scene.room) { ui.no('Finish what you are doing first.'); return; } if (ui.open) ui.close(); goInside(me.id); } }); $('#toasts').lastElementChild.classList.add('bell'); });
   net.on('trade', (m) => ui.trade(m)); net.on('live', (m) => live.set(m.live, m.was)); net.on('coin', (m) => live.coin(m)); net.on('gate', (m) => live.gate(m));
   net.on('opened', (m) => { world.confetti(at(m.id, 5)); setTimeout(() => world.confetti(at(m.id, 4)), 350); sound.play('big'); }); net.on('built', (m) => { const l = LOTS[m.id]; world.confetti(V(l.x, 4, l.z)); sound.play('big'); });
 
@@ -303,7 +309,7 @@ async function boot() {
     me.advance(dt); tell(dt); live.update(dt);
     if (fix.active) { fix.update(dt); if (fix.active && draw) paint(fix.scene, fix.camera); $('#hud').hidden = true; tags.hidden = true; if (!fix.active) $('#hud').hidden = false; return; }
     $('#hud').hidden = !playing; tags.hidden = false; $('#stick').hidden = !touch || !playing; jb.hidden = !touch || !playing || (scene ? !scene.jump : ui.open || world.fly || ['car', 'kart', 'truck'].includes(world.player?.rideId));
-    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = !now.chat || scene !== now; if (now.inWorld) { others.update(dt, !!now.chat); areas.update(dt); if (now.chat) { drawMe(); drawTags(); } } return; }
+    if (scene) { const now = scene; now.update(dt, moves()); if (scene === now && draw) paint(now.scene, now.camera); tags.hidden = !now.chat || !now.inWorld || scene !== now; if (now.inWorld) { others.update(dt, !!now.chat); areas.update(dt); if (now.chat) { drawMe(); drawTags(); } } return; }
     if (ui.perkDue && playing && !ui.open && !ui.talking && !busy) ui.perks();
     const stop = ui.open || busy || !playing; const mv = moves(); if (mv.x || mv.y) going = null;
     world.update(dt, mv, stop || holding, playing ? target() : null); others.update(dt, playing); avenue.update(world.t); areas.update(dt);
@@ -325,6 +331,6 @@ async function boot() {
   requestAnimationFrame(frame);
   addEventListener('pagehide', () => { if (me.homeT) me.sendHome(); });
   // For testing: add ?dev to the address to reach the game from the browser console.
-  if (new URLSearchParams(location.search).has('dev')) window.dev = { areas, setGraphics, info: () => ({ quality, ratio }), me, net, live, others, avenue, world, ui, fix, step, renderer, target, play, goHome, jumpTo, scene: () => scene, stats: () => renderer.info.render };
+  if (new URLSearchParams(location.search).has('dev')) window.dev = { goInside, goGarden, areas, setGraphics, info: () => ({ quality, ratio }), me, net, live, others, avenue, world, ui, fix, step, renderer, target, play, jumpTo, scene: () => scene, stats: () => renderer.info.render };
 }
 boot().catch((e) => { console.error(e); $('#boot').innerHTML = '<p>The game could not start. Please refresh, or try another browser.</p>'; });

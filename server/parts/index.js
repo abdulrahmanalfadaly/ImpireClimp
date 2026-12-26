@@ -10,6 +10,7 @@
 import rules from '../control.js';
 import companies from './companies.js';
 import homes from './homes.js';
+import rooms from './rooms.js';
 import square from './square.js';
 import pets from './pets.js';
 import park from './park.js';
@@ -25,4 +26,4 @@ import course from './course.js';
 import climb from './climb.js';
 import fire from './fire.js';
 
-export const PARTS = [rules, companies, homes, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire];
+export const PARTS = [rules, companies, homes, rooms, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire];

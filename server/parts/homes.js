@@ -12,7 +12,7 @@ const fits = (list, i) => Number.isInteger(i) && i >= 0 && i < list.length;
 const seen = (c) => { c.fresh.homes = true; };
 
 // Whoever leaves a house keeps everything from the garden in their storage, so nothing is ever lost.
-export function emptyHouse(c, r) { const h = r.s.house; if (!h) return; r.s.home.store.push(...h.garden.map((i) => i.id)); r.s.house = null; if (c.open?.id === r.id) c.open = null; seen(c); c.fresh.people = true; }
+export function emptyHouse(c, r) { const h = r.s.house; if (!h) return; r.s.home.store.push(...h.garden.map((i) => i.id)); r.s.house = null; if (c.open?.id === r.id) c.open = null; c.roomChanged(r); seen(c); c.fresh.people = true; }
 export { taken, owner, plotOf };
 
 export default {
@@ -42,7 +42,7 @@ export default {
     },
     // The better place costs the difference, and there is a small fee for the moving van.
     movePlot(c, r, id) { const p = plotOf(id); const h = r.s.house; if (!p || !h || h.plot === id) return no('You cannot move there.'); if (taken(c, id)) return no('Somebody already has that place.'); const { cost, worth } = moving(h, p); if (cost > 0 && !r.spend(cost, 'home')) return no('Not enough money yet.'); if (cost < 0) r.earn(-cost, 'stall', 'card'); h.plot = id; h.paid = worth; r.changed(); seen(c); c.news('home', `${r.s.player.name} moved to ${p.street}`, r.id); return {}; },
-    growHouse(c, r) { const h = r.s.house; const next = h && HOUSE_ORDER[HOUSE_ORDER.indexOf(h.size) + 1]; if (!next) return no(h ? 'It is already the biggest house there is.' : 'You need a house first.'); const { cost } = HOUSES[next]; if (!r.spend(cost, 'home')) return no('Not enough money yet.'); h.size = next; h.paid += cost; r.gainXp(60); r.changed(); seen(c); c.news('home', `${r.s.player.name} now lives in a ${HOUSES[next].name.toLowerCase()}`, r.id); return { size: next }; },
+    growHouse(c, r) { const h = r.s.house; const next = h && HOUSE_ORDER[HOUSE_ORDER.indexOf(h.size) + 1]; if (!next) return no(h ? 'It is already the biggest house there is.' : 'You need a house first.'); const { cost } = HOUSES[next]; if (!r.spend(cost, 'home')) return no('Not enough money yet.'); h.size = next; h.paid += cost; r.gainXp(60); r.changed(); c.roomChanged(r); seen(c); c.news('home', `${r.s.player.name} now lives in a ${HOUSES[next].name.toLowerCase()}`, r.id); return { size: next }; },
     sellHouse(c, r) { const h = r.s.house; if (!h) return no('You do not have a house.'); const got = houseBack(h); const p = plotOf(h.plot); emptyHouse(c, r); r.put(got); r.changed(); c.news('home', `${r.s.player.name} sold their house on ${p.street}`, r.id); return { got }; },
     // ---- the hotel ----
     // The first night is paid at the desk, every other one at night.

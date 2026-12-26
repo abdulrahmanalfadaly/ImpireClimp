@@ -59,5 +59,7 @@ export class Net {
     };
   }
   act(name, ...a) { if (this.state !== 'on' || this.ws.readyState !== 1) return Promise.resolve({ err: 'Not connected to the city right now.' }); return new Promise((ok) => { const n = ++this.n; const timer = setTimeout(() => { this.waits.delete(n); ok({ err: 'The city did not answer. Try again.' }); }, 9000); this.waits.set(n, { ok, timer }); this.ws.send(JSON.stringify({ t: 'act', n, do: name, a })); }); }
+  // Your place in the street, and your place inside a home.
   at(p) { if (this.state === 'on' && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'at', p })); }
+  step(p) { if (this.state === 'on' && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'in', p })); }
 }

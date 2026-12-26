@@ -55,7 +55,7 @@ export class City {
   }
   add(r, rec) {
     r.id = rec.id; r.keys = rec.keys || []; r.joined = rec.joined; r.seen = rec.seen; r.hearted = rec.hearted || {}; r.liked = rec.liked || {}; r.out = rec.out || null; r.role = rec.role || null; r.mute = rec.mute || 0; r.rest = rec.rest || 0; r.noTrade = !!rec.noTrade; r.tmp = {}; this.people[r.id] = r;
-    for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data }));
+    for (const type of ['level', 'goal', 'lesson', 'unlock', 'floor']) r.on(type, (data) => this.send(r.id, { t: 'fx', type, data })); r.on('floor', () => this.roomChanged?.(r));
     const earn = r.earn.bind(r); r.earn = (n, cat, to) => { if (EARNED.has(cat)) r.s.week = cents(r.s.week + n); earn(n, cat, to); }; const count = r.count.bind(r); r.count = (k, n = 1, quiet) => { count(k, n, quiet); const key = { flips: 'sold', fish: 'fish' }[k]; if (key) this.did?.(r, key, n); };
     const gain = r.gainXp.bind(r); r.gainXp = (n) => gain(n * (this.speeds?.levels ?? 1));
     return r;
@@ -273,7 +273,7 @@ export class City {
 const palOf = (r) => { const p = r.s.pals.find((x) => x.uid === r.s.pal); return p ? petStage(p) : 0; };
 const OUT = 'You were removed from this city.'; const CLOSED = 'The city is closed for a break. Try again later.';
 export const minutes = (ms) => { const m = Math.max(1, Math.ceil(ms / 6e4)); return m < 100 ? `${m} minute${m === 1 ? '' : 's'}` : m < 2880 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };
-const QUIET = new Set(['control', 'panel', 'say', 'emote', 'grab', 'gate', 'visit', 'moveCode', 'tradeSet', 'tradeAsk', 'tradeAnswer', 'tradeCancel', 'home']);
+const QUIET = new Set(['control', 'panel', 'say', 'emote', 'grab', 'gate', 'moveCode', 'tradeSet', 'tradeAsk', 'tradeAnswer', 'tradeCancel', 'home']);
 const item = (r, uid) => r.s.shelf.find((i) => i.uid === uid);
 
 const ACTIONS = {
@@ -323,8 +323,7 @@ const ACTIONS = {
   namePet(c, r, uid, name) { const p = r.s.pals.find((x) => x.uid === uid); const n = saneText(name, 12); if (!p || isEgg(p.kind)) return no('That is not your pet.'); if (n.length < 2) return no('Pick a name with at least 2 letters.'); p.name = n; },
   buyFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost && !FURNITURE[id].gift && !FURNITURE[id].tix && !FURNITURE[id].chest && r.buyFurniture(id) ? {} : no('Not enough money yet.'); },
   sellFur(c, r, id) { return has(FURNITURE, id) && FURNITURE[id].cost ? { got: r.sellFurniture(id) } : no('Nobody wants to buy that.'); },
-  home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); return {}; },
-  visit(c, r, id) { const o = c.folkById(id); if (!o) return no('Nobody by that name lives here.'); const s = o.s; if (!s.house) return no('They do not have a house to visit yet.'); return { name: s.player.name, look: s.player.look, wear: s.wear, pet: s.pet, petStage: palOf(o), home: s.home, house: s.house, floors: s.floors, fish: s.fish, murals: s.murals, comfort: o.comfort() }; },
+  home(c, r, h) { const ok = saneHome(r, h); if (!ok) return { home: r.s.home, bad: true }; r.changed(); c.roomChanged(r); return {}; },
   // showing off
   showPut(c, r, uid) { const it = item(r, uid); if (!it?.stars) return no('Fix it first, then show it off.'); if (r.s.show.length >= SHOW_MAX) return no(`Your stand holds ${SHOW_MAX} things. Take one down first.`); r.s.shelf.splice(r.s.shelf.indexOf(it), 1); r.s.show.push(it); r.changed(); },
   showTake(c, r, uid) { const i = r.s.show.findIndex((x) => x.uid === uid); if (i < 0) return no('That is not on your stand.'); if (r.s.shelf.length >= r.shelfMax()) return no('Your shelf is full.'); r.s.shelf.push(r.s.show.splice(i, 1)[0]); r.changed(); },

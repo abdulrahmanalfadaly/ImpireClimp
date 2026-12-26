@@ -49,23 +49,36 @@ export class Sound {
       case 'big': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { T(f, i * 0.1, 0.5, { v: 0.2 }); T(f / 2, i * 0.1, 0.5, { type: 'sine', v: 0.16 }); }); break;
       case 'message': T(740, 0, 0.09, { v: 0.2 }); T(988, 0.1, 0.16, { v: 0.2 }); break;
       case 'night': [659, 523, 440, 330].forEach((f, i) => T(f, i * 0.16, 0.5, { type: 'sine', v: 0.18 })); break;
+      case 'doorbell': T(659, 0, 0.5, { type: 'sine', v: 0.4 }); T(523, 0.34, 0.8, { type: 'sine', v: 0.4 }); break;
       default:
     }
   }
-  // A soft looping beat with a melody that never repeats exactly. It stops while `rest` is on, for something with its own music.
+  // Instruments people play in their homes. `v` is how loud, so a friend at the other end of the room can be softer.
+  note(kind, n, v = 1) {
+    if (kind === 'piano') { const f = [262, 294, 330, 349, 392, 440, 494, 523][n] || 262; this.tone(f, 0, 1.1, { type: 'triangle', v: 0.3 * v }); this.tone(f * 2, 0, 0.5, { type: 'sine', v: 0.1 * v }); this.tone(f, 0, 0.05, { type: 'square', v: 0.04 * v }); return; }
+    if (n === 0) this.tone(130, 0, 0.26, { type: 'sine', v: 0.8 * v, to: 42 }); else if (n === 1) { this.noise(0, 0.18, { v: 0.4 * v, f: 1900, q: 0.7 }); this.tone(210, 0, 0.09, { v: 0.25 * v, to: 140 }); } else if (n === 2) this.noise(0, 0.05, { v: 0.22 * v, f: 8500, type: 'highpass' }); else if (n === 3) this.tone(230, 0, 0.26, { type: 'sine', v: 0.6 * v, to: 120 }); else if (n === 4) this.tone(160, 0, 0.32, { type: 'sine', v: 0.7 * v, to: 78 }); else this.noise(0, 1.1, { v: 0.3 * v, f: 6500, type: 'highpass' });
+  }
+  // A soft looping beat with a melody that never repeats exactly. Every kind of place has its own tune, see TUNES. It stops while `rest` is on, for something with its own music.
   sequence() {
     const c = this.ctx; if (!c || !this.set.music || this.rest || document.hidden) { if (c) this.next = c.currentTime + 0.1; return; }
-    const beat = 60 / 88 / 2; const bus = this.music;
-    const chords = [[262, 330, 392, 494], [220, 262, 330, 392], [175, 262, 330, 440], [196, 247, 294, 440]]; const scale = [523, 587, 659, 784, 880, 1047];
+    const q = TUNES[this.tune] || TUNES.street; const beat = 60 / q.bpm / 2; const bus = this.music; const hit = (list, s) => list.includes(s % 8);
     while (this.next < c.currentTime + 0.25) {
-      const t = this.next - c.currentTime; const s = this.step % 32; const ch = chords[Math.floor(s / 8)];
-      if (s % 8 === 0) ch.forEach((f) => this.tone(f, t, beat * 7.5, { type: 'sine', v: 0.2, bus }));
-      if (s % 8 === 0 || s % 8 === 5) this.tone(ch[0] / 2, t, 0.32, { type: 'triangle', v: 0.5, bus });
-      if (s % 4 === 0) this.tone(110, t, 0.16, { type: 'sine', v: 0.6, to: 45, bus });
-      if (s % 8 === 4) this.noise(t, 0.12, { v: 0.2, f: 1800, bus });
-      if (s % 2 === 1) this.noise(t, 0.03, { v: 0.09, f: 8000, type: 'highpass', bus });
-      if (Math.random() < (s % 2 ? 0.18 : 0.4)) this.tone(scale[Math.floor(Math.random() * 6)], t, 0.4, { type: 'triangle', v: 0.17, bus });
+      const t = this.next - c.currentTime; const s = this.step % (q.chords.length * 8); const ch = q.chords[Math.floor(s / 8)];
+      if (s % 8 === 0) ch.forEach((f) => this.tone(f, t, beat * 7.5, { type: q.pad || 'sine', v: q.padV ?? 0.2, bus }));
+      if (hit(q.bass, s)) this.tone(ch[0] / 2, t, 0.32, { type: 'triangle', v: 0.5, bus });
+      if (hit(q.kick, s)) this.tone(110, t, 0.16, { type: 'sine', v: 0.6, to: 45, bus });
+      if (hit(q.snare, s)) this.noise(t, 0.12, { v: 0.2, f: 1800, bus });
+      if (hit(q.hat, s)) this.noise(t, 0.03, { v: 0.09, f: 8000, type: 'highpass', bus });
+      if (q.wave && s % 16 === 0) this.noise(t, 2.6, { v: 0.16, f: 520, q: 0.4, bus });
+      if (Math.random() < (s % 2 ? q.lead / 2 : q.lead)) this.tone(q.scale[Math.floor(Math.random() * q.scale.length)], t, q.long || 0.4, { type: q.voice || 'triangle', v: q.leadV || 0.17, bus });
       this.step++; this.next += beat * (s % 2 ? 0.94 : 1.06);
     }
   }
 }
+// The tune of each place: how fast, which chords, which notes the melody picks from, and on which of eight beats the drums play.
+const MAJOR = [523, 587, 659, 784, 880, 1047]; const LOW = [392, 440, 523, 587, 659, 784];
+export const TUNES = {
+  street: { bpm: 88, chords: [[262, 330, 392, 494], [220, 262, 330, 392], [175, 262, 330, 440], [196, 247, 294, 440]], scale: MAJOR, lead: 0.4, bass: [0, 5], kick: [0, 4], snare: [4], hat: [1, 3, 5, 7] },
+  home: { bpm: 70, chords: [[175, 220, 262, 330], [196, 247, 294, 392], [165, 196, 247, 330], [220, 262, 330, 392]], scale: LOW, lead: 0.34, long: 0.9, voice: 'sine', bass: [0], kick: [], snare: [], hat: [4] },
+  juke: { bpm: 124, chords: [[262, 330, 392], [349, 440, 523], [392, 494, 587], [349, 440, 523]], scale: MAJOR, lead: 0.62, leadV: 0.07, long: 0.2, voice: 'square', padV: 0.12, bass: [0, 2, 4, 6], kick: [0, 2, 4, 6], snare: [2, 6], hat: [1, 3, 5, 7] },
+};

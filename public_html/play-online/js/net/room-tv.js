@@ -1,0 +1,21 @@
+// What is on TV in somebody's home. Channel 0 is the game that is always on the screen; the others are drawn a few times a second.
+import * as THREE from 'three';
+
+const W = 288; const H = 162;
+const CHANNELS = {
+  // Fish swimming by.
+  1(c, t) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#36b6e8'); g.addColorStop(1, '#12417f'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = '#e8cf94'; c.fillRect(0, H - 16, W, 16); for (let i = 0; i < 6; i++) { c.fillStyle = '#1f9e6b'; const x = 20 + i * 52; c.beginPath(); c.moveTo(x, H - 14); c.quadraticCurveTo(x + Math.sin(t * 1.4 + i) * 16, H - 40, x + Math.sin(t + i) * 10, H - 58 - (i % 3) * 12); c.quadraticCurveTo(x + 14 + Math.sin(t * 1.4 + i) * 12, H - 36, x + 10, H - 14); c.fill(); } for (let i = 0; i < 7; i++) { const dir = i % 2 ? 1 : -1; const s = 10 + (i % 3) * 6; const x = ((((t * (16 + i * 5) + i * 71) % (W + 80)) + W + 80) % (W + 80)) - 40; const px = dir > 0 ? x : W - x; const y = 22 + i * 17 + Math.sin(t * 2 + i) * 5; c.fillStyle = ['#ff8a1f', '#ffc83d', '#ff5d47', '#ff7eb6', '#ffffff', '#8b5cf6', '#22c58b'][i]; c.beginPath(); c.ellipse(px, y, s, s * 0.58, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(px - dir * s * 0.8, y); c.lineTo(px - dir * s * 1.6, y - s * 0.6); c.lineTo(px - dir * s * 1.6, y + s * 0.6); c.fill(); c.fillStyle = '#14121c'; c.beginPath(); c.arc(px + dir * s * 0.55, y - s * 0.1, s * 0.13, 0, 7); c.fill(); } },
+  // The city news, with what really happened.
+  2(c, t, feed) {
+    c.fillStyle = '#1b2747'; c.fillRect(0, 0, W, H); c.fillStyle = '#2a3b6b'; for (let i = 0; i < 9; i++) { const h = 28 + ((i * 37) % 44); c.fillRect(i * 34, 96 - h, 27, h); c.fillStyle = '#ffd98a'; for (let k = 0; k < 6; k++) if ((i * 5 + k * 3 + Math.floor(t / 3)) % 4) c.fillRect(i * 34 + 5 + (k % 2) * 11, 101 - h + Math.floor(k / 2) * 11, 5, 6); c.fillStyle = '#2a3b6b'; } c.fillStyle = '#ff5d47'; c.fillRect(0, 96, W, 22); c.fillStyle = '#ffffff'; c.font = '700 15px Rubik, sans-serif'; c.textBaseline = 'middle'; c.fillText('CLIMB CITY NEWS', 10, 108); c.fillStyle = '#ffffff'; c.fillRect(0, 118, W, 44); c.fillStyle = '#1b2747'; c.font = '600 14px Rubik, sans-serif';
+    const list = feed.slice(-5); const text = list.length ? list[Math.floor(t / 6) % list.length].text : 'A quiet day in the city.'; const words = text.split(' '); const lines = ['']; for (const w of words) { const n = lines.length - 1; if (c.measureText(`${lines[n]} ${w}`).width > W - 22) lines.push(w); else lines[n] = `${lines[n]} ${w}`.trim(); } lines.slice(0, 2).forEach((l, i) => c.fillText(l, 11, (lines.length > 1 ? 131 : 141) + i * 18));
+  },
+  // A dance show.
+  3(c, t) { const b = Math.floor(t * 2.4); for (let x = 0; x < 8; x++) for (let y = 0; y < 5; y++) { c.fillStyle = ['#ff4fa3', '#8b5cf6', '#38e8ff', '#ffc83d', '#1b2747'][(x * 3 + y * 7 + b * (1 + ((x + y) % 2))) % 5]; c.fillRect(x * 36, y * 33, 35, 32); } for (let i = 0; i < 3; i++) { const x = 60 + i * 84; const u = Math.sin(t * 7.5 + i * 2); const y = 78 + Math.abs(u) * -9; c.strokeStyle = c.fillStyle = '#14121c'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.arc(x + u * 3, y - 30, 12, 0, 7); c.fill(); c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x, y + 26); c.moveTo(x, y + 26); c.lineTo(x - 13 - u * 6, y + 60); c.moveTo(x, y + 26); c.lineTo(x + 13 - u * 6, y + 60); c.moveTo(x, y - 6); c.lineTo(x - 24, y - 6 - u * 24); c.moveTo(x, y - 6); c.lineTo(x + 24, y - 6 + u * 24); c.stroke(); } },
+};
+export class Screen {
+  constructor(feed) { this.feed = feed; this.ch = 0; this.at = 0; const e = document.createElement('canvas'); e.width = W; e.height = H; this.c = e.getContext('2d'); this.map = new THREE.CanvasTexture(e); this.map.colorSpace = THREE.SRGBColorSpace; this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.36), new THREE.MeshBasicMaterial({ map: this.map, toneMapped: false })); this.mesh.userData.ownMaterial = true; this.mesh.position.set(0, 1.37, -0.045); this.mesh.visible = false; }
+  set(ch) { if (ch === this.ch) return; this.ch = ch; this.at = 0; this.mesh.visible = !!CHANNELS[ch]; }
+  update(t) { if (!this.mesh.visible || t < this.at) return; this.at = t + 0.12; CHANNELS[this.ch](this.c, t, this.feed()); this.map.needsUpdate = true; }
+  end() { this.mesh.geometry.dispose(); this.map.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}

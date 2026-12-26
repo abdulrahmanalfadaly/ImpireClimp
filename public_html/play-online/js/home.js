@@ -18,9 +18,11 @@ export class Home {
   frame(tall) { return { dist: tall ? Math.max(this.n * 3.5 + 5, (this.n * 2.45 + 1.3) * (innerHeight / innerWidth)) : this.n * 1.9 + 5, /* on a narrow phone every corner has to be in view */ y: 0.62, look: tall ? -0.6 : -0.5 }; }
   start(done) {
     this.done = done; this.sel = null; this.drag = null; const s = this.game.s; this.measure(); this.el.hidden = false; this.el.className = 'job-home'; this.el.innerHTML = '<div class="job-top"><button class="btn small ghost" data-h="leave">Back to the street</button><div class="job-stats num"></div></div><div class="job-tray homebar"></div>'; this.bar = this.el.querySelector('.homebar'); this.statEl = this.el.querySelector('.job-stats');
-    this.el.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; this.snd.play('tap'); this[`h_${b.dataset.h}`](b.dataset.v); }; this.el.onpointerdown = (e) => { this.snd.wake(); if (!e.target.closest('.homebar, .job-top')) this.down(e); }; this.el.onpointermove = (e) => this.move(e); this.el.onpointerup = this.el.onpointercancel = () => this.up();
-    this.me = makePlayer({ ...s.player.look, shoes: s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); this.build(); this.fill(); this.stand(); this.draw();
+    this.el.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; this.snd.play('tap'); this[`h_${b.dataset.h}`](b.dataset.v); }; this.el.onpointerdown = (e) => { this.snd.wake(); if (!e.target.closest('.homebar, .job-top')) this.down(e); }; this.el.onpointermove = (e) => this.move(e); this.el.onpointerup = this.el.onpointercancel = (e) => this.up(e);
+    this.people(); this.build(); this.fill(); this.stand(); this.draw();
   }
+  people() { const { s } = this.game; this.me = makePlayer({ ...s.player.look, shoes: s.gold ? '#ffc83d' : '#ffffff', extras: Object.values(s.wear) }); this.scene.add(this.me); this.pet = s.pet ? makePet(s.pet) : null; if (this.pet) this.scene.add(this.pet); }
+  empty() { free(this.me); if (this.pet) free(this.pet); }
   build() {
     [...this.shell.children].forEach(free); const n = this.n; const s = this.game.s.home; const k = new Kit(); const fl = FLOORINGS[s.floor]; const wall = WALLS[s.wall]; const h = 3.6; const c = new THREE.Color(fl); const dark = c.clone().multiplyScalar(0.92).getStyle();
     k.box(n + 0.4, 0.5, n + 0.4, '#ffffff', 0, -0.62, 0); for (let i = 0; i < n * 2; i++) k.box(0.48, 0.12, n, i % 2 ? fl : dark, -n / 2 + 0.25 + i * 0.5, -0.12, 0); k.box(n + 0.4, h, 0.2, wall, 0, -0.12, -n / 2 - 0.1); k.box(0.2, h, n + 0.4, new THREE.Color(wall).multiplyScalar(0.95).getStyle(), -n / 2 - 0.1, -0.12, 0); k.box(n, 0.22, 0.08, '#ffffff', 0, 0, -n / 2 + 0.04); k.box(0.08, 0.22, n, '#ffffff', -n / 2 + 0.04, 0, 0);
@@ -63,10 +65,11 @@ export class Home {
   }
   up() { this.turn = null; const d = this.drag; if (!d) return; this.drag = null; if (!d.ok) { Object.assign(d.it, d.from); this.set(d.o); this.snd.play('no'); } else if (d.moved) { this.snd.play('snap'); this.stand(); this.game.save(); } }
   key(e, on) { if (on && e.code === 'Escape') this.close(); if (on && e.code === 'KeyR' && this.sel) this.h_turn(); }
-  close() { this.el.hidden = true; this.el.innerHTML = ''; [...this.things.children].forEach(free); [...this.shell.children].forEach(free); free(this.me); if (this.pet) free(this.pet); this.game.save(); this.done(); }
+  close() { this.el.hidden = true; this.el.innerHTML = ''; [...this.things.children].forEach(free); [...this.shell.children].forEach(free); this.empty(); this.game.save(); this.done(); }
+  pose(t) { posePerson(this.me, t, 0); this.me.rotation.y = this.yaw + Math.sin(t * 0.4) * 0.3; if (this.pet) { posePet(this.pet, t, 0); this.pet.rotation.y = this.yaw + 0.5 + Math.sin(t * 0.7) * 0.6; } }
   update(dt) {
-    this.t += dt; const t = this.t; const c = this.camera; const tall = innerWidth < innerHeight; const { dist, y, look } = this.frame(tall); c.aspect = innerWidth / innerHeight; c.position.set(Math.sin(this.yaw) * dist * 0.8, dist * y, Math.cos(this.yaw) * dist * 0.8); c.lookAt(0, look, 0); c.updateProjectionMatrix();
-    posePerson(this.me, t, 0); this.me.rotation.y = this.yaw + Math.sin(t * 0.4) * 0.3; if (this.pet) { posePet(this.pet, t, 0); this.pet.rotation.y = this.yaw + 0.5 + Math.sin(t * 0.7) * 0.6; }
+    this.t += dt; const t = this.t; const c = this.camera; const tall = innerWidth < innerHeight; const { dist, y, look, x = 0, z = 0 } = this.frame(tall, dt); c.aspect = innerWidth / innerHeight; c.position.set(x + Math.sin(this.yaw) * dist * 0.8, dist * y, z + Math.cos(this.yaw) * dist * 0.8); c.lookAt(x, look, z); c.updateProjectionMatrix();
+    this.pose(t, dt);
     this.things.children.forEach((o) => { const up = this.drag?.o === o ? 0.25 : 0; o.position.y += (up - o.position.y) * Math.min(1, dt * 14); o.traverse((q) => { const i = q.userData.swim; if (i !== undefined) { const u = t * (0.35 + (i % 3) * 0.12) + i * 1.7; q.position.x = Math.sin(u) * 0.62; q.rotation.y = Math.cos(u) > 0 ? Math.PI / 2 : -Math.PI / 2; } }); }); this.pad.visible = !!this.sel; if (this.sel) { const p = this.spot(this.sel.userData.it); this.pad.position.set(p.x, 0.05, p.z); this.pad.scale.set(p.a, 1, p.b); this.pad.material.color.set(this.drag && !this.drag.ok ? '#ff5d47' : '#22c58b'); } this.bits.update(dt);
   }
 }
