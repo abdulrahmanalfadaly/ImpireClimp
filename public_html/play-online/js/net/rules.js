@@ -7,7 +7,7 @@ import { isEgg, hatch, HATCH } from './pets-rules.js';
 import { JOB_PAY, JOBS, STYLE, FURNITURE, FISH, PETS, PROJECTS, WALLS, FLOORINGS } from '../content.js';
 import { POCKET, RATES } from './money-rules.js';
 import { HOUSES, charm, houseWorth, homeOf, workX } from './homes-rules.js';
-import { BIZ, BIZ_ORDER, demand, sharesOf, sharePrice, nameOf, companiesMax } from './company-rules.js';
+import { BIZ, BIZ_ORDER, demand, sharesOf, sharePrice, nameOf, companiesMax, noMore } from './company-rules.js';
 
 export * from './company-rules.js';
 
@@ -222,7 +222,7 @@ const giveAway = (sh, n, to) => { const o = { ...sh.shares }; delete o[to]; cons
 // Would having `mine` shares of a company make this person the boss of more companies than their rank allows? Then this says so.
 export function tooMany(r, id, mine, rest) {
   const sh = r.city.shops[id]; if (sh.boss === r.id || r.runs() < companiesMax(r.topRank()) || mine <= Math.max(0, ...Object.values(rest))) return null;
-  const n = r.runs(); return `${r.s.player.name} already runs ${n} ${n === 1 ? 'company' : 'companies'}, and can run one more with the next rank. That many shares would make them the boss of ${nameOf(id, sh)}`;
+  const n = r.runs(); return `${r.s.player.name} already runs ${n} ${n === 1 ? 'company' : 'companies'}, ${noMore(r.topRank()) ? 'and that is the most anybody can run' : 'and can run one more with the next rank'}. That many shares would make them the boss of ${nameOf(id, sh)}`;
 }
 
 // ---- checks on what a mini game reports. The browser plays it, so the server only believes sensible numbers. ----

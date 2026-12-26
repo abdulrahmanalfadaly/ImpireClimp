@@ -63,6 +63,6 @@ export default {
   },
 };
 function shovel(c, r, owner) {
-  const d = owner.s.dig; const t = c.now(); if (!d) return no('Open a map first.'); if (!near(c, r, d.x, d.z, 2.6)) return no('Not here'); if (t - (r.tmp.dug || 0) < 550) return no('One moment'); r.tmp.dug = t; const h = c.holes[owner.id] ||= { x: d.x, z: d.z, left: d.left, by: new Set() }; h.by.add(r.id); h.left = --d.left; c.dirty = true; seen(c); if (d.left > 0) { if (owner !== r) { owner.changed(); c.push(owner); } return { left: d.left }; }
+  const d = owner.s.dig; const t = c.now(); if (!d) return no('Open a map first.'); if (!near(c, r, d.x, d.z, 2.6)) return no('Not here'); if (t - (r.tmp.dug || 0) < 550) return no('One moment'); r.tmp.dug = t; const h = c.holes[owner.id] ||= { x: d.x, z: d.z, left: d.left, by: new Set() }; h.by.add(r.id); h.left = --d.left; c.dirty = true; seen(c); if (d.left > 0) { owner.changed(); c.push(owner); return { left: d.left }; }
   owner.s.dig = null; delete c.holes[owner.id]; const out = openChest(c, owner, h); if (owner !== r) { c.send(owner.id, { t: 'fx', type: 'chestOpen', data: out.chest }); return { left: 0 }; } return out;
 }

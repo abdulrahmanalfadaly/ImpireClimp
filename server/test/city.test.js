@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { City } from '../city.js';
 import { PARTS } from '../parts/index.js';
 import { nextBid } from '../../public_html/play-online/js/net/square-rules.js';
-import { BIZ_ORDER, SHARES, thingValue } from '../../public_html/play-online/js/net/rules.js';
+import { BIZ_ORDER, SHARES, STEPS, thingValue } from '../../public_html/play-online/js/net/rules.js';
 
 function setup(names = ['Omar', 'Zaid']) {
   let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t });
@@ -98,4 +98,7 @@ test('a removed player keeps everything, is out of sight, and cannot act or come
   assert.ok(c.act(a, 'control', ['remove', b]).ok); assert.deepEqual(dropped, [b]); assert.equal(last(b, 'removed').t, 'removed'); assert.ok(!c.on.has(b)); assert.equal(c.trades.size, 0); assert.equal(c.stall.length, 0); assert.ok(B.r.s.shelf.some((x) => x.uid === 7)); assert.equal(B.r.s.cash, cash); assert.equal(c.shops.coffee.shares[b], 60, 'still theirs, but for sale'); assert.equal(c.shops.coffee.sale[b], 60); assert.equal(c.boss('coffee').id, a);
   assert.notEqual(c.code, old); assert.equal(last(a, 'invite').code, c.code); assert.equal(c.enter({ key: B.key }).need, 'out'); assert.ok(c.enter({ move }).err); assert.ok(c.act(b, 'say', ['hi']).err); for (const what of ['visit', 'heart', 'gift', 'tradeAsk']) assert.ok(c.act(a, what, [b, { cash: 1 }]).err, what); assert.ok(!c.folk().includes(B.r));
   const again = new City(JSON.parse(JSON.stringify(c.pack()))); assert.equal(again.enter({ key: B.key }).need, 'out'); assert.deepEqual(c.act(a, 'panel', ['players']).list.filter((x) => x.out).map((x) => x.id), [b]); c.act(a, 'control', ['letBack', b]); assert.ok(c.enter({ key: B.key }).r); assert.equal(c.boss('coffee').id, b); assert.deepEqual(c.shops.coffee.sale, {}); assert.ok(c.act(a, 'control', ['letBack', b]).err);
+});
+test('a first step that is done by something quiet, like saying hello, reaches the player right away', () => {
+  const { c, r: [a], ids: [id], last } = setup(); a.s.step = STEPS.findIndex((s) => /hello/.test(s.title)); const had = a.s.cash; const step = a.s.step; c.act(id, 'say', ['Hi!']); assert.equal(a.s.step, step + 1); assert.equal(last(id, 'me').s.step, step + 1); assert.ok(a.s.cash > had);
 });

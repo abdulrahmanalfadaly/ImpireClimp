@@ -264,8 +264,9 @@ export class City {
   act(id, name, args) {
     const r = this.people[id]; if (!r || r.out || !has(ACTIONS, name)) return no('Unknown action'); if (!Array.isArray(args) || args.length > 8) args = [];
     const shut = gate(this, r, name, args); if (shut) return no(shut); tidyWords(this, r, name, args); r.link(); const out = ACTIONS[name](this, r, ...args) ?? {};
-    for (const d of r.checkSteps()) this.send(id, { t: 'fx', type: 'step', data: d });
-    const up = this.climbed(r); this.dirty = true; if (up || !QUIET.has(name)) { this.push(r); this.fresh.people = true; } return out;
+    const steps = r.checkSteps(); for (const d of steps) this.send(id, { t: 'fx', type: 'step', data: d });
+    // Also after something quiet like saying hello, or the bar at the top would still ask for the step that was just done.
+    const up = this.climbed(r); this.dirty = true; if (up || steps.length || !QUIET.has(name)) { this.push(r); this.fresh.people = true; } return out;
   }
 }
 

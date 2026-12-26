@@ -4,7 +4,7 @@ import { badName } from '../control.js';
 import { DAY_START, DAY_END, COMPANY_COLORS } from '../../public_html/play-online/js/data.js';
 import { PROJECTS } from '../../public_html/play-online/js/content.js';
 import {
-  BIZ, BIZ_ORDER, SHARES, CITY, NIGHTS, LEAVE_DAYS, WARN_DAYS, ASK_TIME, HALF, FEE_MAX, NAME_MAX, newShop, started, nameOf, called, sharesOf, bossOf, split, others, mostNew, givers, afterAsk, poolSum, forSale, companiesMax,
+  BIZ, BIZ_ORDER, SHARES, CITY, NIGHTS, LEAVE_DAYS, WARN_DAYS, ASK_TIME, HALF, FEE_MAX, NAME_MAX, newShop, started, nameOf, called, sharesOf, bossOf, split, others, mostNew, givers, afterAsk, poolSum, forSale, companiesMax, noMore,
   sharePrice, cityPrice, upgradeCost, repairCost, topPrice, unitCost, wageOf, demand, normalProfit, nextPerf, guestsBring, NEW_LEVEL, NEW_BONUS, NEW_HELP, SHIFTS_MAX, wageChoices, tipFor, paidFor, WORK_BRINGS, tooMany, cents, nice, fmt, saneText,
 } from '../../public_html/play-online/js/net/rules.js';
 
@@ -30,7 +30,7 @@ function found(c, id, parts) {
 }
 // The company goes back to the city, and the sign FOR SALE goes up again.
 export function closeDown(c, id) { emptyPool(c, id); c.shops[id] = newShop(id); if (id === 'hotel') for (const r of Object.values(c.people)) if (r.s.hotel) c.checkOut(r, 'closed'); seen(c); c.fresh.people = true; }
-const capped = (r) => { const n = r.runs(); return n < companiesMax(r.topRank()) ? null : `You already run ${n} ${n === 1 ? 'company' : 'companies'}. You can run one more with the next rank.`; };
+const capped = (r) => { const n = r.runs(); return n < companiesMax(r.topRank()) ? null : `You already run ${n} ${n === 1 ? 'company' : 'companies'}. ${noMore(r.topRank()) ? 'That is the most anybody can run.' : 'You can run one more with the next rank.'}`; };
 
 // ---- a day of business ----
 export function trade(c, min) {

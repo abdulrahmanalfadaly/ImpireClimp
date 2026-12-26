@@ -31,6 +31,7 @@ body.chased #hud::before, body.chased #hud::after { content: ""; position: absol
 .touch #grab kbd { display: none; } .touch #hud > #grab { left: auto; right: 16px; transform: none; bottom: calc(166px + var(--safe-b)); padding-left: 20px; }
 .wantd { display: block; margin: 7px auto 0; width: max-content; padding: 2px 11px 3px; border-radius: 8px; background: #d8402b; color: #fff; font: 400 .95rem/1.2 var(--show); }
 body:has(.wantd):has(#sheet[hidden]) #toasts { margin-top: 32px; }
+@media (max-width: 860px) { .wantd { position: absolute; left: calc(100% + 8px); bottom: 3px; margin: 0; } body:has(.wantd):has(#sheet[hidden]) #toasts { margin-top: 0; } } /* on a phone the goal is right below the money, so it goes beside it */
 /* typing an amount of money */
 .amount { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .money { position: relative; flex: 1 1 130px; min-width: 0; } .money i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font: 400 1.25rem/1 var(--show); font-style: normal; color: var(--soft); pointer-events: none; } .money .field { min-height: 52px; padding-left: 36px; font: 400 1.35rem/1.1 var(--show); } .amount .btn { flex: 0 1 auto; } .amount p { flex: 1 1 100%; margin: 0; } .atm-screen .amount { gap: 11px 10px; } .atm-screen .amount .btn.ghost { flex: 1 1 100%; } .atm-screen .amount p { text-align: center; } .price .money { display: block; max-width: 210px; margin: 0 auto 5px; }
 /* title */

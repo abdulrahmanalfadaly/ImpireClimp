@@ -208,8 +208,9 @@ const CONTROLS = {
   // ---- the city itself ----
   weather: ['city', (c, by, id) => { c.weather = (one(WEATHER, id, 'the weather'), id); c.fresh.city = true; return `changed the weather to ${WEATHER[id].name.toLowerCase()}`; }],
   forecast: ['city', (c, by, id) => { c.forecast = (one(WEATHER, id, 'the weather'), id); c.fresh.city = true; return `changed tomorrow's weather to ${WEATHER[id].name.toLowerCase()}`; }],
-  time: ['city', (c, by, h) => { c.minute = Math.max(DAY_START, Math.min(DAY_END - 5, int(h, 8, 21, 'hour') * 60)); c.fresh.city = true; return `set the clock to ${c.minute / 60 > 12 ? c.minute / 60 - 12 : c.minute / 60} ${c.minute >= 720 ? 'PM' : 'AM'}`; }],
-  nextDay: ['city', (c) => { c.rollDay(); return `skipped to day ${c.day}`; }],
+  time: ['city', (c, by, h) => { const to = Math.max(DAY_START, Math.min(DAY_END - 5, int(h, 8, 21, 'hour') * 60)); if (to > c.minute) c.trade(to - c.minute); c.minute = to; /* the hours in between still count as open hours */ c.fresh.city = true; return `set the clock to ${c.minute / 60 > 12 ? c.minute / 60 - 12 : c.minute / 60} ${c.minute >= 720 ? 'PM' : 'AM'}`; }],
+  // The companies sell what they would have sold in the rest of the day, or a skipped day would cost their owners money.
+  nextDay: ['city', (c) => { c.trade(DAY_END - c.minute); c.rollDay(); return `skipped to day ${c.day}`; }],
   fund: ['city', (c, by, id, n) => { const p = one(PROJECTS, id, 'a project'); const q = c.projects[id]; if (q.built) stop('It is already built.'); const add = Math.min(int(n, 1, 1e6, 'amount'), Math.ceil(p.cost - q.raised)); q.raised = Math.min(p.cost, cents(q.raised + add)); c.checkProjects(); c.fresh.city = true; return `put ${fmt(add)} into the ${p.name.replace(/^The /, '')}`; }],
   build: ['city', (c, by, id) => { const p = one(PROJECTS, id, 'a project'); if (c.projects[id].built) stop('It is already built.'); c.projects[id].raised = p.cost; c.checkProjects(); c.fresh.city = true; return `built the ${p.name.replace(/^The /, '')}`; }],
   shopFix: ['city', (c, by, id) => { const s = shop(c, id); if (!s.broken) stop('Nothing is broken there.'); s.broken = false; return `fixed ${call(c, id)}`; }],

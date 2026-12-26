@@ -1,6 +1,6 @@
 // Companies: eight buildings that are bought once and then belong to whoever has their shares. Used by the server and by the browser.
 import { nice, cents } from '../state.js';
-import { BIZ, BIZ_ORDER, LEVELS } from '../data.js';
+import { BIZ, BIZ_ORDER, LEVELS, RANKS } from '../data.js';
 
 export { BIZ, BIZ_ORDER };
 export const SHARES = 100; // every company has a hundred shares, so one share is one percent
@@ -47,6 +47,7 @@ export const afterAsk = (sh, pid, n) => { const s = { ...sh.shares }; const g = 
 export const poolSum = (sh) => cents(Object.values(sh.pool).reduce((a, n) => a + n, 0));
 export const forSale = (sh, not = null) => Object.entries(sh.sale).reduce((a, [k, n]) => a + (k === not ? 0 : n), 0);
 export const companiesMax = (rank) => rank + 1; // one company at first, and one more with each rank
+export const noMore = (rank) => rank >= RANKS.length - 1; // at the top there is no next rank to wait for
 
 // ---- what it is worth ----
 export const assets = (id, level) => { let v = BIZ[id].cost; for (let l = 1; l < level; l++) v += BIZ[id].cost * LEVELS[l].cost; return v; };

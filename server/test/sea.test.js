@@ -5,7 +5,7 @@ import { City } from '../city.js';
 import { BOATHOUSE, DOCK, ISLE, ROCKS, digSpot, seaSpot, float, onIsle, onDock, atSea, shoreFrom, DIGS, bites } from '../../public_html/play-online/js/net/sea-rules.js';
 import { FISH } from '../../public_html/play-online/js/content.js';
 
-const town = (...names) => { let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); return e.r; }); return { c, r, wait: (ms) => { t += ms; c.tick(ms / 1000); }, now: () => t, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data) }; };
+const town = (...names) => { let t = 1.7e12; const sent = []; const c = new City(null, { send: (id, m) => sent.push([id, m]), now: () => t }); const r = names.map((name) => { const e = c.enter({ code: c.code, name, look: {} }); c.connect(e.r); return e.r; }); return { c, r, wait: (ms) => { t += ms; c.tick(ms / 1000); }, now: () => t, me: (id) => sent.filter(([i, m]) => i === id && m.t === 'me').at(-1)?.[1].s, fx: (id, type) => sent.filter(([i, m]) => i === id && m.t === 'fx' && m.type === type).map(([, m]) => m.data) }; };
 const put = (c, r, x, z) => c.move(r.id, [x, z, 0, 0, 0]); const ok = (x) => { assert.ok(!x.err, x.err); return x; };
 function fish(c, r, wait, now) { wait(2000); ok(c.act(r.id, 'cast')); for (let i = 0; i < 60 && now() < r.tmp.bite; i++) wait(100); return c.act(r.id, 'pull'); }
 
@@ -28,3 +28,6 @@ test('a bottle gives a map, and friends dig up the treasure together', () => {
 });
 test('every kind of chest works', () => { const { c, r: [a], wait } = town('Ana'); const got = {}; for (let i = 0; i < 400; i++) { a.s.dig = { x: ISLE.x, z: ISLE.z, left: 1 }; put(c, a, ISLE.x, ISLE.z); wait(700); const o = ok(c.act(a.id, 'dig')).chest; got[o.kind] = 1; assert.ok(o.cash > 0); if (a.s.shelf.length > 6) a.s.shelf.length = 0; } assert.ok(got.cash && got.fur && got.item && got.style && got.ship, JSON.stringify(got)); assert.ok(a.s.rides.includes('pirate')); });
 test('places at sea and on the island make sense', () => { for (let i = 0; i < 500; i++) { const d = digSpot(); assert.ok(onIsle(d.x, d.z, -2)); for (const [x, z, r] of ROCKS) assert.ok(Math.hypot(x - d.x, z - d.z) > r + 0.8); const s = seaSpot(); assert.ok(atSea(s.x, s.z)); const p = { x: Math.random() * 400 - 200, z: Math.random() * 300 - 60 }; float(p); float(p); assert.ok(atSea(p.x, p.z), JSON.stringify(p)); assert.ok(FISH[bites(Math.random() * 0.5)]); } assert.ok(shoreFrom(DOCK.x + 6, 44)); assert.equal(shoreFrom(20, 100), null); });
+test('the number of digs that are left goes down on the screen of whoever digs', () => {
+  const { c, r: [a], wait, me } = town('Ana'); a.s.dig = { ...digSpot(), left: DIGS }; put(c, a, a.s.dig.x, a.s.dig.z); for (let i = 1; i < DIGS; i++) { wait(700); assert.equal(ok(c.act(a.id, 'dig')).left, DIGS - i); assert.equal(me(a.id).dig.left, DIGS - i); }
+});
