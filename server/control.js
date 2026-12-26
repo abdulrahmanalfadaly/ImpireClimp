@@ -13,6 +13,7 @@ import { PLOTS, HOUSES, HOUSE_WALLS, HOUSE_ROOFS, HOUSE_DOORS, plotName, houseWo
 import { LEGEND } from '../public_html/play-online/js/net/climb-rules.js';
 import { emptyHouse, taken, owner, plotOf } from './parts/homes.js';
 import { closeDown, setFee, tidy } from './parts/companies.js';
+import { clearUp, roomFor } from './parts/inside.js';
 import { lent, refund } from './parts/square.js';
 import { openRace, openFloor, openQuiz, stopPark } from './parts/park.js';
 import { giant, off, bigEnd } from './parts/sea.js';
@@ -217,7 +218,7 @@ const CONTROLS = {
   fund: ['city', (c, by, id, n) => { const p = one(PROJECTS, id, 'a project'); const q = c.projects[id]; if (q.built) stop('It is already built.'); const add = Math.min(int(n, 1, 1e6, 'amount'), Math.ceil(p.cost - q.raised)); q.raised = Math.min(p.cost, cents(q.raised + add)); c.checkProjects(); c.fresh.city = true; return `put ${fmt(add)} into the ${p.name.replace(/^The /, '')}`; }],
   build: ['city', (c, by, id) => { const p = one(PROJECTS, id, 'a project'); if (c.projects[id].built) stop('It is already built.'); c.projects[id].raised = p.cost; c.checkProjects(); c.fresh.city = true; return `built the ${p.name.replace(/^The /, '')}`; }],
   shopFix: ['city', (c, by, id) => { const s = shop(c, id); if (!s.broken) stop('Nothing is broken there.'); s.broken = false; return `fixed ${call(c, id)}`; }],
-  shopLevel: ['city', (c, by, id, n) => { const s = owned(c, id); s.level = int(n, 1, 3, 'level'); s.up = null; s.price = Math.min(s.price, topPrice(id, s)); for (const k in s.shares) if (c.people[k]) after(c, c.people[k]); return `set ${call(c, id)} to level ${s.level}`; }],
+  shopLevel: ['city', (c, by, id, n) => { const s = owned(c, id); s.level = int(n, 1, 3, 'level'); s.up = null; s.price = Math.min(s.price, topPrice(id, s)); clearUp(c, id); c.roomChanged(roomFor(id)); for (const k in s.shares) if (c.people[k]) after(c, c.people[k]); return `set ${call(c, id)} to level ${s.level}`; }],
   shopPrice: ['city', (c, by, id, n) => { const s = owned(c, id); const v = Number(n); const top = topPrice(id, s); if (!(v >= BIZ[id].step && v <= top)) stop(`The price has to be from ${fmt(BIZ[id].step)} to ${fmt(top)}.`); s.price = Math.round(v / BIZ[id].step) * BIZ[id].step; return `set the price at ${call(c, id)} to ${fmt(s.price)}`; }],
   shopName: ['city', (c, by, id, name) => { const s = owned(c, id); const was = call(c, id); s.name = saneText(name, 20) || null; return `changed the name of ${was} to ${call(c, id)}`; }],
   // Gives somebody shares that belong to somebody else. Who loses them is paid by the city.
@@ -225,7 +226,7 @@ const CONTROLS = {
     const s = shop(c, id); const r = target(c, by, to); if (r.out) stop('They are removed from the city.'); if (!started(s)) { s.shares[r.id] = SHARES; for (const k in s.pool) if (c.people[k]) { c.people[k].put(s.pool[k]); c.push(c.people[k]); } s.pool = {}; tidy(c, id, true); after(c, r); c.all({ t: 'opened', id }); return `gave ${nameOf(r)} ${call(c, id)}`; }
     const o = from === CITY ? null : person(c, from); if (from === to) stop('Pick two different people.'); const k = int(n, 1, sharesOf(s, from) || 1, 'number of shares'); if (k > sharesOf(s, from)) stop('They do not have that many shares.'); s.shares[from] -= k; s.shares[r.id] = sharesOf(s, r.id) + k; if (o) { o.put(cents(k * sharePrice(id, s))); after(c, o); tellOne(c, o.id, companyName(id, s), `${some(k, 'share')} went to somebody else. The city paid you for them.`); } tidy(c, id); after(c, r); return `moved ${some(k, 'share')} of ${call(c, id)} from ${o ? nameOf(o) : 'the city'} to ${nameOf(r)}`;
   }],
-  shopFree: ['city', (c, by, id) => { const s = owned(c, id); const what = call(c, id); const l = Object.keys(s.shares).filter((k) => c.people[k]); for (const k of l) { const r = c.people[k]; r.put(cents(s.shares[k] * sharePrice(id, s))); tellOne(c, k, what, 'The city bought this company back. You got what your shares are worth.'); } closeDown(c, id); for (const k of l) after(c, c.people[k]); return `put ${what} up for sale again`; }],
+  shopFree: ['city', (c, by, id) => { const s = owned(c, id); const what = call(c, id); const l = Object.keys(s.shares).filter((k) => c.people[k]); for (const k of l) { const r = c.people[k]; r.put(cents(s.shares[k] * sharePrice(id, s))); tellOne(c, k, companyName(id, s), 'The city bought this company back. You got what your shares are worth.'); } closeDown(c, id); for (const k of l) after(c, c.people[k]); return `put ${what} up for sale again`; }],
   // Somebody who goes away for a while keeps their shares: the week only starts counting after this.
   away: ['homes', (c, by, id, days) => { const r = person(c, id); if (r.out) stop('They are removed from the city.'); const d = int(days, 0, 60, 'number of days'); r.s.leave = d ? c.now() + d * 864e5 : 0; r.s.warned = false;
     // Their week was over already, so what is still for sale because of that is theirs again.

@@ -239,7 +239,7 @@ export function sanePayout(r, id, res) {
   return out;
 }
 export function saneHome(r, h) {
-  if (!h || !Array.isArray(h.items) || !Array.isArray(h.store) || h.items.length > 200) return null;
+  if (!h || !Array.isArray(h.items) || !Array.isArray(h.store) || h.items.length > 200 || h.items.some((i) => !i)) return null;
   const old = r.s.home; const all = (x) => JSON.stringify([...x.items.map((i) => i.id), ...x.store].sort());
   const items = h.items.map((i) => ({ id: String(i.id), x: Math.round(+i.x) || 0, z: Math.round(+i.z) || 0, r: ((Math.round(+i.r) || 0) % 4 + 4) % 4 }));
   const next = { items, store: h.store.map(String), wall: Math.abs(Math.round(+h.wall) || 0) % WALLS.length, floor: Math.abs(Math.round(+h.floor) || 0) % FLOORINGS.length };

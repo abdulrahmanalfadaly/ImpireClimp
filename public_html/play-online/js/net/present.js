@@ -39,7 +39,7 @@ export class Present extends Timed {
   update() {
     if (!this.day) return; this.make(); const { t } = this; if (this.open()) return; const { lid: l } = this.m.userData; const u = t % 3.2; const hop = u < 0.9 ? Math.abs(Math.sin((u / 0.9) * PI * 2)) * (1 - u / 0.9) : 0; l.position.y = 0.28 + H - 0.1 + hop * 0.42; l.rotation.z = hop ? Math.sin(u * 22) * 0.09 * (1 - u / 0.9) : 0;
     const p = this.world.player?.root.position; const close = p && Math.hypot(p.x - X, p.z - Z) < 40; if (close && u < 0.1 && !this.pop) { this.pop = true; this.world.burst(new THREE.Vector3(X, 2.1, Z), party, 7, { speed: 2, up: 3.4, life: 1, size: 0.13 }); } if (u > 0.2) this.pop = false;
-    if (!this.told && this.hooks.canMeet()) { this.told = true; if (!close) this.ui.toast('gift', 'Your present is ready', 'At the fountain. There is a new one every day.', this.hooks.teleport.to([X, Z + 3])); }
+    if (!this.told && this.hooks.canMeet()) { this.told = true; if (!close) this.ui.toast('gift', 'Your present is ready', 'At the fountain. There is a new one every day.', this.hooks.teleport.to([X, Z + 3])); if (!close) document.querySelector('#toasts').lastElementChild.classList.add('gift'); }
   }
   left() { return DAY - (Date.now() % DAY); }
   near(x, z) { const d = Math.hypot(x - X, z - Z) - 1.5; return d < 1.9 ? { d, id: 'present', label: this.open() ? 'The present of tomorrow' : 'Open your present', go: () => (this.open() ? this.ui.phone('today') : this.take()) } : null; }
@@ -53,7 +53,7 @@ export class Present extends Timed {
     return `<div class="box"><div class="between"><h3>The daily present</h3><span class="muted">${open ? `Next in ${waitWords(this.left())}` : 'Ready now'}</span></div><ol class="week">${list}</ol><p class="muted">${open ? 'Come back tomorrow for the next one.' : 'It stands at the fountain.'} If you miss a day, you go on where you were.</p>${open ? '' : '<button class="btn small gold wide" data-a="present">Go there</button>'}</div>`;
   }
   async take() {
-    const { ui, snd } = this; const r = await ui.ask('present'); if (!r) return; const g = WEEK[r.step]; this.world.burst(new THREE.Vector3(X, 2, Z), party, 60, { speed: 5, up: 9, life: 1.8, size: 0.22 }); snd.play('big'); this.hooks.cheer(); this.make();
+    const { ui, snd } = this; const r = await ui.ask('present'); if (!r) return; const g = WEEK[r.step]; document.querySelector('.toast.gift')?.remove(); this.world.burst(new THREE.Vector3(X, 2, Z), party, 60, { speed: 5, up: 9, life: 1.8, size: 0.22 }); snd.play('big'); this.hooks.cheer(); this.make();
     const got = [r.pay && [icon('coin'), fmt(r.pay)], r.tickets && [icon('ticket'), plural(r.tickets, 'ticket')], r.fur && [ui.img(`fur-${r.fur}`), FURNITURE[r.fur].name], r.egg && [ui.img(`pet-${r.egg}`), 'A pet egg']].filter(Boolean);
     ui.show(`<header>${ui.img('present')}<div><h2>Your present!</h2><p>Day ${r.step + 1} of 7${r.step === 6 ? ', the best one' : ''}</p></div></header><div class="stack"><div class="gotit">${got.map(([pic, text]) => `<div>${pic}<b class="big">${text}</b></div>`).join('')}</div>${g.fur ? `<p class="talk">Plant them in your garden. They grow in real hours, also while you are away.${this.me.s.house ? '' : ' They wait in your storage until you have a house.'}</p>` : r.egg ? '<p class="talk">Look after it, and a pet comes out.</p>' : ''}${this.week()}<button class="btn gold wide" data-a="ok">Lovely</button></div>`, { ok: () => ui.close(), present: () => ui.close() });
   }

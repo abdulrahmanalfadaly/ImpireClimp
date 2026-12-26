@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { City } from '../city.js';
+import { control } from '../control.js';
 import { crowd } from '../parts/inside.js';
+import { PERMS } from '../../public_html/play-online/js/net/control-rules.js';
 import { BIZ, BIZ_ORDER, demand, normalProfit } from '../../public_html/play-online/js/net/rules.js';
 import { WEATHER } from '../../public_html/play-online/js/data.js';
 import { FURNITURE } from '../../public_html/play-online/js/content.js';
@@ -14,6 +16,7 @@ const town = (...names) => {
   const ok = (who, n, ...a) => { const o = c.act(who.id, n, a); assert.ok(!o.err, o.err); return o; }; const err = (who, n, ...a) => { const o = c.act(who.id, n, a); assert.ok(o.err, `${n} should fail`); return o.err; }; const last = (who, t2) => sent.filter(([id, m]) => id === who.id && m.t === t2).at(-1)?.[1];
   return { c, r, sent, ok, err, last, run: (s) => { for (let i = 0; i < s * 2; i++) { t += 500; c.tick(0.5); } } };
 };
+const OWNER = { id: 'owner', name: 'Sami', owner: true, dash: true, can: Object.keys(PERMS) };
 const CAFE = roomFor('coffee'); const same = (a, b) => assert.deepEqual([...a].sort(), [...b].sort());
 
 test('every company starts with a room that fits at every level, and people can reach the till and every seat', () => {
@@ -54,3 +57,8 @@ test('a saved city keeps its rooms, and what is broken in it is put right', () =
   const w = structuredClone(d); w.city.shops.coffee.items = [{ id: 'nothing' }, null, { id: 'plant', x: 0, z: 0 }, { id: 'plant', x: 5, z: 5 }]; w.city.shops.coffee.menu = ['gold']; w.city.shops.coffee.store = 'x'; const q = again(w); assert.deepEqual([q.items, q.store, q.menu], [[{ id: 'plant', x: 5, z: 5, r: 0 }], ['plant'], null]); const o = structuredClone(d); for (const k of ['items', 'store', 'menu']) delete o.city.shops.coffee[k]; const p = again(o); assert.equal(itemsOf('coffee', p).length, startItems('coffee').length);
 });
 test('more is sold, more people are inside', () => { const { c, r: [a], ok } = town('Ana'); ok(a, 'buyCompany', 'coffee'); const sh = c.shops.coffee; sh.price = 1; const many = crowd(c, 'coffee'); sh.price = BIZ.coffee.top; assert.equal(crowd(c, 'coffee'), 0); sh.price = 5; const some = crowd(c, 'coffee'); assert.ok(some > 0 && some < many); assert.equal(companyIn('co:coffee'), 'coffee'); });
+
+test('a level from the dashboard puts away what stands in the way, and the boss can go on decorating', () => {
+  const { c, r: [a, b], ok, last } = town('Ana', 'Ben'); ok(a, 'buyCompany', 'coffee'); ok(a, 'sellCompany', 'coffee'); ok(a, 'buyCompany', 'pizza'); const room = roomFor('pizza'); ok(b, 'visit', room); const sh = c.shops.pizza; const items = startItems('pizza'); items.find((i) => i.x === 11).z = 4; sh.items = items; const up = control(c, OWNER, 'shopLevel', ['pizza', 3]); assert.ok(up.ok, up.err);
+  assert.deepEqual(sh.store, ['plant']); assert.equal(last(b, 'room').items.length, items.length - 1); assert.deepEqual(ok(a, 'arrange', 'pizza', { items: sh.items, store: sh.store }), {});
+});

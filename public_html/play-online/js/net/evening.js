@@ -8,7 +8,7 @@ const PIC = { rain: 'place-bank', hide: 'hide-bush', race: 'course-finish', gian
 export class Evening extends Timed {
   constructor(ctx) {
     super(); Object.assign(this, ctx); this.name = 'evening'; this.data = null; this.ui.eveningBox = () => this.box();
-    this.me.on('evening', (d) => { this.snd.play('big'); this.hooks.cheer(); this.ui.toast('trophy', 'Thank you for playing together!', `Everybody gets ${fmt(d.pay)} and ${d.tickets} tickets.`); });
+    this.me.on('evening', (d) => { this.snd.play('big'); this.hooks.cheer(); this.ui.toast('trophy', 'Thank you for playing together!', `You get ${fmt(d.pay)} and ${d.tickets} tickets.`); });
   }
   set(d) { this.data = d; this.end = this.t + d.left; if (this.ui.open && this.ui.app === 'today') this.ui.refresh(); }
   // The time on the clock of this device.

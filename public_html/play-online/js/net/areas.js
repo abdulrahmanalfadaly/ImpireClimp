@@ -41,8 +41,9 @@ export class Areas {
   // The connection dropped. The city has already taken you out of races, boats and shifts, so the screen has to follow.
   drop() { for (const a of this.all) a.drop?.(); }
   best(list) { return list.filter(Boolean).sort((a, b) => a.d - b.d)[0] || null; }
-  // During a shift the only thing to do is the work, so your truck or a shop next door does not ask for the same button.
-  near(x, z) { if (this.get('work')?.mine()) return null; return this.best(this.all.map((a) => a.near?.(x, z))); }
+  // During a shift the only thing to do is the work, so your truck, a shop next door or a teammate does not ask for the same button.
+  get working() { return !!this.get('work')?.mine(); }
+  near(x, z) { if (this.working) return null; return this.best(this.all.map((a) => a.near?.(x, z))); }
   hit(ray) { return this.best(this.all.map((a) => a.hit?.(ray))); }
   // What the chase says about where to go, how fast you are, and what you cannot do now.
   target() { return this.get('rob').target(); }
@@ -50,6 +51,8 @@ export class Areas {
   blocked() { return this.get('rob').blocked(); }
   // Why you cannot jump away from what you are doing, or nothing.
   tied() { return this.all.reduce((a, b) => a || b.tied?.(), null) || null; }
+  // Why you cannot start a job or go into a home or a company now. From a thief you may still run inside.
+  held() { return this.blocked() || this.all.reduce((a, b) => a || (b.name !== 'rob' && b.tied?.()), null) || null; }
   // Whether you are in the middle of a game, so nobody can rob you.
   busy() { return !document.querySelector('#game').hidden; }
   spot(id) { for (const a of this.all) { const s = a.spot?.(id); if (s) return s; } return null; }
