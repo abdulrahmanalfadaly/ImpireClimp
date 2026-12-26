@@ -27,6 +27,7 @@ import climb from './climb.js';
 import fire from './fire.js';
 import present from './present.js';
 import evening from './evening.js';
+import pose from './pose.js';
 import book from './book.js';
 
-export const PARTS = [rules, companies, homes, rooms, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire, evening, present, book];
+export const PARTS = [rules, companies, homes, rooms, square, pets, park, work, sea, together, money, rob, hide, truck, glide, course, climb, fire, evening, present, book, pose];

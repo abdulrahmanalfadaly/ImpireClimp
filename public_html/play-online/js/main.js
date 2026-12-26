@@ -108,7 +108,7 @@ async function boot() {
     walk(id) { const [x, z] = areas.spot(id) || STAND[id]; going = id; world.walkTo(x, z); }, find(id) { const o = others.who.get(id); if (o?.seen && !o.masked) { going = null; world.walkTo(o.x, o.z); } },
     shift: (id) => areas.get('work').begin(id), where: () => world.player.root.position, turn: (id) => others.who.get(id)?.f || 0, person: (id) => { const o = others.who.get(id); return o?.seen && o.root?.visible ? o.root.position : null; }, goal: () => target()?.id, photo: () => photo(), spots: () => [...others.who.values()].filter((o) => o.seen && o.m !== 3 && !o.masked).map((o) => [o.p.name, o.x, o.z]),
     love() { const m = world.pet?.m.position; if (m) world.burst(V(m.x, 1.2, m.z), ['#ff5d47', '#ff7eb6', '#ffffff'], 14, { up: 4, speed: 2, size: 0.16 }); },
-    settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, canMeet: () => playing && !scene && !fix.active, canTalk: () => playing && (!scene || (scene.room && !scene.deco)) && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
+    settings: () => local.set({ settings: me.s.settings }), quality: () => quality, graphics: (q) => { me.s.settings.graphics = q; local.set({ settings: me.s.settings }); setGraphics(q); }, snapshot: (...a) => snapshot(...a), stuck: () => areas.blocked() || teleport.tied(), canMeet: () => playing && !scene && !fix.active, canTalk: () => playing && (!scene || (scene.room && !scene.deco)) && !fix.active, emote(e) { me.act('emote', e).then((r) => { if (r.err) ui.no(r.err); }); },
   });
   const held = () => { const why = areas.blocked(); if (why) ui.no(why); return !!why; };
   const takeBus = (x, z) => { if (held()) return; if (live.racing) { ui.no('No buses during a race.'); return; } travel(x, z); };
@@ -123,6 +123,11 @@ async function boot() {
   let snapped = null; const photo = () => {
     const now = performance.now(); if (snapped && now - snapped.at < 9e4 && snapped.quality === quality) return snapped; areas.ready(); const w = world; const folk = [...others.who.values()].flatMap((o) => [o.root, o.pet]);
     snapped = cityPhoto(renderer, w, [w.dome, w.clouds, w.rain, w.fx.mesh, w.beacon, w.arrow, w.dest, ...w.rings, w.player?.root, w.pet?.m, ...w.people.map((p) => p.m), ...folk, ...areas.secret()], areas.solid(), quality === 'low' ? 2048 : 3400); snapped.tall = { tower: (w.lots.tower?.obj.userData.top || 9) - 2 }; snapped.at = now; snapped.quality = quality; return snapped;
+  };
+  // One picture in high quality, for a photo somebody keeps. The name of the city stands in the corner.
+  const snapshot = (sc, cam, text) => {
+    const k = 1920 / Math.max(innerWidth, innerHeight); const w = Math.round(innerWidth * k); const h = Math.round(innerHeight * k); renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; renderer.render(sc, cam); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(renderer.domElement, 0, 0); resize(); paint(sc, cam);
+    const low = g.createLinearGradient(0, h - 190, 0, h); low.addColorStop(0, 'rgba(27, 39, 71, 0)'); low.addColorStop(1, 'rgba(27, 39, 71, .6)'); g.fillStyle = low; g.fillRect(0, h - 190, w, 190); g.save(); g.translate(48, h - 88); g.scale(0.95, 0.95); g.fillStyle = '#ffc83d'; g.fill(new Path2D('M4 26 32 4l28 22v11L32 16 4 37z')); g.restore(); g.fillStyle = '#ffffff'; g.font = '46px "Lilita One"'; g.textBaseline = 'middle'; g.fillText(text, 124, h - 66); return c;
   };
   const cheer = () => { const p = world.player?.root.position; if (p) world.confetti(V(p.x, 4, p.z)); };
   const lookKey = () => JSON.stringify([me.s.player.look, me.s.wear]); let worn = null;
@@ -250,6 +255,7 @@ async function boot() {
     const talks = e.code === 'KeyT' || e.code === 'Slash' || e.key === '/'; if (scene?.chat && talks && !ui.open) { e.preventDefault(); ui.talk(); return; }
     if (scene && !ui.open) { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys.add(e.code); scene.key?.(e, true); return; }
     if (e.code === 'KeyM' && playing && !ui.open && !fix.active) { ui.pin = null; ui.phone('map'); return; }
+    if (e.code === 'KeyP' && playing && !ui.open && !fix.active) { ui.photoMode(); return; }
     // The slash key by its place as well, because on an Arabic keyboard it types a letter.
     if (talks && playing && !ui.open && !fix.active) { e.preventDefault(); ui.talk(); return; }
     if (e.code === 'Escape') { if (ui.open && ui.closable) ui.close(); else if (!ui.open && playing && !fix.active) ui.phone(); return; }
@@ -271,8 +277,8 @@ async function boot() {
   view.addEventListener('pointerdown', (e) => { sound.wake(); view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); dragged = 0; pinch = 0; });
   view.addEventListener('pointermove', (e) => {
     const l = ptr.get(e.pointerId); if (!l || !playing) return; const dx = e.clientX - l[0]; const dy = e.clientY - l[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.dist = Math.max(8, Math.min(30, world.dist * (pinch / d))); pinch = d; dragged = 99; return; }
-    dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) world.dist = Math.max(world.least || 8, Math.min(30, world.dist * (pinch / d))); pinch = d; dragged = 99; return; }
+    dragged += Math.hypot(dx, dy); if (dragged > 9) { world.yaw -= dx * 0.006; world.pitch = Math.max(world.low ?? 0.2, Math.min(1.15, world.pitch + dy * 0.004)); }
   });
   const lift = (e) => {
     const had = ptr.delete(e.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 /* the right button only turns the camera */ || dragged > 9 || !playing || ui.open || fix.active || (scene && (!scene.inWorld || scene.noTap))) return;
@@ -282,7 +288,7 @@ async function boot() {
     const g = V(0, 0, 0); if (id) { const [x, z] = STAND[id]; going = scene ? null : id; world.walkTo(x, z); if (near?.id === id && !near.hold) use(near); } else if (ray.ray.intersectPlane(ground, g)) { going = null; world.walkTo(g.x, g.z); }
   };
   view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
-  view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(8, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
+  view.addEventListener('wheel', (e) => { e.preventDefault(); world.dist = Math.max(world.least || 8, Math.min(30, world.dist * (1 + Math.sign(e.deltaY) * 0.08))); }, { passive: false });
 
   // ---- title camera: a slow drift over the street at golden hour ----
   let ct = 0; world.cine = (dt) => { ct += dt; const x = Math.sin(ct * 0.09) * 26; world.focus.set(x, 5, -14); world.camera.position.set(x + 15, 13, 33); world.camera.lookAt(world.focus); };

@@ -14,6 +14,7 @@ import { FINISH, PET_STAGES } from './rules.js';
 import { poseJump } from './jump.js';
 import { flyOther, makeGlider } from './glider.js';
 import { firePicture } from './fire-things.js';
+import { holdPose, restPose } from './poses.js';
 import { nameTag } from './nametag.js';
 import { KINDS } from './hide-rules.js';
 import { makeThing as makeHide } from './hide-things.js';
@@ -119,7 +120,7 @@ export class Others {
       const dark = close && i < (o.shade ? 11 : 8); if (o.shade !== dark) { o.shade = dark; o.root.traverse((q) => { if (q.isMesh) q.castShadow = dark && q.userData.dark !== false; }); }
       
       const wasY = o.y; const high = o.to.y ?? this.w.groundY(o.x, o.z); o.y = (o.y ?? high) + (high - (o.y ?? high)) * Math.min(1, dt * (o.to.y === null ? 14 : 9)); o.root.position.set(o.x, o.y, o.z); o.root.rotation.y = o.f; const open = !!o.p.truck?.open && !o.p.aboard; const ride = o.p.aboard ? 'row' : open ? 'kitchen' : o.p.ride; if (o.p.aboard) this.seat(o); if (open !== o.open) { o.open = open; restEmote(o.person, ride); showTruck(o.ride, { open }); } /* a food truck that is serving */
-      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, open ? 0 : o.v, open && t < (o.cook || 0) ? 'work' : stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote && !o.gliding) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } } if (o.p.glide || o.wing) flyOther(o, dt, t, o.turned, this.w.groundY(o.x, o.z));
+      if (close || (this.frame + o.tick) % 4 === 0) { posePerson(o.person, t + o.tick, open ? 0 : o.v, open && t < (o.cook || 0) ? 'work' : stance(ride)); if (o.to.y !== null && !ride && !o.gliding && wasY !== undefined && Math.abs(o.y - wasY) > dt * 0.9) poseJump(o.person, (o.y - wasY) / Math.max(dt, 0.001)); if (o.emote && !o.gliding) { restEmote(o.person, ride); if (t < o.emote.until) poseEmote(o.person, o.emote, t, ride); else o.emote = null; } if (o.p.pose && o.v < 0.4 && !o.emote && !o.gliding) { holdPose(o.person, o.p.pose, t, ride); o.posed = true; } else if (o.posed) { o.posed = false; restPose(o.person, ride); } } if (o.p.glide || o.wing) flyOther(o, dt, t, o.turned, this.w.groundY(o.x, o.z));
       if (o.pet) { o.pet.visible = close && ride !== 'kart' && ride !== 'truck' && ride !== 'kitchen' && !RIDES[ride]?.sea; if (close) this.walkPet(o, dt); }
       this.drawTag(o, tags && (o.talk.tick(t) ? o.d < 40 : o.d < 24 && i < (o.tag && !o.tag.hidden ? 11 : 8)));
     });

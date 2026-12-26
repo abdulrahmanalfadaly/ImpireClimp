@@ -10,6 +10,7 @@ import { esc, icon } from '../ui.js';
 import { Me } from './net.js';
 import { Bubbles, fullLook, makePal, overHead, poseEmote, restEmote, NAME_GAP } from './others.js';
 import { Steps } from './steps.js';
+import { holdPose, restPose } from './poses.js';
 import { nameTag } from './nametag.js';
 import { Screen } from './room-tv.js';
 import { USES, NOTES, Floor, seatAt, seatsIn, spotOf, keyOf, same } from './room-rules.js';
@@ -69,7 +70,7 @@ export class Room extends Home {
   }
   key0() { const a = this.my; return a?.seat ? `s${a.seat}` : this.near ? `n${this.near.i}/${this.near.say}` : ''; }
   buttons() {
-    const a = this.my; const it = a?.seat && this.list[a.seat[0]]; const kind = it && USES[it.id].plays; document.body.classList.toggle('in-band', !!kind); const deco = this.own ? '<button class="btn" data-h="deco">Decorate</button>' : '';
+    const a = this.my; const it = a?.seat && this.list[a.seat[0]]; const kind = it && USES[it.id].plays; document.body.classList.toggle('in-band', !!kind); const deco = `<button class="btn ghost cam" data-h="photo" aria-label="Take a photo">${icon('camera')}</button>` + (this.own ? '<button class="btn" data-h="deco">Decorate</button>' : '');
     if (kind) return `<div class="keys ${kind}">${Array.from({ length: NOTES[kind] }, (_, i) => `<button data-n="${i}" aria-label="${kind === 'piano' ? `Key ${i + 1}` : DRUMS[i]}"><b>${kind === 'piano' ? 'CDEFGABC'[i] : DRUMS[i]}</b><kbd>${i + 1}</kbd></button>`).join('')}</div>${kind === 'piano' ? `<button class="btn" data-h="song">${this.playing ? 'Stop the song' : 'Play a song'}</button>` : ''}<button class="btn ghost" data-h="use"><kbd>E</kbd>Stand up</button>`;
     if (it) return `<button class="btn gold big" data-h="use"><kbd>E</kbd>${{ lie: 'Get up', soak: 'Get out' }[USES[it.id].seats[a.seat[1]][4]] || 'Stand up'}</button>${deco}`; return `${this.near ? `<button class="btn gold big" data-h="use"><kbd>E</kbd>${this.near.say}</button>` : ''}${deco}`;
   }
@@ -83,9 +84,12 @@ export class Room extends Home {
     if (!this.on) return; const juke = this.list.some((it) => it.id === 'jukebox' && this.on[keyOf(it)]); this.snd.tune = juke ? 'juke' : 'home'; this.juke = juke; const keep = new Set();
     for (const o of this.things.children) { const { it } = o.userData; if (it.id !== 'tv') continue; const ch = this.on[keyOf(it)] || 0; let s = this.screens.get(o); if (!s) { s = new Screen(() => this.real.city?.feed || []); this.screens.set(o, s); o.add(s.mesh); } keep.add(o); s.set(ch); } for (const [o, s] of this.screens) if (!keep.has(o)) { s.end(); this.screens.delete(o); }
   }
+  // Taking a photo: the view comes closer, you look at it, and nothing else reacts.
+  posed(cam) { this.snap = cam; this.zoom = 1; this.path = []; this.want = null; if (!cam) this.draw(); }
+  h_photo() { if (!this.snap) this.ui().roomPhoto(this); }
   stand() { if (!this.deco) return; const a = this.my; if (a && !a.seat && !this.floor.free(a.x, a.z)) { const q = this.floor.nearest(a.x, a.z); if (q) { a.x = q.x; a.z = q.z; } } }
   frame(tall, dt = 1) {
-    const all = super.frame(tall); const a = this.my; const goal = this.deco || !a ? { ...all, x: 0, z: 0 } : { dist: Math.min(all.dist, tall ? 17 : 13.5) * this.zoom, y: 0.48, look: 0.85, x: a.x * 0.85, z: a.z * 0.85 }; if (!this.cam) this.cam = goal; const k = Math.min(1, dt * 3.5); for (const q in goal) this.cam[q] += (goal[q] - this.cam[q]) * k; return this.cam;
+    const all = super.frame(tall); const a = this.my; const goal = this.snap && a ? { dist: (tall ? 8.4 : 6.6) * this.zoom, y: 0.3, look: 0.95, x: a.x, z: a.z } : this.deco || !a ? { ...all, x: 0, z: 0 } : { dist: Math.min(all.dist, tall ? 17 : 13.5) * this.zoom, y: 0.48, look: 0.85, x: a.x * 0.85, z: a.z * 0.85 }; if (!this.cam) this.cam = goal; const k = Math.min(1, dt * 3.5); for (const q in goal) this.cam[q] += (goal[q] - this.cam[q]) * k; return this.cam;
   }
 
   // ---- what the city tells ----
@@ -136,6 +140,7 @@ export class Room extends Home {
   up(e) { if (this.deco) { super.up(); return; } const had = this.ptr.delete(e?.pointerId); if (!had || e.type === 'pointercancel' || e.button > 0 || this.moved > 9 || this.ui().open) return; this.tap(e); }
   // A tap on a friend opens their page, on a thing you go there and use it, and on the floor you walk there.
   tap(e) {
+    if (this.snap) return;
     const ray = this.ray(e); let who = null; let bd = 1e9; const box = new THREE.Box3(); for (const a of this.folk.values()) if (a.id !== this.real.id && a.root) { const y = a.root.position.y; const lie = a.pose === 'lie' ? 0.9 : 0.35; box.min.set(a.x - lie, y, a.z - lie); box.max.set(a.x + lie, y + (a.pose === 'lie' ? 0.5 : 1.8), a.z + lie); const h = ray.ray.intersectBox(box, this.v); if (h && h.distanceTo(ray.ray.origin) < bd) { bd = h.distanceTo(ray.ray.origin); who = a.id; } }
     const hit = ray.intersectObjects(this.things.children, true).find((h) => { let o = h.object; while (o && !o.userData.it) o = o.parent; h.it = o?.userData.it; return h.it && !FURNITURE[h.it.id].flat; }); if (who && (!hit || bd < hit.distance)) { this.ui().meet(who); return; }
     const a = this.my; if (!a) return; if (hit && USES[hit.it.id]) { const i = this.list.indexOf(hit.it); if (a.seat?.[0] === i) { this.rise(); return; } const q = this.pickSeat(i, hit.point); if (!q) { this.ui().no('Somebody is already there.'); return; } if (a.seat) this.rise(); this.want = q; const s = q.k === null ? { x: hit.point.x, z: hit.point.z } : seatAt(hit.it, q.k, this.n); this.go(s.x, s.z); return; }
@@ -144,13 +149,13 @@ export class Room extends Home {
   pickSeat(i, at) { const it = this.list[i]; const u = USES[it.id]; if (!u.seats) return { i, k: null }; const taken = new Set([...this.folk.values()].filter((a) => a.seat).map((a) => a.seat.join())); let best = null; let bd = 1e9; u.seats.forEach((_, k) => { if (taken.has(`${i},${k}`)) return; const s = seatAt(it, k, this.n); const d = Math.hypot(s.x - at.x, s.z - at.z); if (d < bd) { bd = d; best = { i, k }; } }); return best; }
   go(x, z) { const a = this.my; const h = this.n / 2; this.path = this.floor.route(a.x, a.z, Math.max(-h, Math.min(h, x)), Math.max(-h, Math.min(h, z))); }
   key(e, on) {
-    if (!on) return; if (this.deco) { if (e.code === 'Escape') { if (this.sel) this.pick(null); else this.h_done(); } else super.key(e, on); return; } if (e.repeat) return; if (e.code === 'Escape') { if (this.my?.seat) this.rise(); else this.close(); return; } if (e.code === 'KeyE' || e.code === 'Enter') { this.h_use(); return; } const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (n) this.hit(+n[1] - 1);
+    if (!on) return; if (this.snap) { if (e.repeat) return; if (e.code === 'Escape') this.snap.leave(); else if (e.code === 'Space' || e.code === 'Enter') this.snap.shoot(); return; } if (this.deco) { if (e.code === 'Escape') { if (this.sel) this.pick(null); else this.h_done(); } else super.key(e, on); return; } if (e.repeat) return; if (e.code === 'Escape') { if (this.my?.seat) this.rise(); else this.close(); return; } if (e.code === 'KeyE' || e.code === 'Enter') { this.h_use(); return; } const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (n) this.hit(+n[1] - 1);
   }
-  close() { if (this.el.hidden) return; if (this.deco) this.h_done(); if (!this.shut) this.real.act('roomOut'); this.snd.tune = null; this.playing = null; document.body.classList.remove('in-room', 'in-deco', 'in-band'); this.el.onwheel = null; this.ptr.clear(); super.close(); }
+  close() { if (this.el.hidden) return; this.snap?.leave(); if (this.deco) this.h_done(); if (!this.shut) this.real.act('roomOut'); this.snd.tune = null; this.playing = null; document.body.classList.remove('in-room', 'in-deco', 'in-band'); this.el.onwheel = null; this.ptr.clear(); super.close(); }
 
   // ---- every frame ----
   update(dt, mv = { x: 0, y: 0 }) {
-    this.link(); const a = this.my; if (!a) { super.update(dt); return; } const open = this.ui().open || this.ui().talking; const m = this.deco || open ? { x: 0, y: 0 } : mv; const push = Math.hypot(m.x, m.y);
+    this.link(); const a = this.my; if (!a) { super.update(dt); return; } const open = this.ui().open || this.ui().talking; if (this.snap && !a.seat) a.f += turnTo(a.f, this.yaw) * Math.min(1, dt * 8); const m = this.deco || this.snap || open ? { x: 0, y: 0 } : mv; const push = Math.hypot(m.x, m.y);
     if (push > 0.15) { if (a.seat) this.rise(); this.path = []; this.want = null; } let vx = 0; let vz = 0;
     if (!a.seat) {
       if (push > 0.15) { const k = PACE * Math.min(1, push) / push; const s = Math.sin(this.yaw); const c = Math.cos(this.yaw); vx = (-s * m.y + c * m.x) * k; vz = (-c * m.y - s * m.x) * k; } else if (this.path.length) { const [x, z] = this.path[0]; const d = Math.hypot(x - a.x, z - a.z); if (d < 0.09) this.path.shift(); else { const v = Math.min(PACE, d / Math.max(dt, 0.001)); vx = ((x - a.x) / d) * v; vz = ((z - a.z) / d) * v; } }
@@ -166,7 +171,7 @@ export class Room extends Home {
     let busy = false; for (const a of this.folk.values()) {
       if (!busy) { const was = a.sig; this.dress(a); busy = !!a.job || was !== a.sig; } const mine = a.id === this.real.id; const s = a.seat && this.list[a.seat[0]] && seatAt(this.list[a.seat[0]], a.seat[1], this.n);
       if (!mine && !s) { const k = Math.min(1, dt * 9); const px = a.x; const pz = a.z; a.x += (a.to.x - a.x) * k; a.z += (a.to.z - a.z) * k; a.f += turnTo(a.f, a.to.f) * k; a.v += (Math.min(Math.hypot(a.x - px, a.z - pz) / Math.max(dt, 0.001), 5) - a.v) * Math.min(1, dt * 10); } if (s) { a.x = s.x; a.z = s.z; a.f = s.f; a.v = 0; } if (!a.root) continue;
-      const pose = s ? s.pose : null; const p = a.person; if (pose !== a.pose || a.emote || pose) restEmote(p, null); a.pose = pose; a.root.position.set(a.x, s ? s.y : 0, a.z); a.root.rotation.y = a.f; if (pose) POSES[pose](p.userData, p, t, a.hit, a.side); else { posePerson(p, t, a.v < 0.15 ? 0 : a.v); this.feet.walk(a.id, t, a.v, wood, mine ? 0.8 : 0.4); } if (a.emote) { if (t < a.emote.until) { if (pose !== 'lie') poseEmote(p, a.emote, t); } else a.emote = null; }
+      const pose = s ? s.pose : null; const p = a.person; if (pose !== a.pose || a.emote || pose) restEmote(p, null); a.pose = pose; a.root.position.set(a.x, s ? s.y : 0, a.z); a.root.rotation.y = a.f; if (pose) POSES[pose](p.userData, p, t, a.hit, a.side); else { posePerson(p, t, a.v < 0.15 ? 0 : a.v); this.feet.walk(a.id, t, a.v, wood, mine ? 0.8 : 0.4); } if (a.emote) { if (t < a.emote.until) { if (pose !== 'lie') poseEmote(p, a.emote, t); } else a.emote = null; } const hold = !pose && a.v < 0.2 && !a.emote && (mine ? this.snap?.pose : this.ui().person(a.id)?.pose); if (hold) { holdPose(p, hold, t, null); a.posed = true; } else if (a.posed) { a.posed = false; restPose(p, null); }
       if (pose === 'lie' && Math.random() < dt * 0.9) this.bits.add(V(a.x, s.y + 0.6, a.z), V(0.15, 0.55, 0), '#ffffff', 0.07, 1.6, 0); if (a.pet) this.heel(a, dt, t); this.label(a, mine, t);
     }
     if (this.bot) { const b = this.bot; b.el ||= this.tagEl(b.talk); const on = b.talk.tick(t) && b.o.parent; b.el.hidden = !on; if (on) this.put(b.el, this.v.copy(b.o.position).setY(2.1)); }
