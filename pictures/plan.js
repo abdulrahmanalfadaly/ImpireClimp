@@ -1,8 +1,8 @@
 // What the picture maker makes, and the one style that all pictures share. Change the words here, never in make.js.
 
-export const MAKER = 'google'; // the file in makers/ that talks to the picture service
-export const LIMIT_USD = 5; // the maker stops before all pictures together cost more than this
-export const COUNT = 3; // how many versions of a picture to choose from
+export const MAKER = 'openai'; // the file in makers/ that talks to the picture service: openai or google
+export const LIMIT_USD = 2.3; // the maker stops before everything made with this service costs more than this. Abdo has $2.62 there and adds no more.
+export const COUNT = 2; // how many versions of a picture to choose from
 
 export const STYLE = `One consistent art style for the mobile-friendly 3D city game "Empire Climb": clean, simple, chunky 3D shapes with softly rounded edges, like a polished toy model. Smooth matte surfaces in flat, cheerful colours, with only a little fine detail. Soft daylight from the upper left, gentle shading, no harsh shadows. Never photorealistic, never sketchy, no outlines, no grain.`;
 

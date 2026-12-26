@@ -4,8 +4,8 @@ import sharp from 'sharp';
 // Otherwise it keeps files open after reading them, and Windows does not let open files be replaced or removed.
 sharp.cache(false);
 
-// What the picture model gets to look at. Small pictures from the game are shown larger, on see-through ground.
-export const toLookAt = (file) => sharp(file).resize(768, 768, { fit: 'inside' }).png().toBuffer();
+// What the picture model gets to look at. Looking costs money too, so it is no larger than it has to be.
+export const toLookAt = (file, size) => sharp(file).resize(size, size, { fit: 'inside' }).png().toBuffer();
 
 // Whether the four corners are see-through, which shows if the background was really left out.
 export async function isClear(bytes) {

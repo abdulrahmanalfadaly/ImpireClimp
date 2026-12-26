@@ -13,10 +13,9 @@ export function readKey(file, name) {
   const key = text.match(new RegExp(`^${name}=[ \\t"']*([^\\s"']+)`, 'm'))?.[1]; return key && shaped(key) ? key : null;
 }
 // Says what is wrong with something that was pasted, or nothing when it can be a key.
-export function wrongKey(key) {
+export function wrongKey(key, wrong = () => null) {
   if (!key) return 'Nothing was pasted.';
-  if (/^sk-/.test(key)) return 'This looks like an OpenAI key. The picture maker uses Google, so it needs a Google key.';
-  return shaped(key) ? null : 'This does not look like a key. Copy it again with the copy button on the page.';
+  return wrong(key) || (shaped(key) ? null : 'This does not look like a key. Copy it again with the copy button on the page.');
 }
 export function saveKey(file, name, key) {
   // Asks Git itself. 0: ignored. 1: not ignored. Anything else: no Git here, so nothing can be pushed from here either.

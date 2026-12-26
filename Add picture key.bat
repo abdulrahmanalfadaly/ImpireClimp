@@ -1,6 +1,6 @@
 @echo off
-rem Double-click this to put in the Google key for the picture maker. The key stays on this computer.
-title Add Google picture key
+rem Double-click this to put in the key for the picture maker. The key stays on this computer.
+title Add picture key
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
