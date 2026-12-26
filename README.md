@@ -85,6 +85,7 @@ The server checks every action again, so a changed page in a browser cannot do m
 - `public_html/play-online/js/admin/`: the pages of the dashboard
 - `server/parts/companies.js`, `js/net/company-rules.js` and `js/net/company.js`: companies, shares and hiring
 - `server/migrate.js`: turns a city saved before there were companies into one with companies
+- `pictures/`: makes new pictures for the game with Google's picture model, only while building it. See its own README.
 - `server/parts/`: one file for each area of the city. Each has matching files in `js/net/`: its rules, and how it looks.
 
 Run the tests with `npm test` in the `server` folder.

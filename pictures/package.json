@@ -1,0 +1,9 @@
+{
+  "name": "empire-climb-pictures",
+  "private": true,
+  "type": "module",
+  "description": "Makes pictures for Empire Climb with an AI picture model. Only used while building the game.",
+  "engines": { "node": ">=22.7" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "sharp": "0.35.6" }
+}
